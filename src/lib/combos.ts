@@ -205,38 +205,46 @@ export function comboAvailability(combo: Combo, cells: Cell[], size: number): Co
     const c = cells[i];
     if (c) available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
   }
-  const used = new Array<boolean>(available.length).fill(false);
-  const missingMap = new Map<string, ComboNeed>();
-  let have = 0;
-
-  // Gifted-required slots are matched first so a gifted bee is never wasted on
-  // a slot that does not require it while a gifted slot is still open.
+  const needMut = combo.mutation ?? null;
+  // Gifted-required slots are processed first so a gifted bee is never spent on
+  // a non-gifted slot while a gifted slot could still use it.
   const order = [...combo.slots].sort((a, b) => Number(!!b.gifted) - Number(!!a.gifted));
-  for (const slot of order) {
-    const needGifted = !!slot.gifted;
-    const needMut = combo.mutation ?? null;
-    let found = -1;
-    // Prefer an exact match (giftedness equal), then a gifted bee for a normal slot.
-    for (let pass = 0; pass < 2 && found < 0; pass++) {
-      for (let i = 0; i < available.length; i++) {
-        if (used[i]) continue;
-        const a = available[i];
-        if (a.bee !== slot.bee) continue;
-        if (needGifted && !a.gifted) continue;
-        if (needMut && a.mutation !== needMut) continue;
-        if (pass === 0 && !needGifted && a.gifted) continue;
-        found = i;
-        break;
+  const n = order.length;
+  const m = available.length;
+  // Exact maximum bipartite matching (Kuhn's augmenting paths). Slots are the
+  // small left side (<= 6); hive cells are the right side. A hive cell can fill
+  // a slot iff the bee matches, the mutation matches when required, and a
+  // gifted bee may fill a non-gifted slot (but not vice versa).
+  const matchToCell = new Array<number>(n).fill(-1);
+  const matchToSlot = new Array<number>(m).fill(-1);
+  const canFill = (slot: ComboSlot, a: { bee: string; gifted: boolean; mutation: string | null }) =>
+    a.bee === slot.bee && (!slot.gifted || a.gifted) && (!needMut || a.mutation === needMut);
+  const augment = (s: number, visited: Uint8Array): boolean => {
+    const slot = order[s];
+    for (let c = 0; c < m; c++) {
+      if (visited[c] || !canFill(slot, available[c])) continue;
+      visited[c] = 1;
+      const prev = matchToSlot[c];
+      if (prev < 0 || augment(prev, visited)) {
+        matchToSlot[c] = s;
+        matchToCell[s] = c;
+        return true;
       }
     }
-    if (found >= 0) {
-      used[found] = true;
+    return false;
+  };
+
+  const missingMap = new Map<string, ComboNeed>();
+  let have = 0;
+  for (let s = 0; s < n; s++) {
+    if (augment(s, new Uint8Array(m))) {
       have += 1;
     } else {
-      const key = `${slot.bee}|${needGifted ? 1 : 0}|${needMut ?? ''}`;
+      const slot = order[s];
+      const key = `${slot.bee}|${slot.gifted ? 1 : 0}|${needMut ?? ''}`;
       const cur = missingMap.get(key);
       if (cur) cur.count += 1;
-      else missingMap.set(key, { bee: slot.bee, count: 1, gifted: needGifted ? 1 : 0, mutation: needMut });
+      else missingMap.set(key, { bee: slot.bee, count: 1, gifted: slot.gifted ? 1 : 0, mutation: needMut });
     }
   }
   const missing = [...missingMap.values()];
