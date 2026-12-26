@@ -43,20 +43,22 @@ All responses are JSON (`{error: string}` on errors), with CORS headers
 
 `PublicHive`: `{id, name, note, author, size, cells, targetCells, createdAt, likes, dislikes}`.
 `id` is a UUID, `createdAt` an ISO-8601 UTC timestamp, `likes`/`dislikes` start at `0`.
-`cells` and `targetCells` are `CellData[]` (`{bee: string, gifted: boolean, mutation: string | null}`);
-`targetCells` is `null` when omitted. `createdAt` is strictly increasing per server instance
-so `sort=new` is deterministic even for same-millisecond publishes.
+`cells` and `targetCells` are `(CellData | null)[]` where `null` is an empty hive slot and
+`CellData` is `{bee: string, gifted: boolean, mutation: string | null}`. Arrays always have
+length `=== size`; `targetCells` itself is `null` when omitted. `createdAt` is strictly
+increasing per server instance so `sort=new` is deterministic even for same-millisecond publishes.
 
 ### Validation (`POST /hives`)
 
 - `name`: required string, trimmed, 1..80 chars; `note`: ≤1000 chars (default `""`);
   `author`: ≤40 chars (default `""`).
 - `size`: one of `25, 30, 35, 40, 45, 50`.
-- `cells`: array of exactly `size` cells; `targetCells` (when present and non-null) uses the
-  same validation. Each cell: `bee` must be a known bee id from `src/data/bees.ts` (≤40 chars),
+- `cells`: array of exactly `size` slots; `targetCells` (when present and non-null) uses the
+  same validation. Each slot is either `null` (empty hive slot, preserved verbatim in responses)
+  or a cell object: `bee` must be a known bee id from `src/data/bees.ts` (≤40 chars),
   `gifted` defaults to `false` and is coerced with `Boolean()`, `mutation` is `null` or a
-  string ≤40 chars (blank string normalizes to `null`). Empty planner slots (`null` in the
-  client's `Cell[]`) must be filled with a valid bee or filtered out before publishing.
+  string ≤40 chars (blank string normalizes to `null`). Any other entry (number, `{}`,
+  `{bee: 123}`, unknown bee id, …) is rejected with `400`.
 - Request body cap: **256 KB** (`413` when `Content-Length` or streamed bytes exceed it).
 - Errors: `400` validation / `404` unknown hive or route / `405` wrong method /
   `413` body too large / `429` rate limit / `403` admin auth.
@@ -71,17 +73,24 @@ All filters are combinable; `bee`, `giftedOnly`, `mutation` and `color` apply to
 - `giftedOnly=1` (or `true`) — at least one gifted cell.
 - `mutation=<name>` — any cell with `cell.mutation == name`.
 - `minLikes=<int>` — `likes >= minLikes`.
-- `q=<text>` — case-insensitive substring match on `name`, `note` or `author` (SQL `LIKE`, `%`/`_`/`\` escaped).
+- `q=<text>` — case-insensitive substring match on `name`, `note`, `author`, or any non-null
+  cell's `bee` id (SQL `LIKE` prefilter over `name`/`note`/`author`/`cells_json` with
+  `%`/`_`/`\` escaped, followed by exact JS matching so mutation text never causes false hits).
 - `color=<red|blue|colorless|mixed>` — aliases `white`, `none` map to `colorless`.
 - `sort=top|new` (default `top`): `top` = `(likes - dislikes)` desc, then `createdAt` desc;
   `new` = `createdAt` desc.
 - `limit` default `50`, max `200` (clamped); `offset` default `0`.
 
-**Color rule:** bee colors come from `BEE_BY_ID` in `src/data/bees.ts` (`Red`, `Blue`, `None` →
-`red`, `blue`, `colorless`). Count the three colors across `cells` and rank them descending.
-If the top count is `0`, or the runner-up is `>= 80%` of the top count ("top two within 20%"),
-the hive's color is `mixed`; otherwise it is the top color. Examples: 20 red / 5 blue → `red`;
-13 red / 12 blue / 0 colorless → `mixed`; all `Basic` → `colorless`.
+**Color rule** (canonical, matches the client's `matchesColor`): bee colors come from `BEE_BY_ID`
+in `src/data/bees.ts` (`Red`, `Blue`, `None` or unknown → `red`, `blue`, `colorless`); empty
+slots are ignored. Let `tolerance = max(2, floor(size * 0.15))`.
+
+- `colorless` if `red == 0 && blue == 0`;
+- `mixed` if `red + blue > 0 && |red - blue| <= tolerance`;
+- `red` if `red > blue`, else `blue`.
+
+Examples for `size=25` (tolerance `3`): 14 red / 11 blue → `mixed`; 14 red / 10 blue / 1
+colorless → `red`; 5 red / 4 blue / 16 colorless → `mixed`; all `Basic` or all empty → `colorless`.
 
 ### Voting
 

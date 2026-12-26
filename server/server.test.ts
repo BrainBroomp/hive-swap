@@ -82,6 +82,8 @@ async function publish(
   return json.hive as PublicHive;
 }
 
+const ids = (hives: PublicHive[]) => hives.map((h) => h.id).sort();
+
 const savedEnv = {
   ADMIN_TOKEN: process.env.ADMIN_TOKEN,
   ALLOWED_ORIGIN: process.env.ALLOWED_ORIGIN,
@@ -201,6 +203,47 @@ describe("POST /hives and GET /hives", () => {
     });
   });
 
+  test("null empty slots round-trip in cells and targetCells", async () => {
+    const partial = [
+      { bee: "Spicy", gifted: true, mutation: "Attack" },
+      null,
+      ...cells("Basic", 23),
+    ];
+    const target = [
+      null,
+      { bee: "Cool", gifted: false, mutation: null },
+      ...cells("Basic", 23),
+    ];
+    const created = await publish({
+      name: "Partial Hive",
+      note: "has empties",
+      author: "Eve",
+      cells: partial,
+      targetCells: target,
+    });
+    expect(created.cells).toEqual(partial);
+    expect(created.targetCells).toEqual(target);
+    const listed = (await (await get("/hives")).json()).hives[0] as PublicHive;
+    expect(listed.cells).toEqual(partial);
+    expect(listed.targetCells).toEqual(target);
+    // Filters ignore null slots without crashing
+    expect((await (await get("/hives?bee=Spicy")).json()).hives.length).toBe(1);
+    expect((await (await get("/hives?giftedOnly=1")).json()).hives.length).toBe(
+      1,
+    );
+    expect(
+      (await (await get("/hives?mutation=Attack")).json()).hives.length,
+    ).toBe(1);
+    expect((await (await get("/hives?q=Spicy")).json()).hives.length).toBe(1);
+    // 1 red vs 0 blue, tolerance 3 -> mixed under canonical rule
+    expect((await (await get("/hives?color=mixed")).json()).hives.length).toBe(
+      1,
+    );
+    expect(
+      (await (await get("/hives?color=colorless")).json()).hives.length,
+    ).toBe(0);
+  });
+
   test("validation failures return 400", async () => {
     const cases: Array<[string, Record<string, unknown>]> = [
       ["missing name", { size: 25, cells: cells("Basic") }],
@@ -213,7 +256,12 @@ describe("POST /hives and GET /hives", () => {
       ["string size", hiveInput({ size: "25" })],
       ["cells wrong length", hiveInput({ cells: cells("Basic", 30) })],
       ["cells not array", hiveInput({ cells: "nope" })],
-      ["cell not object", hiveInput({ cells: [null, ...cells("Basic", 24)] })],
+      ["cell is number", hiveInput({ cells: [42, ...cells("Basic", 24)] })],
+      [
+        "cell bee not string",
+        hiveInput({ cells: [{ bee: 123 }, ...cells("Basic", 24)] }),
+      ],
+      ["cell empty object", hiveInput({ cells: [{}, ...cells("Basic", 24)] })],
       ["unknown bee", hiveInput({ cells: cells("NotABee") })],
       ["empty bee", hiveInput({ cells: cells("") })],
       ["long bee", hiveInput({ cells: cells("x".repeat(41)) })],
@@ -314,7 +362,6 @@ describe("filters, sort, paging", () => {
       cells: cells("Basic", 25),
     });
 
-    const ids = (hives: PublicHive[]) => hives.map((h) => h.id).sort();
     expect(ids((await (await get("/hives?size=30")).json()).hives)).toEqual([
       blue.id,
     ]);
@@ -408,20 +455,64 @@ describe("filters, sort, paging", () => {
     }
   });
 
-  test("hiveColor dominant rule", () => {
-    expect(hiveColor([])).toBe("mixed");
+  test("q matches bee ids (full or substring) without false positives from mutations", async () => {
+    const hive = await publish({
+      name: "Unrelated Title",
+      note: "nothing here",
+      author: "Nobody",
+      cells: [
+        { bee: "Tadpole", gifted: false, mutation: "Attack" },
+        ...cells("Basic", 24),
+      ],
+    });
+    expect(ids((await (await get("/hives?q=Tadpole")).json()).hives)).toEqual([
+      hive.id,
+    ]);
+    expect(ids((await (await get("/hives?q=adpol")).json()).hives)).toEqual([
+      hive.id,
+    ]);
+    expect(ids((await (await get("/hives?q=Attack")).json()).hives)).toEqual(
+      [],
+    );
+  });
+
+  test("hiveColor canonical client rule (tolerance = max(2, floor(size * 0.15)))", () => {
+    // Old dominant/runner-up-80% expectations for empty/unknown changed to colorless.
+    expect(hiveColor([])).toBe("colorless");
     expect(
       hiveColor([{ bee: "UnknownBee", gifted: false, mutation: null }]),
-    ).toBe("mixed");
+    ).toBe("colorless");
     expect(hiveColor(cells("Basic", 25))).toBe("colorless");
+    expect(hiveColor(Array(25).fill(null))).toBe("colorless");
+    expect(hiveColor([null, ...cells("Spicy", 24)])).toBe("red");
     expect(hiveColor(cells("Spicy", 25))).toBe("red");
     expect(hiveColor(cells("Cool", 25))).toBe("blue");
-    // 13 red vs 12 blue: runner-up >= 80% of top -> mixed
-    expect(hiveColor([...cells("Spicy", 13), ...cells("Cool", 12)])).toBe(
+    // size=25 -> tolerance 3
+    expect(hiveColor([...cells("Spicy", 14), ...cells("Cool", 11)])).toBe(
       "mixed",
-    );
-    // 20 red vs 5 blue: runner-up < 80% -> red
-    expect(hiveColor([...cells("Spicy", 20), ...cells("Cool", 5)])).toBe("red");
+    ); // diff 3 == tolerance
+    expect(
+      hiveColor([
+        ...cells("Spicy", 14),
+        ...cells("Cool", 10),
+        ...cells("Basic", 1),
+      ]),
+    ).toBe("red"); // diff 4 == tolerance + 1
+    expect(
+      hiveColor([
+        ...cells("Spicy", 10),
+        ...cells("Cool", 14),
+        ...cells("Basic", 1),
+      ]),
+    ).toBe("blue"); // symmetric
+    // Colorless majority does not make a balanced red/blue hive colorless
+    expect(
+      hiveColor([
+        ...cells("Spicy", 5),
+        ...cells("Cool", 4),
+        ...cells("Basic", 16),
+      ]),
+    ).toBe("mixed");
   });
 });
 

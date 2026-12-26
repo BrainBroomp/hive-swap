@@ -14,14 +14,17 @@ export interface CellData {
   mutation: string | null;
 }
 
+/** A hive slot is either filled with bee data or empty (null). */
+export type HiveCell = CellData | null;
+
 export interface PublicHive {
   id: string;
   name: string;
   note: string;
   author: string;
   size: number;
-  cells: CellData[];
-  targetCells: CellData[] | null;
+  cells: HiveCell[];
+  targetCells: HiveCell[] | null;
   createdAt: string;
   likes: number;
   dislikes: number;
@@ -194,16 +197,20 @@ function validateCells(
   value: unknown,
   size: number,
   field: string,
-): CellData[] {
+): HiveCell[] {
   if (!Array.isArray(value) || value.length !== size) {
     throw new HttpError(
       400,
       field + " must be an array of exactly " + size + " cells",
     );
   }
-  return value.map((raw, i): CellData => {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-      throw new HttpError(400, field + "[" + i + "] must be an object");
+  return value.map((raw, i): HiveCell => {
+    if (raw === null) return null; // empty hive slot
+    if (typeof raw !== "object" || Array.isArray(raw)) {
+      throw new HttpError(
+        400,
+        field + "[" + i + "] must be null or a cell object",
+      );
     }
     const cell = raw as Record<string, unknown>;
     if (
@@ -241,8 +248,8 @@ function validateHiveInput(body: Record<string, unknown>): {
   note: string;
   author: string;
   size: number;
-  cells: CellData[];
-  targetCells: CellData[] | null;
+  cells: HiveCell[];
+  targetCells: HiveCell[] | null;
 } {
   if (typeof body.name !== "string")
     throw new HttpError(400, "name must be a string");
@@ -270,9 +277,9 @@ function toPublicHive(row: HiveRow): PublicHive {
     note: row.note,
     author: row.author,
     size: row.size,
-    cells: JSON.parse(row.cells_json) as CellData[],
+    cells: JSON.parse(row.cells_json) as HiveCell[],
     targetCells: row.target_json
-      ? (JSON.parse(row.target_json) as CellData[])
+      ? (JSON.parse(row.target_json) as HiveCell[])
       : null,
     createdAt: row.created_at,
     likes: row.likes,
@@ -281,30 +288,30 @@ function toPublicHive(row: HiveRow): PublicHive {
 }
 
 /**
- * Dominant-color rule (computed from `cells`, using BEE_BY_ID colors):
- * count Red / Blue / None(colorless) bees, rank the three counts descending.
- * If the top count is 0, or the runner-up is >= 80% of the top count
- * ("top two within 20%"), the hive is 'mixed'; otherwise it is the top color.
+ * Canonical color rule (matches the client's matchesColor / computeHiveStats):
+ * count Red / Blue bees among non-null cells (bee color from BEE_BY_ID; None or
+ * unknown = colorless). tolerance = max(2, floor(size * 0.15)).
+ * - colorless: red === 0 && blue === 0
+ * - mixed: red + blue > 0 && |red - blue| <= tolerance
+ * - red: red > blue; otherwise blue.
  * Accepted color filter values: red, blue, colorless (aliases: white, none), mixed.
  */
-export function hiveColor(cells: CellData[]): HiveColor {
-  const counts: Record<"red" | "blue" | "colorless", number> = {
-    red: 0,
-    blue: 0,
-    colorless: 0,
-  };
+export function hiveColor(
+  cells: readonly HiveCell[],
+  size = cells.length,
+): HiveColor {
+  let red = 0;
+  let blue = 0;
   for (const cell of cells) {
-    const bee = BEE_BY_ID[cell.bee];
-    if (!bee) continue;
-    if (bee.color === "Red") counts.red += 1;
-    else if (bee.color === "Blue") counts.blue += 1;
-    else counts.colorless += 1;
+    if (!cell) continue;
+    const color = BEE_BY_ID[cell.bee]?.color;
+    if (color === "Red") red += 1;
+    else if (color === "Blue") blue += 1;
   }
-  const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  const top = ranked[0];
-  const second = ranked[1];
-  if (!top || top[1] === 0 || second[1] >= top[1] * 0.8) return "mixed";
-  return top[0] as HiveColor;
+  if (red === 0 && blue === 0) return "colorless";
+  const tolerance = Math.max(2, Math.floor(size * 0.15));
+  if (Math.abs(red - blue) <= tolerance) return "mixed";
+  return red > blue ? "red" : "blue";
 }
 
 function escapeLike(s: string): string {
@@ -337,10 +344,12 @@ function listHives(db: Database, params: URLSearchParams): PublicHive[] {
   const q = params.get("q")?.trim().toLowerCase() ?? "";
   if (q) {
     const like = "%" + escapeLike(q) + "%";
+    // SQL prefilter; cells_json LIKE matches bee id substrings without a new column.
+    // JS refinement below removes false positives from other JSON fields.
     where.push(
-      "(lower(name) LIKE ? ESCAPE '\\' OR lower(note) LIKE ? ESCAPE '\\' OR lower(author) LIKE ? ESCAPE '\\')",
+      "(lower(name) LIKE ? ESCAPE '\\' OR lower(note) LIKE ? ESCAPE '\\' OR lower(author) LIKE ? ESCAPE '\\' OR lower(cells_json) LIKE ? ESCAPE '\\')",
     );
-    sqlParams.push(like, like, like);
+    sqlParams.push(like, like, like, '%"bee":"%' + escapeLike(q) + "%");
   }
 
   const sql =
@@ -348,19 +357,33 @@ function listHives(db: Database, params: URLSearchParams): PublicHive[] {
     (where.length ? " WHERE " + where.join(" AND ") : "");
   let hives = (db.query(sql).all(...sqlParams) as HiveRow[]).map(toPublicHive);
 
+  if (q) {
+    hives = hives.filter(
+      (h) =>
+        h.name.toLowerCase().includes(q) ||
+        h.note.toLowerCase().includes(q) ||
+        h.author.toLowerCase().includes(q) ||
+        h.cells.some((c) => c !== null && c.bee.toLowerCase().includes(q)),
+    );
+  }
   const bee = params.get("bee");
-  if (bee) hives = hives.filter((h) => h.cells.some((c) => c.bee === bee));
+  if (bee)
+    hives = hives.filter((h) =>
+      h.cells.some((c) => c !== null && c.bee === bee),
+    );
   if (params.get("giftedOnly") === "1" || params.get("giftedOnly") === "true") {
-    hives = hives.filter((h) => h.cells.some((c) => c.gifted));
+    hives = hives.filter((h) => h.cells.some((c) => c !== null && c.gifted));
   }
   const mutation = params.get("mutation");
   if (mutation)
-    hives = hives.filter((h) => h.cells.some((c) => c.mutation === mutation));
+    hives = hives.filter((h) =>
+      h.cells.some((c) => c !== null && c.mutation === mutation),
+    );
   const colorRaw = params.get("color");
   if (colorRaw) {
     const color = COLOR_ALIASES[colorRaw.toLowerCase()];
     if (!color) throw new HttpError(400, "unknown color filter: " + colorRaw);
-    hives = hives.filter((h) => hiveColor(h.cells) === color);
+    hives = hives.filter((h) => hiveColor(h.cells, h.size) === color);
   }
 
   const sort = params.get("sort") ?? "top";
