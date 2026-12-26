@@ -4,10 +4,8 @@ coverageReporter = ["text", "lcov"]
 coverageDir = "coverage"
 coverageSkipTestFiles = true
 # Bun 1.5 enforces coverageThreshold per file (not on the "All files" average).
-# lines = 0.88 is the highest clean gate passing today: solver.ts is 88.57% and
-# beeVisual.ts is 32/36 (88.89%), both below 0.9; functions = 0.9 passes today
-# with combos.ts lowest at 30/33 (90.91%).
-coverageThreshold = { lines = 0.88, functions = 0.9 }
+# Lowest lines: solver.ts 90.23%, combos.ts 90.87%; lowest functions: combos.ts 90.91%.
+coverageThreshold = { lines = 0.9, functions = 0.9 }
 coveragePathIgnorePatterns = [
   "**/*.svelte",
   "src/components/**",
