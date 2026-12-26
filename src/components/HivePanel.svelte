@@ -75,22 +75,22 @@
   const allGifted = $derived(filled > 0 && giftedCount === filled);
 
   const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-line-2 bg-bg-2 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-150 hover:border-gold/50 hover:text-gold-soft disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-150 hover:border-line-strong hover:text-text-bright disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
   const btnGold =
-    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-gold/45 bg-gold/15 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-gold-soft transition-colors duration-150 hover:border-gold min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-gold bg-gold px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-150 hover:brightness-105 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
   const btnNatro =
-    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-natro/45 bg-natro/10 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-natro-soft transition-colors duration-150 hover:border-natro min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-natro/50 bg-panel-2 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-natro-soft transition-colors duration-150 hover:border-natro hover:brightness-110';
   const iconBtn =
-    'grid place-items-center size-11 md:size-8 rounded-[8px] border border-line-2 bg-bg-2 text-muted transition-colors duration-150 hover:border-gold/50 hover:text-gold-soft disabled:opacity-35';
+    'grid place-items-center size-11 md:size-8 rounded-[8px] border border-line-2 bg-panel-2 text-muted transition-colors duration-150 hover:border-line-strong hover:text-text-bright disabled:opacity-35';
 </script>
 
 <section
-  class="relative min-w-0 scroll-mt-[86px] rounded-control border border-line bg-panel p-[15px] pb-[13px]"
+  class="relative min-w-0 scroll-mt-[86px] rounded-panel border border-line bg-panel p-3 pb-3"
   id="{id}-hive-card"
   aria-label={title}
 >
   <span
-    class="absolute -top-px left-[22px] right-[22px] h-0.5 rounded-full {accent === 'current' ? 'bg-violet-2' : 'bg-gold'}"
+    class="absolute -top-px left-[22px] right-[22px] h-0.5 rounded-full {accent === 'current' ? 'bg-line-strong' : 'bg-gold'}"
     aria-hidden="true"
   ></span>
 
@@ -256,7 +256,7 @@
     {#if onShowPossibleCombos}
       <button
         type="button"
-        class="inline-flex items-center justify-center gap-1.5 self-start rounded-[8px] border border-violet-2/45 bg-violet/10 px-2.5 py-1.5 text-[12px] font-bold text-text hover:border-violet-2 min-h-11 md:min-h-8 disabled:opacity-40"
+        class="inline-flex items-center justify-center gap-1.5 self-start rounded-[8px] border border-line-strong bg-panel-2 px-2.5 py-1.5 text-[12px] font-bold text-text hover:border-gold/50 min-h-11 md:min-h-8 disabled:opacity-40"
         onclick={onShowPossibleCombos}
         disabled={filled === 0}
         title={filled === 0
@@ -270,7 +270,7 @@
           <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" /><path d="M4 7.5 12 12l8-4.5M12 12v9" />
         </svg>
         {t('hive.combosFromMyBees')}
-        <span class="rounded-full bg-ink/60 px-1.5 text-[11px] tabular-nums text-gold-soft">{possibleCombosCount}</span>
+        <span class="rounded-full bg-gold px-1.5 text-[11px] font-extrabold tabular-nums text-gold-ink">{possibleCombosCount}</span>
       </button>
     {/if}
   </footer>

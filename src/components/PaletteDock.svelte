@@ -80,7 +80,7 @@
   const selMut = $derived(selectedCell?.mutation ? MUTATION_COLORS[selectedCell.mutation] : undefined);
 
   const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-line-2 bg-panel px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-150 hover:border-gold/50 hover:text-text data-[active=true]:border-gold/60 data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-line-2 bg-panel px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-150 hover:border-line-strong hover:text-text-bright data-[active=true]:border-gold data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-8';
   const chipBtn =
     'chip rounded-[8px] px-2.5 py-1 text-[11.5px] font-bold [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold/60 data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft';
   const selectCls =
@@ -104,7 +104,7 @@
 
 <section
   bind:this={dockEl}
-  class="fixed inset-x-0 bottom-0 z-[500] border-t border-line-strong bg-bg px-[18px] pt-[9px] pb-[max(11px,env(safe-area-inset-bottom))] max-md:px-3 max-md:pt-2 {!collapsed ? 'max-md:rounded-t-control max-md:animate-sheet-in' : ''}"
+  class="fixed inset-x-0 bottom-0 z-[500] border-t border-line-strong bg-bg shadow-dock px-[18px] pt-[9px] pb-[max(11px,env(safe-area-inset-bottom))] max-md:px-3 max-md:pt-2 {!collapsed ? 'max-md:rounded-t-control max-md:animate-sheet-in' : ''}"
   aria-label={t('tool.paletteAndTools')}
 >
   <div class="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -117,7 +117,7 @@
       <div class="flex items-center gap-1 rounded-[8px] border border-line-2 bg-panel p-0.5" role="group" aria-label={t('tool.tool')}>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-muted hover:text-text data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft min-h-11 md:min-h-7"
+          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-muted hover:text-text data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-7"
           data-active={tool === 'brush'}
           aria-pressed={tool === 'brush'}
           onclick={() => onToolChange('brush')}
@@ -130,7 +130,7 @@
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-muted hover:text-text data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft min-h-11 md:min-h-7"
+          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-muted hover:text-text data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-7"
           data-active={tool === 'select'}
           aria-pressed={tool === 'select'}
           onclick={() => onToolChange('select')}
@@ -143,7 +143,7 @@
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-muted hover:text-text data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft min-h-11 md:min-h-7"
+          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-muted hover:text-text data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-7"
           data-active={tool === 'erase'}
           aria-pressed={tool === 'erase'}
           onclick={() => onToolChange('erase')}
@@ -214,13 +214,16 @@
     </div>
 
     <div class="flex flex-1 flex-wrap items-center justify-end gap-2 min-w-[260px] max-md:flex-none max-md:min-w-0">
-      <input
-        class="w-[250px] max-md:w-full rounded-[8px] border border-line-2 bg-bg-2 px-2.5 py-1.5 text-[12.5px] text-text placeholder:text-placeholder outline-none focus:border-gold/60 min-h-11 md:min-h-8"
-        type="search"
-        placeholder={t('tool.searchBeePlaceholder')}
-        bind:value={query}
-        aria-label={t('tool.searchBee')}
-      />
+      <div class="relative w-[250px] max-md:w-full">
+        <svg class="text-muted pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input
+          class="w-full rounded-[8px] border border-line-2 bg-bg-2 pr-2.5 pl-8 py-1.5 text-[12.5px] text-text placeholder:text-placeholder outline-none focus:border-gold/60 min-h-11 md:min-h-8"
+          type="search"
+          placeholder={t('tool.searchBeePlaceholder')}
+          bind:value={query}
+          aria-label={t('tool.searchBee')}
+        />
+      </div>
       <div class="flex flex-wrap gap-1 max-md:max-w-[56%] max-md:flex-nowrap max-md:overflow-x-auto">
         {#each rarityFilters as r (r.value)}
           <button

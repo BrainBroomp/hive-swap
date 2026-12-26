@@ -241,7 +241,7 @@
 
 <div
   bind:this={wrapEl}
-  class="relative w-full overflow-hidden rounded-control border border-line bg-bg-2 px-0.5 pt-2 pb-1"
+  class="relative w-full overflow-hidden rounded-card border border-line bg-bg-2 px-0.5 pt-2 pb-1"
   style="height: {baseH * fit.scale}px"
 >
   <div
@@ -266,12 +266,11 @@
         data-idx={s.idx}
         data-key={cellKey(s.cell)}
         draggable={interactive && !s.isEmpty}
-        class="hex-clip group absolute cursor-pointer transition-[filter,opacity] duration-150
+        class="hex-clip group absolute {interactive ? 'cursor-pointer' : 'cursor-default'} transition-[filter,opacity] duration-150
           [background:linear-gradient(150deg,var(--color-frame-a),var(--color-frame-b)_42%,var(--color-frame-c))]
-          hover:brightness-110
+          {interactive ? 'hover:brightness-110' : ''}
           focus-visible:outline-none focus-visible:z-[9] focus-visible:[filter:drop-shadow(0_0_8px_var(--color-gold))]
           {s.isEmpty ? '[background:linear-gradient(150deg,var(--color-frame-empty-a),var(--color-frame-empty-b)_48%,var(--color-frame-empty-c))]' : ''}
-          {!interactive ? 'cursor-default' : ''}
           {s.cell?.gifted ? 'shadow-hex-gifted' : ''}
           {s.hintRole ? 'animate-hint-pulse z-[11]' : ''}
           {s.isHl ? 'animate-hl-pulse z-[7]' : ''}
@@ -324,6 +323,13 @@
               : ''}"
           style:background={s.isEmpty ? undefined : cellBackground(s.cell!.bee)}
         >
+          {#if showNumbers}
+            <span
+              class="pointer-events-none absolute left-[13%] top-[12%] z-[3] rounded-[5px] bg-ink/70 px-1 text-[11px] font-extrabold leading-[15px] tabular-nums text-text-bright"
+            >
+              {s.idx + 1}
+            </span>
+          {/if}
           {#if s.cell}
             <img
               src={BEE_ICON[s.cell.bee]}
@@ -331,13 +337,6 @@
               draggable="false"
               class="pointer-events-none h-[76%] w-[70%] select-none object-contain"
             />
-            {#if showNumbers}
-              <span
-                class="pointer-events-none absolute left-[13%] top-[12%] rounded-[5px] bg-ink/70 px-1 text-[11px] font-extrabold leading-[15px] tabular-nums text-text-bright"
-              >
-                {s.idx + 1}
-              </span>
-            {/if}
             {#if s.cell.gifted}
               <svg
                 class="pointer-events-none absolute right-[12%] top-[8%] size-[17px] text-gold"
