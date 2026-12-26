@@ -17,10 +17,13 @@ import base64
 import importlib.util
 import io
 import json
+import sys
 from collections import defaultdict
 from pathlib import Path
 
 from PIL import Image
+
+sys.dont_write_bytecode = True  # importing gen_templates.py should not litter __pycache__
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "src/data/templates.json"
