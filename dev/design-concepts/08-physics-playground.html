@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131110">
+<title>HiveSwap — 08 · Physics Playground</title>
+<style>
+/* ============ 08 · PHYSICS PLAYGROUND ============
+   Toys first: every hex is a springy tile, every bee squashy.
+   Dark warm-neutral base, honey accents. Cyan A / rose B kept
+   from the product language (letter badges, never colour alone). */
+:root{
+  --bg:#131110; --bg2:#1a1713; --panel:#211d19; --panel2:#29241e; --panel3:#332c24;
+  --line:rgba(255,214,140,.15); --line2:rgba(255,255,255,.07); --line-strong:rgba(255,200,80,.34);
+  --ink:#f7f0e1; --bright:#fffaf0; --muted:#b3a48c; --faint:#8d8172;
+  --honey:#ffc233; --honey2:#ff9e2c; --honey-soft:#ffe3a1; --honey-deep:#3a2703;
+  --hint-a:#3ae2ff; --hint-b:#ff708f;
+  --spring:cubic-bezier(.34,1.56,.64,1); --spring-soft:cubic-bezier(.22,1.4,.36,1);
+  --font-display:"SF Pro Rounded","Hiragino Maru Gothic ProN","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  --font-body:"Avenir Next","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scrollbar-color:#4a3d2c var(--bg)}
+body{
+  margin:0; color:var(--ink); font-family:var(--font-body); line-height:1.45;
+  background:
+    radial-gradient(900px 480px at 18% -8%, rgba(255,194,51,.13), transparent 60%),
+    radial-gradient(700px 500px at 105% 12%, rgba(255,158,44,.08), transparent 55%),
+    radial-gradient(var(--bg2) 1.1px, transparent 1.2px) 0 0/22px 22px,
+    linear-gradient(180deg,#17140f,var(--bg) 320px);
+  min-height:100vh;
+}
+::selection{background:var(--honey); color:var(--honey-deep)}
+button{font:inherit; color:inherit; cursor:pointer}
+:focus-visible{outline:3px solid var(--honey); outline-offset:3px; border-radius:12px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:sticky; top:0; z-index:40; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  padding:12px clamp(14px,3vw,30px); border-bottom:1px solid var(--line);
+  background:rgba(19,17,16,.82); backdrop-filter:blur(10px);
+}
+.logo-hex{width:40px;height:40px;flex:none;background:linear-gradient(150deg,var(--honey),var(--honey2));
+  clip-path:polygon(25% 4%,75% 4%,98% 50%,75% 96%,25% 96%,2% 50%); display:grid; place-items:center;
+  font-family:var(--font-display); font-weight:800; color:var(--honey-deep); font-size:17px;
+  box-shadow:0 6px 18px rgba(255,178,36,.35)}
+.wordmark{font-family:var(--font-display); font-weight:800; font-size:21px; letter-spacing:.01em; color:var(--bright)}
+.wordmark small{display:block; font-family:var(--font-body); font-weight:600; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--faint)}
+.concept-pill{font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+  border:1px solid var(--line-strong); color:var(--honey-soft); border-radius:999px; padding:6px 12px; background:rgba(255,194,51,.08)}
+.topbar .spacer{flex:1}
+.motion-pill{display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:650; color:var(--muted);
+  border:1px solid var(--line2); background:var(--panel); border-radius:999px; padding:7px 12px}
+.motion-pill i{width:9px;height:9px;border-radius:50%;background:#7ee08a; box-shadow:0 0 10px #7ee08a; flex:none}
+body.reduced-motion .motion-pill i{background:var(--faint); box-shadow:none}
+
+/* magnetic buttons: JS pulls them a few px toward the cursor,
+   the springy transition below does the snap-back overshoot. */
+.btn{
+  display:inline-flex; align-items:center; gap:8px; border-radius:999px; border:1px solid var(--line-strong);
+  background:linear-gradient(150deg,var(--honey),var(--honey2)); color:var(--honey-deep);
+  font-weight:800; padding:10px 18px; font-size:14px; will-change:transform;
+  transition:transform .38s var(--spring), box-shadow .2s;
+  box-shadow:0 4px 0 #8a5c08, 0 12px 24px rgba(255,170,30,.22);
+}
+.btn:hover{box-shadow:0 4px 0 #8a5c08, 0 16px 30px rgba(255,170,30,.32)}
+.btn:active{transform:translateY(3px) scale(.97)!important; box-shadow:0 1px 0 #8a5c08}
+.btn.ghost{background:var(--panel2); color:var(--honey-soft); border-color:var(--line); box-shadow:0 4px 0 rgba(0,0,0,.45)}
+.btn.ghost:hover{border-color:var(--line-strong)}
+
+/* ---------- layout ---------- */
+.shell{max-width:1240px; margin:0 auto; padding:22px clamp(12px,3vw,30px) 34px;
+  display:grid; grid-template-columns:minmax(0,1.55fr) minmax(300px,.95fr); gap:18px; align-items:start}
+@media (max-width:980px){ .shell{grid-template-columns:1fr} }
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+  border-radius:22px; box-shadow:0 18px 40px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.05)}
+.panel-head{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; padding:16px 18px 4px}
+.eyebrow{font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--honey-soft); width:100%}
+.panel-head h2{font-family:var(--font-display); margin:0; font-size:20px; color:var(--bright)}
+.panel-head p{margin:0; color:var(--muted); font-size:13px}
+.hint-line{padding:2px 18px 12px; color:var(--faint); font-size:13px}
+.hint-line b{color:var(--honey-soft); font-weight:700}
+.side{display:grid; gap:18px}
+
+/* ---------- board: parallax layers + springy hex tiles ---------- */
+.board-wrap{padding:6px 14px 16px; perspective:1100px}
+.board-stage{position:relative; padding:22px 8px 10px; border-radius:18px; overflow:hidden;
+  background:radial-gradient(520px 300px at 50% 0%, rgba(255,194,51,.07), transparent 70%), #191613;
+  border:1px solid var(--line2)}
+/* three parallax layers: grooves (far, moves most), dots (near), honey pool (mid) */
+.layer{position:absolute; inset:-24px; pointer-events:none; will-change:transform}
+.layer-grooves{
+  background:
+    repeating-linear-gradient(115deg, transparent 0 46px, rgba(0,0,0,.34) 46px 50px, rgba(255,220,150,.05) 50px 52px),
+    repeating-linear-gradient(25deg, transparent 0 46px, rgba(0,0,0,.22) 46px 49px);
+  transform:translate3d(calc(var(--px,0)*-14px), calc(var(--py,0)*-10px),0);
+}
+.layer-pool{
+  background:radial-gradient(420px 220px at calc(50% + var(--px,0)*60px) calc(42% + var(--py,0)*36px), rgba(255,178,36,.13), transparent 65%);
+}
+.layer-dots{
+  background-image:radial-gradient(rgba(255,220,150,.16) 1.2px, transparent 1.3px);
+  background-size:26px 26px;
+  transform:translate3d(calc(var(--px,0)*10px), calc(var(--py,0)*7px),0);
+}
+.hexgrid{position:relative; z-index:2; display:grid; gap:7px; justify-content:center; padding:4px 0 8px}
+.hexrow{display:flex; gap:7px; justify-content:center}
+.hexrow.offset{transform:translateX(26px)}
+.cell-wrap{position:relative; width:clamp(56px,9.2vw,84px); aspect-ratio:1/.92; transform-style:preserve-3d}
+.cell-wrap.gifted{filter:drop-shadow(0 0 7px rgba(255,200,60,.55)); animation:giftedPulse 2.6s ease-in-out infinite}
+@keyframes giftedPulse{0%,100%{filter:drop-shadow(0 0 4px rgba(255,200,60,.35))}50%{filter:drop-shadow(0 0 11px rgba(255,200,60,.75))}}
+.hex{position:relative; width:100%; height:100%; border:0; padding:0; background:transparent; transform-style:preserve-3d}
+.hex-shape{position:absolute; inset:0; clip-path:polygon(25% 3%,75% 3%,98% 50%,75% 97%,25% 97%,2% 50%);
+  background:linear-gradient(160deg,#4d4334,#2c261e); transition:background .18s}
+.hex:hover .hex-shape,.hex:focus-visible .hex-shape{background:linear-gradient(160deg,#6b5a3c,#3a3125)}
+.hex-face{position:absolute; inset:4px; clip-path:polygon(25% 3%,75% 3%,98% 50%,75% 97%,25% 97%,2% 50%);
+  background:var(--bee-bg,#3a332a); display:grid; place-items:center; overflow:hidden}
+.tilt{position:absolute; inset:0; transform-style:preserve-3d; will-change:transform}
+/* glare sweep: a soft highlight that follows the tilt, strongest at the lean */
+.glare{position:absolute; inset:0; pointer-events:none; opacity:var(--glare-o,0); transition:opacity .25s;
+  background:radial-gradient(90px 70px at var(--gx,50%) var(--gy,18%), rgba(255,248,220,.5), rgba(255,248,220,0) 62%)}
+.hex:hover .glare,.hex:focus-visible .glare{opacity:.85}
+.flip{position:absolute; inset:0; transform-style:preserve-3d}
+.face-layer{position:absolute; inset:0; display:grid; place-items:center; align-content:center; gap:1px;
+  padding-top:6px; transform-style:preserve-3d}
+.face-guest{opacity:0}
+.bee{width:62%; max-width:52px; display:block; transform-origin:50% 85%; filter:drop-shadow(0 4px 5px rgba(0,0,0,.35))}
+.hex:hover .bee,.hex:focus-visible .bee{animation:squashBounce .74s cubic-bezier(.34,1.7,.64,1) infinite}
+@keyframes squashBounce{
+  0%,100%{transform:translateY(0) scale(1,1)}
+  16%{transform:translateY(2.5px) scale(1.18,.72)}
+  40%{transform:translateY(-9px) scale(.87,1.17)}
+  64%{transform:translateY(1px) scale(1.06,.93)}
+  82%{transform:translateY(-3px) scale(.97,1.05)}
+}
+.bee-name{font-size:10.5px; font-weight:750; color:rgba(255,250,238,.92); text-shadow:0 1px 3px rgba(0,0,0,.6);
+  max-width:92%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.slot-no{position:absolute; left:9px; bottom:6px; font-size:10px; font-weight:800; color:rgba(255,250,238,.55);
+  text-shadow:0 1px 2px rgba(0,0,0,.7); z-index:3}
+.gift-star{position:absolute; top:4px; right:8px; z-index:3; color:var(--honey); font-size:14px;
+  text-shadow:0 0 8px rgba(255,200,60,.9), 0 1px 2px rgba(0,0,0,.6); display:none}
+.cell-wrap.gifted .gift-star{display:block}
+.ab-badge{position:absolute; top:-3px; left:-3px; z-index:4; width:24px; height:24px; border-radius:50%;
+  display:none; place-items:center; font-family:var(--font-display); font-weight:800; font-size:13px;
+  color:#06222b; background:var(--hint-a); border:2px solid #bdf3ff; box-shadow:0 4px 12px rgba(58,226,255,.45)}
+.cell-wrap.is-b .ab-badge{background:var(--hint-b); color:#33040f; border-color:#ffd3dd; box-shadow:0 4px 12px rgba(255,112,143,.45)}
+.cell-wrap.is-a .ab-badge,.cell-wrap.is-b .ab-badge{display:grid}
+.cell-wrap.is-a .hex-shape{background:linear-gradient(160deg,var(--hint-a),#0e7d99)}
+.cell-wrap.is-b .hex-shape{background:linear-gradient(160deg,var(--hint-b),#9c2740)}
+/* A/B swap-flip loop: every 2.4s both hinted hexes flip and trade faces */
+.cell-wrap.is-a .flip,.cell-wrap.is-b .flip{animation:flipSwap 2.4s cubic-bezier(.34,1.3,.64,1) infinite}
+.cell-wrap.is-b .flip{animation-delay:.14s}
+@keyframes flipSwap{
+  0%,20%{transform:rotateY(0deg) translateY(0) scale(1)}
+  38%{transform:rotateY(92deg) translateY(-7px) scale(.92)}
+  50%{transform:rotateY(180deg) translateY(-5px) scale(.96)}
+  64%{transform:rotateY(272deg) translateY(-7px) scale(.92)}
+  82%,100%{transform:rotateY(360deg) translateY(0) scale(1)}
+}
+.cell-wrap.is-a .face-guest,.cell-wrap.is-b .face-guest{animation:guestSwap 2.4s linear infinite}
+.cell-wrap.is-b .face-guest{animation-delay:.14s}
+.cell-wrap.is-a .face-home,.cell-wrap.is-b .face-home{animation:homeSwap 2.4s linear infinite}
+.cell-wrap.is-b .face-home{animation-delay:.14s}
+@keyframes guestSwap{0%,42%{opacity:0}48%,88%{opacity:1}94%,100%{opacity:0}}
+@keyframes homeSwap{0%,42%{opacity:1}48%,88%{opacity:0}94%,100%{opacity:1}}
+.cell-wrap.landed .flip{animation:landedBounce .55s var(--spring)}
+@keyframes landedBounce{0%{transform:scale(.7)}55%{transform:scale(1.12,.9) translateY(-5px)}100%{transform:scale(1)}}
+.cell-wrap.drop-target .hex-shape{background:linear-gradient(160deg,var(--honey),var(--honey2))}
+.legend{display:flex; gap:14px; flex-wrap:wrap; padding:4px 20px 0; color:var(--muted); font-size:12.5px}
+.legend span{display:inline-flex; align-items:center; gap:6px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.dot.a{background:var(--hint-a)} .dot.b{background:var(--hint-b)} .dot.g{background:var(--honey); box-shadow:0 0 8px rgba(255,200,60,.8)}
+
+/* ---------- plan card: spring cascade ---------- */
+.plan-steps{list-style:none; margin:0; padding:8px 14px 6px; display:grid; gap:9px}
+.step{width:100%; display:flex; align-items:center; gap:11px; text-align:left; border-radius:16px;
+  border:1px solid var(--line2); background:var(--panel2); padding:11px 13px; transition:border-color .18s, background .18s}
+.step:hover,.step.active{border-color:var(--line-strong); background:var(--panel3)}
+.step .num{font-family:var(--font-display); font-weight:800; font-size:12px; width:26px;height:26px; flex:none;
+  display:grid; place-items:center; border-radius:50%; background:var(--panel); border:1px solid var(--line); color:var(--honey-soft)}
+.pill{font-family:var(--font-display); font-weight:800; font-size:12px; border-radius:999px; padding:3px 9px; flex:none}
+.pill.a{background:var(--hint-a); color:#06222b} .pill.b{background:var(--hint-b); color:#33040f}
+.swap-txt{color:var(--faint); font-weight:800}
+.step .what{color:var(--muted); font-size:13px}
+.step .what b{color:var(--ink)}
+.plan-steps.play .step{animation:stepIn .62s var(--spring) both; animation-delay:var(--d,0s)}
+@keyframes stepIn{
+  0%{opacity:0; transform:translateY(28px) scale(.9) rotate(-1.2deg)}
+  58%{opacity:1; transform:translateY(-5px) scale(1.025) rotate(.4deg)}
+  100%{opacity:1; transform:translateY(0) scale(1) rotate(0deg)}
+}
+.plan-foot{display:flex; align-items:center; gap:12px; padding:10px 16px 16px; flex-wrap:wrap}
+.plan-foot .total{font-family:var(--font-display); font-weight:800; color:var(--honey-soft); font-size:15px}
+.plan-foot .total small{display:block; font-family:var(--font-body); font-weight:600; color:var(--faint); font-size:11.5px}
+
+/* ---------- combo card: self-drawing outline ---------- */
+.combo-stage{position:relative; margin:10px 14px 4px; border-radius:16px; border:1px solid var(--line2);
+  background:radial-gradient(300px 180px at 50% 30%, rgba(255,194,51,.12), transparent 70%), #1a1611; padding:10px}
+.combo-stage svg{display:block; width:100%; height:auto}
+.draw-path{fill:none; stroke:var(--honey); stroke-width:3; stroke-linecap:round; stroke-linejoin:round;
+  stroke-dasharray:100; stroke-dashoffset:100}
+.combo-stage.play .draw-path{animation:drawLine 1.7s cubic-bezier(.5,0,.2,1.25) .1s forwards, pulseLine 2.4s ease-in-out 2s infinite}
+@keyframes drawLine{0%{stroke-dashoffset:100}55%{stroke-dashoffset:22}78%{stroke-dashoffset:-6}100%{stroke-dashoffset:0}}
+@keyframes pulseLine{0%,100%{opacity:.6; stroke-width:2.6}50%{opacity:1; stroke-width:4.2}}
+.combo-meta{display:flex; gap:8px; flex-wrap:wrap; padding:6px 16px 14px; align-items:center}
+.tag{font-size:12px; font-weight:700; color:var(--muted); border:1px solid var(--line2); background:var(--panel2);
+  border-radius:999px; padding:4px 10px}
+.tag.hot{color:var(--honey-deep); background:linear-gradient(150deg,var(--honey),var(--honey2)); border-color:transparent}
+
+/* ---------- dock ---------- */
+.dock{grid-column:1/-1}
+.dock-row{display:flex; gap:10px; overflow-x:auto; padding:10px 16px 14px; scrollbar-width:thin}
+.chip{flex:none; display:flex; flex-direction:column; align-items:center; gap:2px; width:92px; padding:10px 6px 9px;
+  border-radius:18px; border:1px solid var(--line2); background:var(--panel2); touch-action:none;
+  transition:border-color .16s, background .16s; user-select:none; -webkit-user-select:none}
+.chip:hover,.chip:focus-visible{border-color:var(--line-strong); background:var(--panel3)}
+.chip[aria-pressed="true"]{border-color:var(--honey); background:#3a2d12; box-shadow:0 0 0 2px rgba(255,194,51,.25), 0 10px 20px rgba(0,0,0,.35)}
+.chip .bee{width:46px; max-width:none}
+.chip:hover .bee,.chip:focus-visible .bee{animation:chipBounce .82s cubic-bezier(.34,1.8,.64,1) infinite}
+@keyframes chipBounce{
+  0%,100%{transform:translateY(0) scale(1,1)}
+  18%{transform:translateY(3px) scale(1.22,.68)}
+  42%{transform:translateY(-11px) scale(.84,1.2) rotate(-3deg)}
+  66%{transform:translateY(1px) scale(1.08,.92) rotate(2deg)}
+  84%{transform:translateY(-3px) scale(.96,1.06)}
+}
+.chip .chip-name{font-size:12.5px; font-weight:750; color:var(--ink)}
+.chip .chip-rar{font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--faint)}
+.dock-status{padding:0 18px 14px; color:var(--muted); font-size:13px; min-height:20px}
+.dock-status b{color:var(--honey-soft)}
+.drag-ghost{position:fixed; z-index:90; width:74px; height:74px; margin:-37px 0 0 -37px; pointer-events:none;
+  filter:drop-shadow(0 16px 22px rgba(0,0,0,.5)); will-change:transform}
+.drag-ghost .ghost-inner{animation:ghostWobble .46s ease-in-out infinite; transform-origin:50% 80%}
+@keyframes ghostWobble{
+  0%,100%{transform:rotate(-6deg) scale(1.06,.92) translateY(2px)}
+  50%{transform:rotate(6deg) scale(.93,1.08) translateY(-5px)}
+}
+.sparkle-layer{position:fixed; inset:0; z-index:80; pointer-events:none; overflow:hidden}
+.sparkle{position:absolute; width:6px; height:6px; margin:-3px; background:var(--honey-soft);
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  animation:sparkleFly .72s ease-out forwards; opacity:.85}
+@keyframes sparkleFly{0%{transform:translate(0,0) scale(1) rotate(0deg); opacity:.9}
+  100%{transform:translate(var(--sx,0),var(--sy,-18px)) scale(0) rotate(120deg); opacity:0}}
+footer{max-width:1240px; margin:0 auto; padding:0 clamp(12px,3vw,30px) 26px; color:var(--faint); font-size:12.5px}
+
+/* ---------- reduced motion: kill every toy, keep every fact ---------- */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important; transition:none!important}
+  .draw-path{stroke-dashoffset:0; opacity:1}
+  .face-guest{display:none}
+  .tilt{transform:none!important}
+  .sparkle,.drag-ghost .ghost-inner{display:none}
+}
+body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after{animation:none!important; transition:none!important}
+body.reduced-motion .draw-path{stroke-dashoffset:0; opacity:1}
+body.reduced-motion .face-guest{display:none}
+body.reduced-motion .sparkle{display:none}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="logo-hex" aria-hidden="true">H</span>
+  <span class="wordmark">HiveSwap<small>Physics playground · concept 08</small></span>
+  <span class="concept-pill">Springs · squash · tilt</span>
+  <span class="spacer"></span>
+  <span class="motion-pill" id="motionPill"><i aria-hidden="true"></i><span id="motionText">Motion: springs on</span></span>
+  <button class="btn magnetic" id="topReplay" type="button">↺ Replay plan</button>
+</header>
+
+<main class="shell">
+  <!-- BOARD -->
+  <section class="panel" aria-labelledby="boardTitle">
+    <div class="panel-head">
+      <span class="eyebrow">Current hive · 25 slots</span>
+      <h2 id="boardTitle">A board you can poke</h2>
+      <p>The tiles lean toward your cursor and the bees squash when you hover them.</p>
+    </div>
+    <p class="hint-line">Move over the board — <b>tiles tilt in 3D</b>, a <b>glare sweeps</b> across each one, and the grooves underneath <b>slide the other way</b>. Slot <b>8 ↔ 21</b> flips its bees every 2.4&nbsp;s so you can see the swap.</p>
+    <div class="board-wrap">
+      <div class="board-stage" id="boardStage">
+        <div class="layer layer-grooves" aria-hidden="true"></div>
+        <div class="layer layer-pool" aria-hidden="true"></div>
+        <div class="layer layer-dots" aria-hidden="true"></div>
+        <div class="hexgrid" id="hexgrid" role="group" aria-label="Current hive, 25 slots"></div>
+      </div>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="dot a"></i>A — first slot to swap</span>
+      <span><i class="dot b"></i>B — second slot</span>
+      <span><i class="dot g"></i>★ gifted, glowing ring</span>
+    </div>
+    <p class="hint-line" style="padding-top:8px">Tip: drag a bee from the dock below onto any tile — the ghost wobbles while you carry it.</p>
+  </section>
+
+  <div class="side">
+    <!-- PLAN -->
+    <section class="panel" aria-labelledby="planTitle">
+      <div class="panel-head">
+        <span class="eyebrow">Minimum swap plan</span>
+        <h2 id="planTitle">3 swaps, spring-loaded</h2>
+      </div>
+      <ol class="plan-steps play" id="planSteps" style="counter-reset:none"></ol>
+      <div class="plan-foot">
+        <span class="total">3 Slot-Swapper uses<small>smallest possible plan</small></span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn magnetic" id="replayPlan" type="button">↺ Replay cascade</button>
+      </div>
+    </section>
+
+    <!-- COMBO -->
+    <section class="panel" aria-labelledby="comboTitle">
+      <div class="panel-head">
+        <span class="eyebrow">Hive Combo</span>
+        <h2 id="comboTitle">Solar Promise</h2>
+        <p>7 slots · gifted-ready</p>
+      </div>
+      <div class="combo-stage play" id="comboStage">
+        <svg viewBox="0 0 320 190" role="img" aria-label="Combo shape outline drawing itself around seven hex cells">
+          <g id="comboHexes"></g>
+          <rect class="draw-path" id="comboOutline" x="58" y="22" width="204" height="146" rx="26" pathLength="100"></rect>
+          <path class="draw-path" d="M58 48 L40 84 L58 120" pathLength="100" style="animation-delay:.55s,2.55s"></path>
+        </svg>
+      </div>
+      <div class="combo-meta">
+        <span class="tag hot">+12.5% pollen</span>
+        <span class="tag">Needs: Vector ×2</span>
+        <span class="tag">Buildable from your bees</span>
+        <span style="flex:1"></span>
+        <button class="btn ghost magnetic" id="replayCombo" type="button">↺ Redraw outline</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- DOCK -->
+  <section class="panel dock" aria-labelledby="dockTitle">
+    <div class="panel-head">
+      <span class="eyebrow">Bee dock · brush</span>
+      <h2 id="dockTitle">Hover, watch them bounce</h2>
+      <p>Click to pick a brush, or drag one onto the board. They bounce the whole time you hover.</p>
+    </div>
+    <div class="dock-row" id="dockRow" role="group" aria-label="Bee palette"></div>
+    <p class="dock-status" id="dockStatus" aria-live="polite">Pick a bee, or just wiggle your cursor over the dock and enjoy the squash.</p>
+  </section>
+</main>
+
+<footer>Concept 08 of 8 for HiveSwap · Physics Playground — a tactile prototype. Not production UI. All motion switches off cleanly when your system asks for reduced motion.</footer>
+
+<div class="sparkle-layer" id="sparkleLayer" aria-hidden="true"></div>
+<p class="sr-only" id="srStatus" aria-live="polite"></p>
+
+<script>
+"use strict";
+let __beeUid = 0;
+/* ---------- reduced motion: one matchMedia check drives everything ----------
+   CSS @media does the same job for keyframes; body.reduced-motion is the
+   JS-side mirror so tilt/magnet/sparkles can be skipped entirely. */
+const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+const REDUCED0 = mq.matches;
+if (REDUCED0) document.body.classList.add("reduced-motion");
+const reduced = () => mq.matches || document.body.classList.contains("reduced-motion");
+const motionText = document.getElementById("motionText");
+function syncMotionPill(){
+  motionText.textContent = reduced() ? "Motion: reduced (system)" : "Motion: springs on";
+}
+syncMotionPill();
+mq.addEventListener?.("change", e => {
+  document.body.classList.toggle("reduced-motion", e.matches);
+  syncMotionPill();
+});
+
+/* ---------- tiny bee faces, drawn as SVG (no images, works from file://) ---------- */
+function beeSVG(stripes, wing){
+  const uid = ++__beeUid;
+  let bands = "";
+  for (let i = 0; i < stripes; i++) {
+    const x = 26 + i * 11;
+    bands += `<rect x="${x}" y="14" width="5.5" height="44" rx="2.6" fill="#2b1d08" opacity=".88"/>`;
+  }
+  return `<svg class="bee" viewBox="0 0 72 72" aria-hidden="true">
+    <ellipse cx="17" cy="22" rx="13" ry="8" transform="rotate(-32 17 22)" fill="${wing}" opacity=".85"/>
+    <ellipse cx="55" cy="22" rx="13" ry="8" transform="rotate(32 55 22)" fill="${wing}" opacity=".85"/>
+    <defs><clipPath id="bc${uid}"><circle cx="36" cy="38" r="24"/></clipPath></defs>
+    <circle cx="36" cy="38" r="24" fill="#ffcf3d"/>
+    <g clip-path="url(#bc${uid})">${bands}
+      <circle cx="36" cy="38" r="24" fill="none" stroke="#b97e10" stroke-width="2.5"/></g>
+    <circle cx="29" cy="35" r="3" fill="#241703"/><circle cx="43" cy="35" r="3" fill="#241703"/>
+    <path d="M31 44 Q36 48.5 41 44" fill="none" stroke="#241703" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="24" cy="41" r="3.4" fill="#ffb066" opacity=".75"/><circle cx="48" cy="41" r="3.4" fill="#ffb066" opacity=".75"/>
+    <path d="M36 13 Q39 7 44 8" fill="none" stroke="#241703" stroke-width="2" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/* ---------- data: 25 slots. bg = rarity tint, g = gifted ---------- */
+const BEES = [
+  ["Basic","#4c4234",2],["Bomber","#5d4a2c",3],["Brave ★","#6e5630",2,1],["Bumble","#3d4a52",3],
+  ["Cool","#33505e",2],["Hasty","#5d4a2c",3],["Looker","#4c4234",2],["Rascal","#6b3a34",3],
+  ["Rad","#6b3a34",2],["Stubborn","#4c4234",3],["Bubble","#2f5468",2],["Bucko ★","#7a5c1e",3,1],
+  ["Commander","#4c4234",3],["Demo","#5a4a68",2],["Exhausted","#4c4234",2],["Fire","#6e3524",3],
+  ["Gummy","#6b4a5e",2],["Honey ★","#7a5c1e",3,1],["Music","#37455e",2],["Precise","#54452a",3],
+  ["Rage","#6e3524",2],["Vector ★","#2f6e58",3,1],["Shocked","#5a5230",2],["Spicy","#6e3524",3],
+  ["Windy","#3d5a52",2]
+];
+const faceHTML = b => beeSVG(b[2], "#cfe8ef").replace("<svg", `<svg`) + `<span class="bee-name">${b[0]}</span>`;
+
+/* ---------- build the hex board (5 rows of 5, alternate rows offset) ---------- */
+const hexgrid = document.getElementById("hexgrid");
+const cellWraps = [], cellStates = [];
+BEES.forEach((b, i) => {
+  const rowIdx = Math.floor(i / 5);
+  if (i % 5 === 0) {
+    const row = document.createElement("div");
+    row.className = "hexrow" + (rowIdx % 2 ? " offset" : "");
+    hexgrid.appendChild(row);
+  }
+  const wrap = document.createElement("div");
+  wrap.className = "cell-wrap" + (b[3] ? " gifted" : "");
+  wrap.dataset.slot = i + 1;
+  wrap.dataset.bee = b[0].replace(" ★","");
+  wrap.innerHTML = `
+    <button class="hex" type="button" aria-label="Slot ${i+1}: ${b[0]}${b[3] ? ", gifted" : ""}">
+      <span class="hex-shape"></span>
+      <span class="tilt"><span class="flip">
+        <span class="hex-face face-layer face-home" style="--bee-bg:${b[1]}">${faceHTML(b)}</span>
+        <span class="hex-face face-layer face-guest" style="--bee-bg:${b[1]}"></span>
+      </span><span class="glare"></span></span>
+      <span class="slot-no">${i+1}</span>
+      <span class="gift-star" aria-hidden="true">★</span>
+      <span class="ab-badge" aria-hidden="true"></span>
+    </button>`;
+  hexgrid.lastChild.appendChild(wrap);
+  cellWraps.push(wrap);
+  cellStates.push({ wrap, tilt: wrap.querySelector(".tilt"), rx:0, ry:0, vx:0, vy:0, cx:0, cy:0 });
+});
+
+/* ---------- A/B swap hint: badges, step highlighting, face trading ---------- */
+const srStatus = document.getElementById("srStatus");
+function setHint(aIdx, bIdx, quiet){
+  cellWraps.forEach(w => w.classList.remove("is-a","is-b"));
+  const A = cellWraps[aIdx], B = cellWraps[bIdx];
+  A.classList.add("is-a"); B.classList.add("is-b");
+  A.querySelector(".ab-badge").textContent = "A";
+  B.querySelector(".ab-badge").textContent = "B";
+  const beeA = BEES[aIdx], beeB = BEES[bIdx];
+  const gA = A.querySelector(".face-guest"), gB = B.querySelector(".face-guest");
+  gA.style.setProperty("--bee-bg", beeB[1]); gA.innerHTML = faceHTML(beeB);
+  gB.style.setProperty("--bee-bg", beeA[1]); gB.innerHTML = faceHTML(beeA);
+  A.querySelector(".hex").setAttribute("aria-label", `Slot ${aIdx+1}: ${beeA[0]}, swap A with slot ${bIdx+1}`);
+  B.querySelector(".hex").setAttribute("aria-label", `Slot ${bIdx+1}: ${beeB[0]}, swap B with slot ${aIdx+1}`);
+  if (!quiet) srStatus.textContent = `Swap hint: slot ${aIdx+1} (${beeA[0]}) with slot ${bIdx+1} (${beeB[0]}).`;
+}
+
+/* ---------- plan steps: spring cascade + replay ---------- */
+const STEPS = [
+  { a:7,  b:20, txt:`<b>Rascal</b> ↔ <b>Precise</b> · puts Precise in slot 21` },
+  { a:2,  b:16, txt:`<b>Brave ★</b> ↔ <b>Gummy</b> · gifted Brave joins the front row` },
+  { a:13, b:24, txt:`<b>Demo</b> ↔ <b>Windy</b> · Windy takes slot 25` }
+];
+const planSteps = document.getElementById("planSteps");
+STEPS.forEach((s, i) => {
+  const li = document.createElement("li");
+  li.innerHTML = `<button class="step${i===0?" active":""}" type="button" style="--d:${0.12 + i*0.16}s" aria-pressed="${i===0}">
+      <span class="num">${i+1}</span>
+      <span class="pill a">A·${s.a+1}</span><span class="swap-txt">↔</span><span class="pill b">B·${s.b+1}</span>
+      <span class="what">${s.txt}</span></button>`;
+  li.querySelector(".step").addEventListener("click", () => {
+    document.querySelectorAll(".step").forEach(el => { el.classList.remove("active"); el.removeAttribute("aria-pressed"); });
+    li.querySelector(".step").classList.add("active");
+    li.querySelector(".step").setAttribute("aria-pressed","true");
+    setHint(s.a, s.b);
+  });
+  li.querySelector(".step").addEventListener("mouseenter", () => setHint(s.a, s.b, true));
+  planSteps.appendChild(li);
+});
+function replayPlan(){
+  planSteps.classList.remove("play");
+  void planSteps.offsetWidth;               /* restart keyframes */
+  planSteps.classList.add("play");
+}
+document.getElementById("replayPlan").addEventListener("click", replayPlan);
+document.getElementById("topReplay").addEventListener("click", replayPlan);
+setHint(STEPS[0].a, STEPS[0].b, true);
+
+/* ---------- combo mini-hexes + outline redraw ---------- */
+(function buildCombo(){
+  const g = document.getElementById("comboHexes");
+  const pts = [[160,52],[120,82],[200,82],[98,118],[160,118],[222,118],[160,152]];
+  const cols = ["#7a5c1e","#2f6e58","#5d4a2c","#2f5468","#6e3524","#54452a","#7a5c1e"];
+  pts.forEach((p,i) => {
+    const h = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+    const r = 26, q = r*0.866;
+    const coords = [[0,-r],[q,-r/2],[q,r/2],[0,r],[-q,r/2],[-q,-r/2]]
+      .map(c => `${(p[0]+c[0]).toFixed(1)},${(p[1]+c[1]).toFixed(1)}`).join(" ");
+    h.setAttribute("points", coords);
+    h.setAttribute("fill", cols[i]); h.setAttribute("stroke","rgba(255,225,160,.5)"); h.setAttribute("stroke-width","1.6");
+    g.appendChild(h);
+    const t = document.createElementNS("http://www.w3.org/2000/svg","text");
+    t.setAttribute("x", p[0]); t.setAttribute("y", p[1]+4); t.setAttribute("text-anchor","middle");
+    t.setAttribute("fill","#fff3d0"); t.setAttribute("font-size","12"); t.setAttribute("font-weight","700");
+    t.textContent = "★";
+    if (i === 6) g.appendChild(t);
+  });
+})();
+const comboStage = document.getElementById("comboStage");
+document.getElementById("replayCombo").addEventListener("click", () => {
+  comboStage.classList.remove("play"); void comboStage.offsetWidth; comboStage.classList.add("play");
+});
+
+/* ---------- dock chips: bounce on hover (CSS), click = brush, drag = wobble ghost ---------- */
+const DOCK = [
+  ["Vector","Legendary","#2f6e58",3],["Precise","Legendary","#54452a",3],["Rage","Mythic","#6e3524",2],
+  ["Windy","Mythic","#3d5a52",2],["Gummy","Event","#6b4a5e",2],["Music","Mythic","#37455e",2],
+  ["Honey","Legendary","#7a5c1e",3],["Spicy","Legendary","#6e3524",3]
+];
+const dockRow = document.getElementById("dockRow");
+const dockStatus = document.getElementById("dockStatus");
+let brush = null;
+DOCK.forEach((d, i) => {
+  const chip = document.createElement("button");
+  chip.className = "chip"; chip.type = "button";
+  chip.setAttribute("aria-pressed","false");
+  chip.setAttribute("aria-label", `${d[0]}, ${d[1]}. Click to pick as brush, or drag onto the board.`);
+  chip.innerHTML = `${beeSVG(d[3],"#cfe8ef")}<span class="chip-name">${d[0]}</span><span class="chip-rar">${d[1]}</span>`;
+  chip.addEventListener("click", () => {
+    const was = brush === i; brush = was ? null : i;
+    dockRow.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed","false"));
+    if (!was) chip.setAttribute("aria-pressed","true");
+    dockStatus.innerHTML = was ? "Brush put away. Wiggle the dock anyway."
+      : `<b>${d[0]}</b> brush picked — click any board tile to place it, with a bounce.`;
+  });
+  dockRow.appendChild(chip);
+});
+
+/* board click-to-place with the selected brush */
+cellWraps.forEach(wrap => {
+  wrap.querySelector(".hex").addEventListener("click", () => {
+    if (brush === null || reduced()) {
+      if (brush !== null) dockStatus.innerHTML = reduced() ? "Reduced motion is on — the bee still lands, just without the bounce." : "";
+      return;
+    }
+    placeBee(wrap, DOCK[brush], true);
+  });
+});
+function placeBee(wrap, bee, clicked){
+  const slot = wrap.dataset.slot;
+  const home = wrap.querySelector(".face-home");
+  home.style.setProperty("--bee-bg", bee[2]);
+  home.innerHTML = faceHTML([bee[0], bee[2], bee[3]]);
+  wrap.dataset.bee = bee[0];
+  wrap.querySelector(".hex").setAttribute("aria-label", `Slot ${slot}: ${bee[0]}`);
+  wrap.classList.remove("landed"); void wrap.offsetWidth; wrap.classList.add("landed");
+  dockStatus.innerHTML = `<b>${bee[0]}</b> landed in slot ${slot}${clicked ? " (brush click)" : " (dragged)"} — squash included.`;
+  srStatus.textContent = `${bee[0]} placed in slot ${slot}.`;
+}
+
+/* drag ghosts wobble: pointer drag from a chip, ghost follows, drop targets light up */
+let ghost = null, dragData = null, lastDrop = null;
+function startDrag(e, bee){
+  if (e.button !== undefined && e.button !== 0) return;
+  dragData = bee;
+  ghost = document.createElement("div");
+  ghost.className = "drag-ghost";
+  ghost.innerHTML = `<div class="ghost-inner">${beeSVG(bee[3],"#cfe8ef")}</div>`;
+  document.body.appendChild(ghost);
+  moveGhost(e.clientX, e.clientY);
+  dockStatus.innerHTML = `Carrying <b>${bee[0]}</b> — drop it on any tile while it wobbles.`;
+}
+function moveGhost(x, y){ if (ghost) ghost.style.transform = `translate(${x}px,${y}px) rotate(-4deg)`; }
+window.addEventListener("pointermove", e => {
+  if (!ghost) return;
+  moveGhost(e.clientX, e.clientY);
+  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".cell-wrap");
+  if (under !== lastDrop) {
+    lastDrop?.classList.remove("drop-target");
+    under?.classList.add("drop-target");
+    lastDrop = under;
+  }
+}, { passive:true });
+window.addEventListener("pointerup", () => {
+  if (!ghost) return;
+  const target = lastDrop, bee = dragData;
+  ghost.remove(); ghost = null; dragData = null;
+  if (target && bee) placeBee(target, bee, false);
+  else dockStatus.innerHTML = `<b>${bee[0]}</b> fluttered back to the dock. No harm done.`;
+  lastDrop?.classList.remove("drop-target"); lastDrop = null;
+});
+dockRow.querySelectorAll(".chip").forEach((chip, i) => {
+  chip.addEventListener("pointerdown", e => { if (!reduced() || e.pointerType === "mouse") startDrag(e, DOCK[i]); });
+});
+
+/* ---------- the tilt engine: one rAF loop, spring per cell ----------
+   Each tile chases a target tilt derived from cursor distance:
+   nearby tiles lean harder. Spring velocity + damping gives the
+   overshoot "boing" when you sweep away. Skipped entirely under
+   prefers-reduced-motion. */
+const stage = document.getElementById("boardStage");
+let pointer = null, rafId = null, centresDirty = true;
+function measure(){
+  const sr = stage.getBoundingClientRect();
+  cellStates.forEach(s => {
+    const r = s.wrap.getBoundingClientRect();
+    s.cx = r.left + r.width/2 - sr.left; s.cy = r.top + r.height/2 - sr.top;
+    s.w = r.width;
+  });
+  centresDirty = false;
+}
+function schedule(){
+  if (rafId !== null || reduced()) return;
+  rafId = requestAnimationFrame(tick);
+}
+function tick(){
+  rafId = null;
+  if (reduced()) return;
+  if (centresDirty) measure();
+  let settled = pointer === null;
+  for (const s of cellStates){
+    let tx = 0, ty = 0, inf = 0;
+    if (pointer){
+      const dx = pointer.x - s.cx, dy = pointer.y - s.cy;
+      const d = Math.hypot(dx, dy);
+      inf = Math.max(0, 1 - d / 280);
+      const lean = inf * inf * (3 - 2 * inf);           /* smoothstep falloff */
+      tx = Math.max(-16, Math.min(16, -dy * 0.055 * lean * 4));
+      ty = Math.max(-16, Math.min(16,  dx * 0.055 * lean * 4));
+    }
+    s.vx += (tx - s.rx) * 0.16; s.vx *= 0.66; s.rx += s.vx;   /* spring + damping */
+    s.vy += (ty - s.ry) * 0.16; s.vy *= 0.66; s.ry += s.vy;
+    const sc = 1 + inf * 0.045;
+    s.tilt.style.transform = `rotateX(${s.rx.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+    s.tilt.style.setProperty("--gx", `${(50 + s.ry * 2.4).toFixed(1)}%`);
+    if (Math.abs(s.vx) > 0.02 || Math.abs(s.vy) > 0.02 || Math.abs(tx - s.rx) > 0.05 || Math.abs(ty - s.ry) > 0.05) settled = false;
+    else if (!pointer && (Math.abs(s.rx) > 0.05 || Math.abs(s.ry) > 0.05)) settled = false;
+  }
+  if (!settled || pointer) schedule();
+}
+stage.addEventListener("pointermove", e => {
+  if (reduced() || e.pointerType === "touch") return;
+  const r = stage.getBoundingClientRect();
+  pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
+  stage.style.setProperty("--px", (((pointer.x / r.width) - 0.5) * 2).toFixed(3));
+  stage.style.setProperty("--py", (((pointer.y / r.height) - 0.5) * 2).toFixed(3));
+  schedule();
+}, { passive:true });
+stage.addEventListener("pointerenter", () => { centresDirty = true; });
+stage.addEventListener("pointerleave", () => {
+  pointer = null;
+  stage.style.setProperty("--px", "0"); stage.style.setProperty("--py", "0");
+  schedule();   /* let the springs settle back flat, with a little wobble */
+});
+window.addEventListener("resize", () => { centresDirty = true; }, { passive:true });
+window.addEventListener("scroll", () => { centresDirty = true; }, { passive:true });
+
+/* ---------- magnetic buttons: pull toward cursor, spring back ---------- */
+if (!reduced() && window.matchMedia("(pointer:fine)").matches) {
+  document.querySelectorAll(".magnetic").forEach(el => {
+    el.addEventListener("pointermove", e => {
+      if (reduced()) return;
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left - r.width/2) / r.width;
+      const y = (e.clientY - r.top - r.height/2) / r.height;
+      el.style.transform = `translate(${(x*12).toFixed(1)}px, ${(y*9).toFixed(1)}px)`;
+    }, { passive:true });
+    el.addEventListener("pointerleave", () => { el.style.transform = ""; }, { passive:true });
+  });
+}
+
+/* ---------- cursor sparkles: subtle, throttled, mouse only ---------- */
+const sparkLayer = document.getElementById("sparkleLayer");
+let lastSpark = 0;
+window.addEventListener("pointermove", e => {
+  if (reduced() || e.pointerType !== "mouse") return;
+  const now = performance.now();
+  if (now - lastSpark < 90 || sparkLayer.childElementCount > 14) return;
+  lastSpark = now;
+  const s = document.createElement("span");
+  s.className = "sparkle";
+  s.style.left = e.clientX + "px"; s.style.top = e.clientY + "px";
+  s.style.setProperty("--sx", (Math.random()*26 - 13).toFixed(0) + "px");
+  s.style.setProperty("--sy", (-(10 + Math.random()*16)).toFixed(0) + "px");
+  sparkLayer.appendChild(s);
+  s.addEventListener("animationend", () => s.remove(), { once:true });
+}, { passive:true });
+
+/* replay the cascades once on load (CSS handles the stagger) */
+requestAnimationFrame(() => { centresDirty = true; measure(); });
+</script>
+</body>
+</html>
