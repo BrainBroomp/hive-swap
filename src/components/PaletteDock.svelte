@@ -112,7 +112,7 @@
       <div class="relative hidden md:flex items-center gap-[7px] whitespace-nowrap pt-1 -rotate-1">
         <span aria-hidden="true" class="tape-strip absolute -top-2 left-3 z-[1] h-[13px] w-[44px] -rotate-[5deg]"></span>
         <span class="size-2 rounded-full border border-paper-ink/50 bg-gold"></span>
-        <span class="font-hand text-[21px] font-bold leading-none text-paper-ink">{t('tool.hiveEditor')}</span>
+        <span class="font-hand text-[21px] font-semibold leading-none text-paper-ink">{t('tool.hiveEditor')}</span>
       </div>
 
       <div class="flex items-center gap-1 rounded-[8px] border border-paper-ink/35 bg-paper-2/70 p-0.5 shadow-[0_1px_0_rgba(51,36,26,0.25)]" role="group" aria-label={t('tool.tool')}>

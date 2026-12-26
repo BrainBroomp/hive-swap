@@ -364,7 +364,7 @@
           {/if}
           {#if s.hintRole}
             <span
-              class="pointer-events-none absolute right-[8%] bottom-[10%] z-[4] grid size-[25px] -rotate-[8deg] place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 font-hand text-[18px] font-bold leading-none text-white shadow-[0_1px_3px_rgba(43,29,18,0.4)] {s.hintRole === 'a' ? 'bg-hint-a' : 'bg-hint-b'}"
+              class="pointer-events-none absolute right-[8%] bottom-[10%] z-[4] grid size-[25px] -rotate-[8deg] place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 font-hand text-[18px] font-semibold leading-none text-white shadow-[0_1px_3px_rgba(43,29,18,0.4)] {s.hintRole === 'a' ? 'bg-hint-a' : 'bg-hint-b'}"
               title={s.hintRole === 'a'
                 ? tr('Слот A — меняется местами с B', 'Slot A — swaps with B')
                 : tr('Слот B — меняется местами с A', 'Slot B — swaps with A')}

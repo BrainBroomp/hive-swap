@@ -33,21 +33,25 @@
   src: url('@fontsource-variable/unbounded/files/unbounded-cyrillic-wght-normal.woff2') format('woff2-variations');
   unicode-range: U+20, U+A0, U+301, U+400-45F, U+490-491, U+2116;
 }
-/* Caveat Variable — handwriting for headings/eyebrows/labels only (Cyrillic + Latin subsets). */
+/* Caveat static 600, locally subsetted (src/assets/fonts/) — handwriting
+   for headings/eyebrows/labels only. Subset of the @fontsource/caveat 600
+   faces via fontTools pyftsubset (unicodes U+0000-00FF, U+0400-04FF,
+   U+2010-2027, U+2212, U+2190-21FF; --no-hinting; kern/dist kept, GSUB/GPOS
+   dropped) to fit the single-file gzip budget in deploy.yml. */
 @font-face {
-  font-family: 'Caveat Variable';
+  font-family: 'Caveat';
   font-style: normal;
   font-display: swap;
-  font-weight: 400 700;
-  src: url('@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 600;
+  src: url('./assets/fonts/caveat-latin.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+323, U+2013-2022, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
 }
 @font-face {
-  font-family: 'Caveat Variable';
+  font-family: 'Caveat';
   font-style: normal;
   font-display: swap;
-  font-weight: 400 700;
-  src: url('@fontsource-variable/caveat/files/caveat-cyrillic-wght-normal.woff2') format('woff2-variations');
+  font-weight: 600;
+  src: url('./assets/fonts/caveat-cyrillic.woff2') format('woff2');
   unicode-range: U+0, U+D, U+20, U+A0, U+301, U+400-45F, U+490-491, U+4B0-4B1, U+2116;
 }
 
@@ -142,7 +146,7 @@
   --color-bee-tile-b: #ffd257;
 
   --font-display: 'Unbounded Variable', 'Manrope Variable', system-ui, sans-serif;
-  --font-hand: 'Caveat Variable', 'Comic Sans MS', 'Segoe Print', cursive;
+  --font-hand: 'Caveat', 'Comic Sans MS', 'Segoe Print', cursive;
   --font-body: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 
@@ -414,7 +418,7 @@
 @utility eyebrow {
   font-family: var(--font-hand);
   font-size: 21px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.05;
   letter-spacing: 0.01em;
   color: var(--color-eyebrow);

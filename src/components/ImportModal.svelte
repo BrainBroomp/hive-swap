@@ -580,7 +580,7 @@
                   class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-bold leading-none text-gold-pale"
+                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
                     >1</span
                   >
                   <span>
@@ -604,7 +604,7 @@
                   class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-bold leading-none text-gold-pale"
+                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
                     >2</span
                   >
                   <span>
@@ -628,7 +628,7 @@
                   class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-bold leading-none text-gold-pale"
+                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
                     >3</span
                   >
                   <span>

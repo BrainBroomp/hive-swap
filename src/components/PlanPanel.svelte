@@ -426,7 +426,7 @@
           d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5"
         />
       </svg>
-      <h3 class="font-hand text-[26px] leading-none font-bold text-paper-ink">
+      <h3 class="font-hand text-[26px] leading-none font-semibold text-paper-ink">
         {t("plan.startWithHives")}
       </h3>
       <p class="text-[13px] leading-[1.55] text-paper-ink-soft">
@@ -717,7 +717,7 @@
       </div>
 
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 class="font-hand text-[24px] leading-none font-bold text-paper-ink">
+        <h3 class="font-hand text-[24px] leading-none font-semibold text-paper-ink">
           {tr("Порядок свапов", "Swap order")}
         </h3>
         <span class="text-paper-ink-soft text-[12.5px] font-semibold">
@@ -862,7 +862,7 @@
                   : ''}"
               >
                 <span
-                  class="grid size-[19px] flex-none -rotate-6 place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 bg-hint-a font-hand text-[14px] leading-none font-bold text-white shadow-[0_1px_2px_rgba(43,29,18,0.4)]"
+                  class="grid size-[19px] flex-none -rotate-6 place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 bg-hint-a font-hand text-[14px] leading-none font-semibold text-white shadow-[0_1px_2px_rgba(43,29,18,0.4)]"
                   aria-hidden="true">A</span
                 >
                 <span
@@ -891,7 +891,7 @@
                   : ''}"
               >
                 <span
-                  class="grid size-[19px] flex-none -rotate-6 place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 bg-hint-b font-hand text-[14px] leading-none font-bold text-white shadow-[0_1px_2px_rgba(43,29,18,0.4)]"
+                  class="grid size-[19px] flex-none -rotate-6 place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 bg-hint-b font-hand text-[14px] leading-none font-semibold text-white shadow-[0_1px_2px_rgba(43,29,18,0.4)]"
                   aria-hidden="true">B</span
                 >
                 <span
@@ -1132,7 +1132,7 @@
   {#if filledCur > 0 && filledTgt > 0}
     <div class="flex flex-col gap-2 border-t border-paper-ink/25 pt-[11px]">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="font-hand text-[24px] leading-none font-bold text-paper-ink">{t("plan.activeCombos")}</h3>
+        <h3 class="font-hand text-[24px] leading-none font-semibold text-paper-ink">{t("plan.activeCombos")}</h3>
         <span
           class="rounded-full border border-gold-deep/60 bg-gold/30 px-[9px] py-0.5 text-xs font-bold tabular-nums text-paper-ink"
         >
@@ -1148,7 +1148,7 @@
         {#if group.combos.length}
           <div class="flex flex-col gap-1.5">
             <div
-              class="font-hand text-[19px] leading-none font-bold text-paper-ink-soft"
+              class="font-hand text-[19px] leading-none font-semibold text-paper-ink-soft"
             >
               {group.title}
               <span class="tabular-nums text-[#8a5a00]"

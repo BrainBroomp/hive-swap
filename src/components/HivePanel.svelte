@@ -240,7 +240,7 @@
         {t('hive.noActiveCombos')}
       </div>
     {:else}
-      <div class="font-hand text-[20px] font-bold leading-none text-paper-ink-soft tabular-nums">
+      <div class="font-hand text-[20px] font-semibold leading-none text-paper-ink-soft tabular-nums">
         {tr(`Активные комбо · ${activeCombos.length}`, `Active combos · ${activeCombos.length}`)}
       </div>
       <div class="flex flex-wrap gap-1.5">

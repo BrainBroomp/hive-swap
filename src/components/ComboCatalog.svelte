@@ -220,7 +220,7 @@
           "Catalog · December 25, 2026 update",
         )}
       </div>
-      <h2 class="font-hand -rotate-[0.6deg] text-[clamp(32px,3.6vw,44px)] leading-[0.95] font-bold text-paper">
+      <h2 class="font-hand -rotate-[0.6deg] text-[clamp(32px,3.6vw,44px)] leading-[0.95] font-semibold text-paper">
         Hive Combo · {t("catalog.shapes204")}
       </h2>
       <p class="text-muted mt-2 max-w-[800px] text-sm leading-[1.55]">
@@ -243,7 +243,7 @@
         class="flex min-w-[86px] -rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-paper-ink/50 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-hand text-[27px] leading-[1.05] font-bold tabular-nums text-[#8a5a00]"
+          class="font-hand text-[27px] leading-[1.05] font-semibold tabular-nums text-[#8a5a00]"
           >204</b
         >
         <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
@@ -254,7 +254,7 @@
         class="flex min-w-[86px] rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-gold-deep/70 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-hand text-[27px] leading-[1.05] font-bold tabular-nums text-[#8a5a00]"
+          class="font-hand text-[27px] leading-[1.05] font-semibold tabular-nums text-[#8a5a00]"
           >{buildableCount}</b
         >
         <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
@@ -265,7 +265,7 @@
         class="flex min-w-[86px] -rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-paper-ink/50 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-hand text-[27px] leading-[1.05] font-bold tabular-nums text-[#8a5a00]"
+          class="font-hand text-[27px] leading-[1.05] font-semibold tabular-nums text-[#8a5a00]"
           >{activeTargetCodes.size}</b
         >
         <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
@@ -322,7 +322,7 @@
     <div class="flex flex-wrap items-start gap-x-[22px] gap-y-2.5">
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-hand text-[20px] leading-none font-bold whitespace-nowrap text-paper-ink-soft"
+          class="font-hand text-[20px] leading-none font-semibold whitespace-nowrap text-paper-ink-soft"
           >{t("catalog.size")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -339,7 +339,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-hand text-[20px] leading-none font-bold whitespace-nowrap text-paper-ink-soft"
+          class="font-hand text-[20px] leading-none font-semibold whitespace-nowrap text-paper-ink-soft"
           >{t("catalog.gifted")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -368,7 +368,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-hand text-[20px] leading-none font-bold whitespace-nowrap text-paper-ink-soft"
+          class="font-hand text-[20px] leading-none font-semibold whitespace-nowrap text-paper-ink-soft"
           >{t("label.mutation")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -397,7 +397,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-hand text-[20px] leading-none font-bold whitespace-nowrap text-paper-ink-soft"
+          class="font-hand text-[20px] leading-none font-semibold whitespace-nowrap text-paper-ink-soft"
           >{tr("Наличие", "Availability")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -510,7 +510,7 @@
       >
         <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
       </svg>
-      <h3 class="font-hand text-[26px] leading-none font-bold text-paper-ink">
+      <h3 class="font-hand text-[26px] leading-none font-semibold text-paper-ink">
         {t("catalog.nothingFound")}
       </h3>
       <p class="text-[13px] text-paper-ink-soft">
@@ -564,7 +564,7 @@
                   class="rounded-[7px] border border-gold-deep/60 bg-gold/25 px-[7px] py-0.5 text-[11px] font-extrabold tabular-nums text-[#8a5a00]"
                   >{c.code}</span
                 >
-                <h3 class="font-hand text-[22px] leading-[1.05] font-bold text-paper-ink">{c.name}</h3>
+                <h3 class="font-hand text-[22px] leading-[1.05] font-semibold text-paper-ink">{c.name}</h3>
               </div>
               <div class="mt-1.5 flex flex-wrap gap-[5px]">
                 <span class="chip-paper !cursor-default tabular-nums"

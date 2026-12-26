@@ -20,7 +20,7 @@
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0 flex-1">
       <div class="eyebrow">{t("help.eyebrow")}</div>
-      <h2 class="font-hand -rotate-[0.6deg] text-[clamp(32px,3.6vw,44px)] leading-[0.95] font-bold text-paper">
+      <h2 class="font-hand -rotate-[0.6deg] text-[clamp(32px,3.6vw,44px)] leading-[0.95] font-semibold text-paper">
         {t("help.title")}
       </h2>
       <p class="text-muted mt-2 max-w-[800px] text-sm leading-[1.55]">
@@ -61,7 +61,7 @@
           <path d="M7 7h11l-3-3M17 17H6l3 3" />
         </svg>
       </div>
-      <h3 class="font-hand text-[25px] leading-none font-bold text-paper-ink">{t("help.whatSlotSwapper")}</h3>
+      <h3 class="font-hand text-[25px] leading-none font-semibold text-paper-ink">{t("help.whatSlotSwapper")}</h3>
       <p class="text-[13.5px] leading-[1.55] text-paper-ink-soft">
         {tr(
           "Slot-Swapper появился в обновлении 25 декабря 2026 вместе с Hive Combo. Он меняет местами двух пчёл в хайве. Уровень, статы, подарочность, мутации и биквипы сохраняются — свапами нельзя превратить одну пчёлку в другую.",
@@ -94,7 +94,7 @@
           <path d="M5 19h14M7 16V9m5 7V5m5 11v-5" />
         </svg>
       </div>
-      <h3 class="font-hand text-[25px] leading-none font-bold text-paper-ink">{t("help.whyMinimal")}</h3>
+      <h3 class="font-hand text-[25px] leading-none font-semibold text-paper-ink">{t("help.whyMinimal")}</h3>
       <p class="text-[13.5px] leading-[1.55] text-paper-ink-soft">
         {tr(
           "Каждая перемешанная ячейка — ребро «сейчас пчела A → должна быть B». При равных наборах пчёл рёбра замыкаются в циклы. Цикл из L ячеек чинится за L − 1 обменов.",
@@ -129,7 +129,7 @@
           <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" />
         </svg>
       </div>
-      <h3 class="font-hand text-[25px] leading-none font-bold text-paper-ink">{t("help.comboRules")}</h3>
+      <h3 class="font-hand text-[25px] leading-none font-semibold text-paper-ink">{t("help.comboRules")}</h3>
       <ul
         class="flex list-disc flex-col gap-[5px] pl-[18px] text-[13.5px] leading-[1.55] text-paper-ink-soft marker:text-marker-red"
       >
@@ -190,7 +190,7 @@
           />
         </svg>
       </div>
-      <h3 class="font-hand text-[25px] leading-none font-bold text-paper-ink">{t("help.screenshotHowTo")}</h3>
+      <h3 class="font-hand text-[25px] leading-none font-semibold text-paper-ink">{t("help.screenshotHowTo")}</h3>
       <ol class="grid list-none grid-cols-1 gap-2 lg:grid-cols-3">
         <li
           class="rounded-control border-line-2 bg-panel-2 flex items-start gap-[9px] border px-2.5 py-[9px] text-[12.5px] leading-[1.4]"
@@ -302,7 +302,7 @@
           <path d="m15 5 4 4-9 9-5 1 1-5 9-9Z" /><path d="M13 7l4 4" />
         </svg>
       </div>
-      <h3 class="font-hand text-[25px] leading-none font-bold text-paper-ink">{t("help.builder")}</h3>
+      <h3 class="font-hand text-[25px] leading-none font-semibold text-paper-ink">{t("help.builder")}</h3>
       <ul
         class="flex list-disc flex-col gap-[5px] pl-[18px] text-[13.5px] leading-[1.55] text-paper-ink-soft marker:text-marker-red"
       >
@@ -355,7 +355,7 @@
           />
         </svg>
       </div>
-      <h3 class="font-hand text-[25px] leading-none font-bold text-paper-ink">{t("help.targetAndCombos")}</h3>
+      <h3 class="font-hand text-[25px] leading-none font-semibold text-paper-ink">{t("help.targetAndCombos")}</h3>
       <p class="text-[13.5px] leading-[1.55] text-paper-ink-soft">
         {tr(
           "Цель можно собрать вручную, загрузить скриншотом, импортировать из Natro Macro, скопировать из текущего («↑ Взять из текущего») или добавить фигуры из каталога кнопкой «+ В цель». Позицию для фигуры HiveSwap выбирает автоматически.",
@@ -380,14 +380,14 @@
   <div
     class="flex -rotate-[0.3deg] flex-col gap-1.5 rounded-[255px_14px_225px_14px/14px_225px_14px_255px] border-2 border-dashed border-paper-ink/50 bg-paper p-4 text-paper-ink-soft shadow-[3px_4px_0_rgba(0,0,0,0.3)]"
   >
-    <h3 class="font-hand text-[22px] leading-none font-bold text-paper-ink">{t("help.slotNumbering")}</h3>
+    <h3 class="font-hand text-[22px] leading-none font-semibold text-paper-ink">{t("help.slotNumbering")}</h3>
     <p class="max-w-[1050px] text-[13px] leading-[1.55] text-paper-ink-soft">
       {tr(
         "Слоты нумеруются снизу вверх, слева направо: слот 1 — нижний левый, слот 5 — нижний правый, слот 50 — верхний правый (при 50 слотах). В игре номера не видны — ориентируйтесь на подсветку хайва и координаты «столбец / ряд» в подсказках к шагам.",
         "Slots are numbered bottom-up, left to right: slot 1 is bottom-left, slot 5 is bottom-right, slot 50 is top-right (with 50 slots). The game does not show these numbers — rely on the highlighted hives and the “column / row” coordinates in step tooltips.",
       )}
     </p>
-    <h3 class="font-hand mt-2 text-[22px] leading-none font-bold text-paper-ink">{t("help.dataAndCredits")}</h3>
+    <h3 class="font-hand mt-2 text-[22px] leading-none font-semibold text-paper-ink">{t("help.dataAndCredits")}</h3>
     <p class="max-w-[1050px] text-[13px] leading-[1.55] text-paper-ink-soft">
       {tr(
         "Данные комбо и иконки пчёл — BSS Tools (обновление Hive Combos от 25 декабря 2026). Формат списка пчёл — Natro Macro (Hive Tools). Интерфейс: RU / EN, язык по умолчанию берётся из браузера. HiveSwap — неофициальный фанатский инструмент, не связан с Onett, Roblox, BSS Tools или Natro Macro. Всё считается в браузере; хайвы хранятся в localStorage, скриншоты никуда не загружаются.",

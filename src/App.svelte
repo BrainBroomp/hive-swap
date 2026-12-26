@@ -637,7 +637,7 @@
         </span>
         <span class="flex flex-col">
           <span
-            class="font-hand -rotate-1 text-[27px] leading-none font-bold text-paper"
+            class="font-hand -rotate-1 text-[27px] leading-none font-semibold text-paper"
           >
             Hive<span class="text-gold">Swap</span>
           </span>
@@ -725,7 +725,7 @@
           <div class="min-w-0 flex-1">
             <div class="eyebrow">{t("app.eyebrow")}</div>
             <h1
-              class="font-hand mt-1 -rotate-[0.8deg] text-[clamp(38px,4.5vw,56px)] leading-[0.95] font-bold text-paper drop-shadow-[2px_3px_0_rgba(0,0,0,0.45)]"
+              class="font-hand mt-1 -rotate-[0.8deg] text-[clamp(38px,4.5vw,56px)] leading-[0.95] font-semibold text-paper drop-shadow-[2px_3px_0_rgba(0,0,0,0.45)]"
             >
               {#if i18n.lang === "ru"}
                 Минимум свапов до <span
