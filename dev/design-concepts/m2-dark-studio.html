@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HiveSwap — Dark Studio (M2 concept)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0E0E10; --panel:#131316; --panel-2:#17171A; --panel-3:#1B1B1F;
+  --line:#26262A; --line-2:#323238;
+  --text:#EDEDEF; --muted:#9B9BA3; --faint:#6E6E76;
+  --accent:#D9A441; --accent-ink:#161204;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
+  font-size:14px;line-height:1.45;overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---- app frame: 52px topbar + workspace, no page scroll on desktop ---- */
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:52px minmax(0,1fr)}
+.topbar{
+  display:flex;align-items:center;gap:20px;padding:0 16px;
+  background:var(--panel);border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.brand b{font-size:14px;font-weight:600;letter-spacing:.01em}
+.brand b i{font-style:normal;color:var(--accent)}
+.brand span{color:var(--faint);font-size:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{padding:5px 12px;font-family:var(--mono);font-size:12px;color:var(--muted);transition:background 120ms ease,color 120ms ease}
+.seg button + button{border-left:1px solid var(--line)}
+.seg button:hover{color:var(--text);background:var(--panel-2)}
+.seg button[aria-pressed="true"]{background:var(--panel-3);color:var(--text)}
+.topbar .spacer{flex:1}
+#status{color:var(--faint);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+.ghost{padding:6px 10px;border-radius:6px;color:var(--muted);font-size:13px;white-space:nowrap;transition:background 120ms ease,color 120ms ease}
+.ghost:hover{background:var(--panel-2);color:var(--text)}
+.lang{font-family:var(--mono);font-size:12px;color:var(--faint)}
+.lang b{color:var(--text);font-weight:500}
+.primary{
+  background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:13px;
+  padding:8px 16px;border-radius:6px;white-space:nowrap;transition:background 120ms ease;
+}
+.primary:hover{background:#E5B554}
+.primary:disabled{background:var(--panel-3);color:var(--faint);cursor:default}
+
+.workspace{
+  display:grid;grid-template-columns:248px minmax(0,1fr) 344px;gap:16px;
+  padding:16px;min-height:0;
+}
+.rail,.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0}
+.rail{display:flex;flex-direction:column;padding:16px;overflow:hidden}
+.railhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.railhead h2,.panelhead h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.01em}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
+
+/* ---- palette rail (left) ---- */
+.searchrow{position:relative;margin-bottom:10px}
+.searchrow input{
+  width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);
+  padding:9px 34px 9px 10px;font:inherit;font-size:13px;transition:border-color 120ms ease;
+}
+.searchrow input::placeholder{color:var(--faint)}
+.searchrow input:hover{border-color:var(--line-2)}
+.searchrow kbd{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  font-family:var(--mono);font-size:11px;color:var(--faint);
+  border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:var(--panel-2);
+}
+.tools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px}
+.tools button{
+  border:1px solid var(--line);border-radius:6px;padding:7px 4px;font-size:12px;color:var(--muted);
+  transition:background 120ms ease,color 120ms ease,border-color 120ms ease;
+}
+.tools button:hover{color:var(--text);background:var(--panel-2)}
+.tools button[aria-pressed="true"]{color:var(--text);border-color:var(--accent);background:var(--panel-3)}
+.chips{
+  flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;
+  gap:8px;align-content:start;padding-right:2px;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;
+}
+.chip{
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px 7px;
+  background:var(--panel-2);border:1px solid var(--line);border-radius:6px;text-align:center;
+  transition:background 120ms ease,border-color 120ms ease;
+}
+.chip:hover{background:var(--panel-3)}
+.chip[aria-pressed="true"]{border-color:var(--accent)}
+.chip svg{width:30px;height:30px}
+.chip .nm{font-size:11px;font-weight:500;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .rt{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;color:var(--faint);text-transform:uppercase}
+.chip[hidden]{display:none}
+.combo{
+  margin-top:12px;border-top:1px solid var(--line);padding-top:12px;
+}
+.combo h3{margin:2px 0 1px;font-size:13px;font-weight:600}
+.combo .meta{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.08em}
+.combo .shape{display:flex;gap:5px;margin:9px 0}
+.combo .shape i{width:9px;height:9px;border-radius:2px;background:var(--panel-3);border:1px solid var(--line-2)}
+.combo .shape i.on{background:var(--accent);border-color:var(--accent)}
+.textbtn{
+  width:100%;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:12.5px;color:var(--text);
+  transition:border-color 120ms ease,background 120ms ease;
+}
+.textbtn:hover{border-color:var(--accent);background:var(--panel-2)}
+.legend{margin-top:10px;font-size:10.5px;color:var(--faint);line-height:1.5}
+.legend .ring{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid var(--accent);vertical-align:-1px;margin-right:3px}
+
+/* ---- boards (centre) ---- */
+.center{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-width:0;min-height:0}
+.panel{display:flex;flex-direction:column;padding:18px 20px 20px}
+.panelhead{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.panelhead .meta{font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:.06em}
+.panelhead .spacer{flex:1}
+.mini{font-size:12px;color:var(--muted);padding:4px 8px;border-radius:5px;transition:color 120ms ease,background 120ms ease}
+.mini:hover{color:var(--text);background:var(--panel-2)}
+.boardwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.board{position:relative;flex:none}
+.cell{
+  position:absolute;padding:0;background:#2B2B31;cursor:pointer;
+  clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);
+  transition:opacity 120ms ease;
+}
+.cell .face{
+  position:absolute;inset:2px;display:flex;align-items:center;justify-content:center;
+  clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);
+  transition:background 120ms ease;
+}
+.cell:hover .face{filter:brightness(1.18)}
+.cell.gifted{background:var(--accent)}
+.cell.is-a{background:var(--accent)}
+.cell.is-a .face{inset:3px}
+.cell.is-b{background:var(--text)}
+.cell.is-b .face{inset:3px}
+.cell.is-a .face,.cell.is-b .face{background:var(--panel-2)}
+.cell.dim{opacity:.52}
+.slotno{
+  position:absolute;left:16%;top:11%;font-family:var(--mono);font-size:9px;color:rgba(237,237,239,.6);
+  font-variant-numeric:tabular-nums;pointer-events:none;
+}
+.cell svg.bee{width:68%;height:68%;pointer-events:none}
+.cell .emptyplus{color:var(--faint);font-size:18px;font-weight:300;pointer-events:none}
+.mutdots{position:absolute;right:19%;bottom:13%;display:flex;gap:3px;pointer-events:none}
+.mutdots i{width:5px;height:5px;border-radius:50%;background:var(--text);opacity:.85}
+.badge{
+  position:absolute;right:20%;top:14%;width:19px;height:19px;border-radius:50%;
+  display:grid;place-items:center;font-family:var(--mono);font-size:10px;font-weight:500;pointer-events:none;
+}
+.is-a .badge{background:var(--accent);color:var(--accent-ink)}
+.is-b .badge{background:var(--text);color:var(--bg)}
+
+/* ---- plan rail (right) ---- */
+.summary{display:flex;align-items:baseline;gap:10px;padding:2px 0 4px}
+.summary .n{font-family:var(--mono);font-size:34px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
+.summary p{margin:0;color:var(--muted);font-size:12.5px;max-width:190px}
+.plan-note{margin:2px 0 14px;color:var(--faint);font-size:12px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.step{
+  width:100%;display:flex;align-items:center;gap:12px;text-align:left;
+  border:1px solid var(--line);border-radius:6px;background:var(--panel-2);padding:11px 12px;
+  transition:background 120ms ease,border-color 120ms ease;
+}
+.step:hover{background:var(--panel-3)}
+.step[aria-current="true"]{border-color:var(--accent);background:var(--panel-3)}
+.step .no{
+  flex:none;width:26px;height:26px;border-radius:5px;border:1px solid var(--line-2);
+  display:grid;place-items:center;font-family:var(--mono);font-size:12px;color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.step[aria-current="true"] .no{border-color:var(--accent);color:var(--accent)}
+.step .what{font-size:13px;font-weight:500}
+.step .what .slots{font-family:var(--mono);font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.step .swapmark{color:var(--faint);margin:0 5px}
+.step .sub{display:block;font-size:11px;color:var(--faint);margin-top:1px}
+.plan-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.track{height:2px;background:var(--line);border-radius:2px;margin-bottom:12px}
+.track i{display:block;height:100%;background:var(--accent);border-radius:2px;transition:width 120ms ease}
+.controls{display:flex;align-items:center;gap:10px}
+.pbtn{
+  flex:1;height:44px;border:1px solid var(--line);border-radius:6px;font-size:13px;font-weight:500;
+  color:var(--text);background:var(--panel-2);transition:background 120ms ease,border-color 120ms ease,opacity 120ms ease;
+}
+.pbtn:hover:not(:disabled){background:var(--panel-3);border-color:var(--line-2)}
+.pbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pbtn.primary:hover:not(:disabled){background:#E5B554}
+.pbtn:disabled{opacity:.35;cursor:default}
+#stepPos{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.plan-hint{margin:10px 0 0;color:var(--faint);font-size:11.5px}
+.stepdetail{margin-top:16px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);padding:12px 14px}
+.stepdetail .row{display:flex;justify-content:space-between;align-items:baseline;padding:3px 0;font-size:12.5px}
+.stepdetail .row .k{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--faint)}
+.stepdetail .row .v{font-weight:500}
+.stepdetail .row .v .mono{color:var(--muted);font-size:11.5px;margin-left:8px}
+.statrow{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:9px 2px;font-size:12.5px;color:var(--muted)}
+.statrow .v{font-family:var(--mono);font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+
+@media (max-width:1180px){
+  .workspace{grid-template-columns:214px minmax(0,1fr) 300px}
+  #status{display:none}
+}
+@media (max-width:900px){
+  body{overflow:auto}
+  .app{height:auto;display:block}
+  .topbar{flex-wrap:wrap;height:auto;padding:10px 12px;gap:10px;position:sticky;top:0;z-index:5}
+  .workspace{display:flex;flex-direction:column;padding:12px;gap:12px}
+  .center{display:flex;flex-direction:column}
+  .panel{min-height:0}
+  .boardwrap{flex:none;padding:8px 0 4px}
+  .rail{overflow:visible}
+  .chips{max-height:300px;grid-template-columns:repeat(3,1fr)}
+  .steps{overflow:visible}
+  .order-plan{order:2}.order-palette{order:3}.order-main{order:1}
+  .combo{margin-top:0}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand"><b>HiveSwap<i>.</i></b><span>Planner</span></div>
+    <div class="seg" role="group" aria-label="Hive size">
+      <button type="button" data-size="25" aria-pressed="false">25</button>
+      <button type="button" data-size="35" aria-pressed="false">35</button>
+      <button type="button" data-size="50" aria-pressed="true">50</button>
+    </div>
+    <div class="spacer"></div>
+    <p id="status" class="mono" aria-live="polite">Ready — 50 slots</p>
+    <button type="button" class="ghost" data-demo="Import: screenshot and Natro Macro live here in production.">Import</button>
+    <button type="button" class="ghost" data-demo="Open the 204-combo catalogue from here in production.">Combos</button>
+    <button type="button" class="ghost" data-demo="Export copies this hive as Natro Macro JSON in production.">Export</button>
+    <span class="lang mono"><b>EN</b> / RU</span>
+    <button type="button" class="primary" id="findBtn">Find swaps</button>
+  </header>
+
+  <div class="workspace">
+
+    <aside class="rail order-palette" aria-label="Bee palette">
+      <div class="railhead"><h2>Palette</h2><span class="eyebrow">46 bees</span></div>
+      <div class="searchrow">
+        <label class="sr" for="search">Search bees by name or rarity</label>
+        <input id="search" type="search" placeholder="Search bees…" autocomplete="off">
+        <kbd>/</kbd>
+      </div>
+      <div class="tools" role="group" aria-label="Tools">
+        <button type="button" data-tool="brush" aria-pressed="true">Brush</button>
+        <button type="button" data-tool="gifted" aria-pressed="false">Gifted</button>
+        <button type="button" data-tool="eraser" aria-pressed="false">Eraser</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="combo">
+        <span class="eyebrow">Combo</span>
+        <h3>Triangle Trap</h3>
+        <div class="meta">3 SLOTS · MYTHIC</div>
+        <div class="shape" aria-hidden="true"><i></i><i class="on"></i><i></i><i></i><i class="on"></i><i></i><i class="on"></i></div>
+        <button type="button" class="textbtn" id="stampCombo">Stamp into target</button>
+        <p class="legend"><span class="ring"></span>Gifted &nbsp;·&nbsp; dots = mutation level</p>
+      </div>
+    </aside>
+
+    <main class="center order-main">
+      <section class="panel" aria-label="Current hive">
+        <div class="panelhead">
+          <h2>Current hive</h2><span class="meta" id="curMeta"></span><span class="spacer"></span>
+          <button type="button" class="mini" id="copyBtn">Copy to target</button>
+        </div>
+        <div class="boardwrap" id="curWrap"><div class="board" id="curBoard" role="grid" aria-label="Current hive slots"></div></div>
+      </section>
+      <section class="panel" aria-label="Target hive">
+        <div class="panelhead">
+          <h2>Target hive</h2><span class="meta" id="tgtMeta"></span><span class="spacer"></span>
+          <button type="button" class="mini" id="giftAll">Gift all</button>
+        </div>
+        <div class="boardwrap" id="tgtWrap"><div class="board" id="tgtBoard" role="grid" aria-label="Target hive slots"></div></div>
+      </section>
+    </main>
+
+    <aside class="rail order-plan" aria-label="Swap plan">
+      <div class="railhead"><h2>Plan</h2><span class="eyebrow" id="planCount">3 swaps</span></div>
+      <div class="summary"><span class="n" id="planN">3</span><p>Slot-Swapper uses, minimum</p></div>
+      <p class="plan-note" id="planNote">Same bees in both hives — every swap below is possible.</p>
+      <ol class="steps" id="steps"></ol>
+      <div class="stepdetail" aria-label="Active step detail">
+        <div class="row"><span class="k">A · SLOT <span id="dSlotA" class="mono">07</span></span><span class="v"><span id="dBeeA">Frosty</span></span></div>
+        <div class="row"><span class="k">B · SLOT <span id="dSlotB" class="mono">18</span></span><span class="v"><span id="dBeeB">Vector</span></span></div>
+        <div class="row"><span class="k">RESULT</span><span class="v" id="dResult">both hives match</span></div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="statrow"><span>Bee set identical</span><span class="v">YES</span></div>
+        <div class="statrow"><span>Gifted in target</span><span class="v" id="statGifted">6</span></div>
+        <div class="statrow"><span>Cells with mutations</span><span class="v">5</span></div>
+      </div>
+      <div class="plan-foot">
+        <div class="track" aria-hidden="true"><i id="progFill" style="width:33%"></i></div>
+        <div class="controls">
+          <button type="button" class="pbtn" id="prevBtn" aria-label="Previous step">‹ Prev</button>
+          <span id="stepPos">STEP 1 / 3</span>
+          <button type="button" class="pbtn primary" id="nextBtn" aria-label="Next step">Next ›</button>
+        </div>
+        <p class="plan-hint">Pick a step to light its two slots on both hives. Follow the steps in game, top to bottom.</p>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<script>
+"use strict";
+/* id|rarity|colour-family — the 46 production bees, muted hex families for faces */
+var BEE_DATA = "Basic|Common|None;Bomber|Rare|None;Brave|Rare|None;Bumble|Rare|Blue;Cool|Rare|Blue;Hasty|Rare|None;Looker|Rare|None;Rad|Rare|Red;Rascal|Rare|Red;Stubborn|Rare|None;Bubble|Epic|Blue;Bucko|Epic|Blue;Commander|Epic|None;Demo|Epic|None;Exhausted|Epic|None;Fire|Epic|Red;Frosty|Epic|Blue;Honey|Epic|None;Rage|Epic|Red;Riley|Epic|Red;Shocked|Epic|None;Baby|Legendary|None;Carpenter|Legendary|None;Demon|Legendary|Red;Diamond|Legendary|Blue;Lion|Legendary|None;Music|Legendary|None;Ninja|Legendary|Blue;Shy|Legendary|Red;Buoyant|Mythic|Blue;Fuzzy|Mythic|None;Precise|Mythic|Red;Spicy|Mythic|Red;Tadpole|Mythic|Blue;Vector|Mythic|None;Bear|Event|None;Cobalt|Event|Blue;Crimson|Event|Red;Digital|Event|None;Festive|Event|Red;Gummy|Event|None;Photon|Event|None;Puppy|Event|None;Tabby|Event|None;Vicious|Event|Blue;Windy|Event|None";
+var BEES = {};
+BEE_DATA.split(";").forEach(function (row) {
+  var p = row.split("|"); BEES[p[0]] = { rarity: p[1], family: p[2] };
+});
+var NAMES = Object.keys(BEES);
+var BODY_FILL = { None: "#D8C384", Blue: "#A7B6CE", Red: "#D39E82" };
+var CELL_BG = { None: "#37311E", Blue: "#2E3644", Red: "#3D2C26" };
+var MUT_BG = CELL_BG;
+
+function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+
+function faceSVG(name) {
+  var meta = BEES[name] || { family: "None" };
+  var fill = BODY_FILL[meta.family] || BODY_FILL.None;
+  var v = hash(name) % 4;
+  var face = "";
+  if (v === 0) {
+    face = '<circle cx="12.5" cy="17" r="1.5" fill="#232327"/><circle cx="19.5" cy="17" r="1.5" fill="#232327"/>'
+         + '<path d="M13.5 21 Q16 23 18.5 21" fill="none" stroke="#232327" stroke-width="1.3" stroke-linecap="round"/>';
+  } else if (v === 1) {
+    face = '<rect x="9" y="14.5" width="5.5" height="3.4" rx="1" fill="#232327"/><rect x="17.5" y="14.5" width="5.5" height="3.4" rx="1" fill="#232327"/>'
+         + '<path d="M14.5 16 H17.5" stroke="#232327" stroke-width="1.4"/>'
+         + '<path d="M13.8 21.6 Q16 23 18.2 21.6" fill="none" stroke="#232327" stroke-width="1.3" stroke-linecap="round"/>';
+  } else if (v === 2) {
+    face = '<path d="M10.8 17.4 Q12.5 15.8 14.2 17.4" fill="none" stroke="#232327" stroke-width="1.4" stroke-linecap="round"/>'
+         + '<path d="M17.8 17.4 Q19.5 15.8 21.2 17.4" fill="none" stroke="#232327" stroke-width="1.4" stroke-linecap="round"/>'
+         + '<circle cx="16" cy="21.3" r="1.3" fill="none" stroke="#232327" stroke-width="1.2"/>';
+  } else {
+    face = '<path d="M10.2 14.6 L14.4 16.2" stroke="#232327" stroke-width="1.5" stroke-linecap="round"/>'
+         + '<path d="M21.8 14.6 L17.6 16.2" stroke="#232327" stroke-width="1.5" stroke-linecap="round"/>'
+         + '<circle cx="12.5" cy="18" r="1.4" fill="#232327"/><circle cx="19.5" cy="18" r="1.4" fill="#232327"/>'
+         + '<path d="M13.6 22 H18.4" stroke="#232327" stroke-width="1.3" stroke-linecap="round"/>';
+  }
+  return '<svg class="bee" viewBox="0 0 32 32" aria-hidden="true" focusable="false">'
+    + '<ellipse cx="6.8" cy="14.5" rx="5.6" ry="3.2" fill="#F0F0EC" opacity="0.8" transform="rotate(-38 6.8 14.5)"/>'
+    + '<ellipse cx="25.2" cy="14.5" rx="5.6" ry="3.2" fill="#F0F0EC" opacity="0.8" transform="rotate(38 25.2 14.5)"/>'
+    + '<path d="M13 10 Q11 5.5 8.4 4.4 M19 10 Q21 5.5 23.6 4.4" fill="none" stroke="#232327" stroke-width="1.3" stroke-linecap="round"/>'
+    + '<circle cx="8.2" cy="4.2" r="1.1" fill="#232327"/><circle cx="23.8" cy="4.2" r="1.1" fill="#232327"/>'
+    + '<ellipse cx="16" cy="18.5" rx="10" ry="8.6" fill="' + fill + '"/>'
+    + '<path d="M9.6 24.6 Q16 27.2 22.4 24.6" fill="none" stroke="#232327" stroke-width="2.2" opacity="0.45" stroke-linecap="round"/>'
+    + face + '</svg>';
+}
+
+function cell(bee, gifted, mut) { return bee ? { bee: bee, gifted: !!gifted, mut: mut || 0 } : null; }
+
+var DEMO = ["Hasty","Ninja","Ninja","Lion","Bumble","Bumble","Frosty","Commander","Demo","Bomber","Bubble","Tadpole","Cool","Cool","Honey","Honey","Stubborn","Vector","Vector","Vector","Vicious","Shocked","Baby","Looker","Demon","Windy","Fire","Spicy","Digital","Music","Music","Precise","Precise","Precise","Precise","Vector","Vector","Vector","Tadpole","Tadpole","Music","Honey","Cool","Riley","Riley","Cobalt","Crimson","Basic","Basic","Basic"];
+var GIFTED_AT = [2, 17, 24, 30, 37, 44];
+var MUT_AT = { 4: 2, 17: 1, 23: 3, 35: 2, 46: 1 };
+var SWAPS = [[6, 17], [11, 23], [30, 43]];
+
+var current = DEMO.map(function (b, i) { return cell(b, GIFTED_AT.indexOf(i) >= 0, MUT_AT[i] || 0); });
+var target = current.map(function (c) { return c ? { bee: c.bee, gifted: c.gifted, mut: c.mut } : null; });
+SWAPS.forEach(function (pr) { var t = target[pr[0]]; target[pr[0]] = target[pr[1]]; target[pr[1]] = t; });
+
+var size = 50, tool = "brush", selectedBee = "Vector", activeStep = 0;
+var statusEl = document.getElementById("status");
+function say(msg) { statusEl.textContent = msg; }
+
+function stepsForSize() {
+  return SWAPS.filter(function (pr) { return pr[1] < size; }).map(function (pr, i) {
+    return { n: i + 1, a: pr[0], b: pr[1], beeA: current[pr[0]].bee, beeB: current[pr[1]].bee };
+  });
+}
+
+/* ---- boards ---- */
+var COLS = 5, CELL_W_MAX = 112, CELL_RATIO = 112 / 78; /* 112 x 78 at the 1920 cap */
+function renderBoard(boardEl, wrapEl, cells, label) {
+  var n = Math.min(size, cells.length);
+  var rows = Math.ceil(n / COLS);
+  var availW = wrapEl.clientWidth || 448, availH = wrapEl.clientHeight || 0;
+  var cw = Math.min(CELL_W_MAX, availW / 4);
+  if (availH > 120) cw = Math.min(cw, ((availH - 8) / (rows + 0.5)) * CELL_RATIO);
+  cw = Math.max(28, Math.floor(cw));
+  var ch = Math.round(cw / CELL_RATIO), dx = Math.round(cw * 0.75), dy = ch;
+  var bw = cw + (COLS - 1) * dx, bh = rows * dy + Math.round(dy / 2);
+  boardEl.style.width = bw + "px"; boardEl.style.height = bh + "px";
+  boardEl.innerHTML = "";
+  var steps = stepsForSize();
+  var step = steps[activeStep] || null;
+  var frag = document.createDocumentFragment();
+  for (var idx = 0; idx < n; idx++) {
+    var c = cells[idx];
+    var col = idx % COLS, row = Math.floor(idx / COLS);
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "cell"; btn.dataset.idx = idx; btn.dataset.board = label;
+    btn.style.left = (col * dx) + "px";
+    btn.style.top = (row * dy + (col % 2 ? Math.round(dy / 2) : 0)) + "px";
+    btn.style.width = cw + "px"; btn.style.height = ch + "px";
+    var bg = c ? (MUT_BG[(BEES[c.bee] || {}).family] || CELL_BG.None) : "#17171A";
+    var inner = '<span class="face" style="background:' + bg + '">';
+    inner += '<span class="slotno">' + (idx + 1) + '</span>';
+    if (c) {
+      inner += faceSVG(c.bee);
+      if (c.mut > 0) {
+        inner += '<span class="mutdots" aria-hidden="true">';
+        for (var d = 0; d < c.mut; d++) inner += '<i></i>';
+        inner += '</span>';
+      }
+    } else {
+      inner += '<span class="emptyplus" aria-hidden="true">+</span>';
+    }
+    inner += '</span>';
+    if (c && c.gifted) btn.classList.add("gifted");
+    if (step) {
+      if (idx === step.a) { btn.classList.add("is-a"); inner += '<span class="badge">A</span>'; }
+      else if (idx === step.b) { btn.classList.add("is-b"); inner += '<span class="badge">B</span>'; }
+      else btn.classList.add("dim");
+    }
+    btn.innerHTML = inner;
+    var aria = "Slot " + (idx + 1) + ": " + (c ? c.bee : "empty");
+    if (c && c.gifted) aria += ", gifted";
+    if (c && c.mut > 0) aria += ", mutation level " + c.mut;
+    btn.setAttribute("aria-label", aria);
+    btn.title = aria;
+    btn.addEventListener("click", onCellClick);
+    frag.appendChild(btn);
+  }
+  boardEl.appendChild(frag);
+  return n;
+}
+
+function metaText(cells) {
+  var n = Math.min(size, cells.length), g = 0;
+  for (var i = 0; i < n; i++) if (cells[i] && cells[i].gifted) g++;
+  return n + " SLOTS · " + g + " GIFTED";
+}
+
+function renderBoards() {
+  var cur = document.getElementById("curBoard"), tgt = document.getElementById("tgtBoard");
+  renderBoard(cur, document.getElementById("curWrap"), current, "current");
+  renderBoard(tgt, document.getElementById("tgtWrap"), target, "target");
+  document.getElementById("curMeta").textContent = metaText(current);
+  document.getElementById("tgtMeta").textContent = metaText(target);
+  var g = 0; for (var i = 0; i < Math.min(size, target.length); i++) if (target[i] && target[i].gifted) g++;
+  document.getElementById("statGifted").textContent = g;
+}
+
+/* ---- plan ---- */
+function renderPlan() {
+  var steps = stepsForSize();
+  if (activeStep > steps.length - 1) activeStep = Math.max(0, steps.length - 1);
+  document.getElementById("planN").textContent = steps.length;
+  document.getElementById("planCount").textContent = steps.length + (steps.length === 1 ? " swap" : " swaps");
+  document.getElementById("planNote").textContent = steps.length
+    ? "Same bees in both hives — every swap below is possible."
+    : "No swaps in this size — both hives already match.";
+  var ol = document.getElementById("steps"); ol.innerHTML = "";
+  steps.forEach(function (s, i) {
+    var li = document.createElement("li");
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "step";
+    b.setAttribute("aria-current", i === activeStep ? "true" : "false");
+    b.innerHTML = '<span class="no">' + s.n + '</span><span><span class="what">' + s.beeA
+      + '<span class="swapmark">↔</span>' + s.beeB + '</span>'
+      + '<span class="sub">slot <span class="slots">' + String(s.a + 1).padStart(2, "0") + '</span> ↔ slot <span class="slots">'
+      + String(s.b + 1).padStart(2, "0") + '</span></span></span>';
+    b.addEventListener("click", function () { activeStep = i; renderPlan(); renderBoards(); say("Step " + s.n + " of " + steps.length + " — slots " + (s.a + 1) + " and " + (s.b + 1) + "."); });
+    li.appendChild(b); ol.appendChild(li);
+  });
+  var cur = steps[activeStep];
+  if (cur) {
+    document.getElementById("dSlotA").textContent = String(cur.a + 1).padStart(2, "0");
+    document.getElementById("dSlotB").textContent = String(cur.b + 1).padStart(2, "0");
+    document.getElementById("dBeeA").textContent = cur.beeA;
+    document.getElementById("dBeeB").textContent = cur.beeB;
+    document.getElementById("dResult").textContent = "step " + cur.n + " of " + steps.length;
+  }
+  document.getElementById("stepPos").textContent = steps.length ? "STEP " + (activeStep + 1) + " / " + steps.length : "STEP — / —";
+  document.getElementById("progFill").style.width = steps.length ? ((activeStep + 1) / steps.length * 100) + "%" : "0%";
+  document.getElementById("prevBtn").disabled = !steps.length || activeStep === 0;
+  document.getElementById("nextBtn").disabled = !steps.length || activeStep === steps.length - 1;
+}
+document.getElementById("prevBtn").addEventListener("click", function () {
+  if (activeStep > 0) { activeStep--; renderPlan(); renderBoards(); say("Step " + (activeStep + 1) + " of " + stepsForSize().length + "."); }
+});
+document.getElementById("nextBtn").addEventListener("click", function () {
+  if (activeStep < stepsForSize().length - 1) { activeStep++; renderPlan(); renderBoards(); say("Step " + (activeStep + 1) + " of " + stepsForSize().length + "."); }
+});
+
+/* ---- palette ---- */
+var chipsEl = document.getElementById("chips");
+NAMES.forEach(function (name) {
+  var meta = BEES[name];
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "chip";
+  b.dataset.name = name.toLowerCase(); b.dataset.rarity = meta.rarity.toLowerCase();
+  b.setAttribute("aria-pressed", name === selectedBee ? "true" : "false");
+  b.setAttribute("aria-label", name + ", " + meta.rarity);
+  b.title = name + " — " + meta.rarity + (meta.family !== "None" ? ", " + meta.family : "");
+  b.innerHTML = faceSVG(name) + '<span class="nm">' + name + '</span><span class="rt">' + meta.rarity + '</span>';
+  b.addEventListener("click", function () {
+    selectedBee = name; tool = "brush"; syncTools();
+    Array.prototype.forEach.call(chipsEl.children, function (ch) {
+      ch.setAttribute("aria-pressed", ch.dataset.name === name.toLowerCase() ? "true" : "false");
+    });
+    say("Brush: " + name + ". Click a slot to place it.");
+  });
+  chipsEl.appendChild(b);
+});
+function syncTools() {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tool]"), function (b) {
+    b.setAttribute("aria-pressed", b.dataset.tool === tool ? "true" : "false");
+  });
+}
+Array.prototype.forEach.call(document.querySelectorAll("[data-tool]"), function (b) {
+  b.addEventListener("click", function () {
+    tool = b.dataset.tool; syncTools();
+    say(tool === "brush" ? "Brush: " + selectedBee + "."
+      : tool === "gifted" ? "Gifted tool: click a bee to toggle its gold ring."
+      : "Eraser: click a slot to clear it.");
+  });
+});
+var searchEl = document.getElementById("search");
+searchEl.addEventListener("input", function () {
+  var q = searchEl.value.trim().toLowerCase();
+  Array.prototype.forEach.call(chipsEl.children, function (ch) {
+    ch.hidden = !!(q && ch.dataset.name.indexOf(q) < 0 && ch.dataset.rarity.indexOf(q) < 0);
+  });
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "/" && document.activeElement !== searchEl) { e.preventDefault(); searchEl.focus(); }
+});
+
+/* ---- editing ---- */
+function onCellClick(e) {
+  var idx = +e.currentTarget.dataset.idx;
+  var board = e.currentTarget.dataset.board;
+  var cells = board === "current" ? current : target;
+  var label = board === "current" ? "Current" : "Target";
+  if (tool === "eraser") {
+    cells[idx] = null; say(label + " slot " + (idx + 1) + " cleared.");
+  } else if (tool === "gifted") {
+    if (!cells[idx]) { say("Slot " + (idx + 1) + " is empty — place a bee first."); return; }
+    cells[idx].gifted = !cells[idx].gifted;
+    say(cells[idx].bee + " at slot " + (idx + 1) + (cells[idx].gifted ? " is now gifted." : " gifted ring removed."));
+  } else {
+    cells[idx] = cell(selectedBee, false, 0);
+    say(label + " slot " + (idx + 1) + ": " + selectedBee + ".");
+  }
+  renderBoards();
+}
+document.getElementById("copyBtn").addEventListener("click", function () {
+  for (var i = 0; i < target.length; i++) target[i] = current[i] ? { bee: current[i].bee, gifted: current[i].gifted, mut: current[i].mut } : null;
+  renderBoards(); say("Current hive copied to target.");
+});
+document.getElementById("giftAll").addEventListener("click", function () {
+  target.forEach(function (c) { if (c) c.gifted = true; });
+  renderBoards(); say("Every target bee is gifted now — thin gold rings show it.");
+});
+document.getElementById("stampCombo").addEventListener("click", function () {
+  var place = [[6, "Spicy"], [17, "Vector"], [30, "Tadpole"]];
+  place.forEach(function (p) { if (p[0] < size) target[p[0]] = cell(p[1], false, 0); });
+  renderBoards(); say("Stamped Triangle Trap into target slots 7, 18 and 31.");
+});
+Array.prototype.forEach.call(document.querySelectorAll("[data-demo]"), function (b) {
+  b.addEventListener("click", function () { say(b.dataset.demo); });
+});
+document.getElementById("findBtn").addEventListener("click", function () {
+  renderPlan(); renderBoards();
+  say("Plan recomputed: " + stepsForSize().length + " swaps for a " + size + "-slot hive.");
+});
+Array.prototype.forEach.call(document.querySelectorAll("[data-size]"), function (b) {
+  b.addEventListener("click", function () {
+    size = +b.dataset.size; activeStep = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-size]"), function (x) {
+      x.setAttribute("aria-pressed", x === b ? "true" : "false");
+    });
+    renderPlan(); renderBoards(); say("Hive size " + size + " — plan recomputed.");
+  });
+});
+
+var resizeTimer = null;
+window.addEventListener("resize", function () {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(renderBoards, 60);
+});
+renderPlan();
+renderBoards();
+</script>
+</body>
+</html>
