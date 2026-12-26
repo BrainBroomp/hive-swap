@@ -340,7 +340,7 @@
 </script>
 
 <aside
-  class="panel-card relative flex min-w-0 flex-col gap-3 p-4 text-text [grid-area:plan] md:sticky md:top-[92px] md:self-start md:max-h-[calc(100dvh-108px)] md:overflow-y-auto xl:h-full xl:min-h-0 xl:overflow-y-auto"
+  class="panel-card relative flex min-w-0 flex-col gap-3 p-4 text-text [grid-area:plan] md:sticky md:top-[92px] md:self-start md:max-h-[calc(100dvh-108px)] md:overflow-y-auto xl:h-full xl:min-h-0 xl:overflow-y-auto [&>*]:flex-none"
   aria-label={t("plan.swapPlan")}
 >
   
@@ -559,9 +559,9 @@
 
     {#if stepsCount > 0}
       <div
-        class="flex flex-col gap-[7px] rounded-md border border-line-2 bg-panel-2 px-2.5 py-2.5"
+        class="flex flex-col gap-[7px] rounded-md border border-line-2 bg-panel-2 px-2.5 py-2.5 xl:order-5"
       >
-        <div class="pointer-events-none mx-auto w-full xl:w-[240px]">
+        <div class="pointer-events-none mx-auto w-full xl:w-[96px]">
           <HiveBoard
             cells={playerCells}
             {size}
@@ -716,7 +716,7 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 xl:order-4">
         <h3 class="text-[14px] leading-tight font-semibold text-text">
           {tr("Порядок свапов", "Swap order")}
         </h3>
@@ -728,7 +728,7 @@
         </span>
       </div>
       <div
-        class="flex max-h-[318px] flex-col gap-1.5 overflow-y-auto pr-[3px] xl:max-h-[360px]"
+        class="flex max-h-[318px] flex-col gap-1.5 overflow-y-auto pr-[3px] xl:order-4 xl:max-h-[240px]"
         bind:this={listEl}
       >
         {#each plan.swaps as s, i}
@@ -869,13 +869,13 @@
                 >
                 {#if infoA}
                   <img
-                    class="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5"
+                    class="bee-tile hidden size-[23px] flex-none rounded-md object-contain p-0.5 max-md:block"
                     src={BEE_ICON[infoA.bee]}
                     alt=""
                   />
                 {/if}
                 <span
-                  class="max-xs:text-[10.5px] truncate text-[11.5px] font-semibold whitespace-nowrap"
+                  class="min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap max-xs:text-[10.5px]"
                   >{infoA ? beeName(infoA.bee, i18n.lang) : "—"}</span
                 >
               </span>
@@ -896,13 +896,13 @@
                 >
                 {#if infoB}
                   <img
-                    class="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5"
+                    class="bee-tile hidden size-[23px] flex-none rounded-md object-contain p-0.5 max-md:block"
                     src={BEE_ICON[infoB.bee]}
                     alt=""
                   />
                 {/if}
                 <span
-                  class="max-xs:text-[10.5px] truncate text-[11.5px] font-semibold whitespace-nowrap"
+                  class="min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap max-xs:text-[10.5px]"
                   >{infoB ? beeName(infoB.bee, i18n.lang) : "—"}</span
                 >
               </span>
@@ -913,7 +913,7 @@
     {/if}
 
     <details
-      class="border-line border-t pt-[9px] text-[12.5px] leading-[1.5] text-muted"
+      class="border-t border-line pt-[9px] text-[12.5px] leading-[1.5] text-muted xl:order-6"
       open={stepsCount > 0 && stepsCount <= 12 && plan.exact}
     >
       <summary
@@ -988,7 +988,7 @@
       </p>
     </div>
 
-    <div class="flex flex-col gap-2.5">
+    <div class="flex flex-col gap-2.5 xl:order-6">
       {#if plan.diff.missing.length > 0}
         <div
           class="rounded-control border-hazard/40 bg-panel-2 flex flex-col gap-1.5 border p-[9px] px-2.5"
@@ -1126,7 +1126,7 @@
   {/if}
 
   {#if filledCur > 0 && filledTgt > 0}
-    <div class="flex flex-col gap-2 border-t border-line pt-[11px]">
+    <div class="flex flex-col gap-2 border-t border-line pt-[11px] xl:order-7">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-[14px] leading-tight font-semibold text-text">{t("plan.activeCombos")}</h3>
         <span

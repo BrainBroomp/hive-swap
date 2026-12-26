@@ -77,11 +77,11 @@
   const allGifted = $derived(filled > 0 && giftedCount === filled);
 
   const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
   const btnGold =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-gold bg-gold px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-[120ms] hover:bg-gold-2 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-gold bg-gold px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-[120ms] hover:bg-gold-2 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
   const btnNatro =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text';
   const iconBtn =
     'grid place-items-center size-11 md:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-35';
 </script>
@@ -94,11 +94,11 @@
   
   
 
-  <header class="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-    <div class="min-w-0">
-      <div class="eyebrow">{eyebrow}</div>
-      <h2 class="mt-1 text-[16px] leading-tight font-semibold text-text">{title}</h2>
-      <div class="mt-1 flex flex-wrap items-center gap-x-[7px] gap-y-0.5 font-mono text-[11px] tabular-nums text-faint">
+  <header class="flex flex-col gap-1.5">
+    <div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+      <span class="eyebrow">{eyebrow}</span>
+      <h2 class="text-[16px] leading-tight font-semibold text-text">{title}</h2>
+      <div class="flex flex-wrap items-center gap-x-[7px] gap-y-0.5 font-mono text-[11px] tabular-nums text-faint">
         <span>{formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang])}</span>
         <span class="opacity-50">·</span>
         <span>{formatCount(i18n.lang, filled, PLURAL_FORMS.bees[i18n.lang])}</span>
@@ -119,7 +119,7 @@
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5 2xl:flex-nowrap 2xl:justify-end">
       <button
         type="button"
         class={btnGold}
@@ -223,7 +223,7 @@
     />
   </div>
 
-  <footer class="mt-2 flex flex-col gap-1.5 border-t border-line pt-2">
+  <footer class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-line pt-2">
     {#if activeCombos.length === 0}
       <div class="flex items-center gap-2 text-[12.5px] text-muted">
         <span class="size-2 rounded-full border border-line bg-panel-2/70"></span>

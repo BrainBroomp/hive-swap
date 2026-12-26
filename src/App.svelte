@@ -967,7 +967,7 @@
         </div>
 
         <div
-          class="mt-4 flex flex-col items-stretch gap-3 md:mt-4 md:grid md:items-start md:gap-4 md:grid-cols-[208px_minmax(0,1fr)_300px] md:[grid-template-areas:'palette_current_plan'_'palette_target_plan'] xl:mt-3 xl:h-[calc(100dvh-124px)] xl:grid-cols-[248px_minmax(0,1fr)_minmax(0,1fr)_344px] xl:grid-rows-[minmax(0,1fr)] xl:gap-4 xl:[grid-template-areas:'palette_current_target_plan']"
+          class="mt-4 flex flex-col items-stretch gap-3 md:mt-4 md:grid md:items-start md:gap-4 md:grid-cols-[208px_minmax(0,1fr)_300px] md:[grid-template-areas:'palette_current_plan'_'palette_target_plan'] xl:mt-3 xl:h-[calc(100dvh-128px)] xl:grid-cols-[248px_minmax(0,1fr)_minmax(0,1fr)_344px] xl:grid-rows-[minmax(0,1fr)] xl:gap-4 xl:[grid-template-areas:'palette_current_target_plan']"
         >
           <HivePanel
             id="current"

@@ -313,7 +313,7 @@
             {s.hintRole || s.isSelected || s.isHl ? 'inset-[3px]' : 'inset-[2px]'}
             {s.combo && !s.hintRole && !s.isSelected && !s.isHl ? '[box-shadow:inset_0_0_0_1px_rgba(237,237,240,0.14)]' : ''}
             group-focus-visible:[box-shadow:inset_0_0_0_2px_var(--color-gold)]
-            {s.isEmpty ? 'bg-panel-2' : '[filter:saturate(0.72)_brightness(0.9)]'}"
+            {s.isEmpty ? 'bg-panel-2' : '[filter:saturate(0.62)_brightness(0.74)]'}"
           style:background={s.isEmpty ? undefined : cellBackground(s.cell!.bee)}
         >
           {#if showNumbers}
