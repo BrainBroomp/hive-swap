@@ -142,3 +142,14 @@ Columns: image, idx, slot, predicted, status, score, margin, top3, top5 scores, 
 - Gifted = gold hex border (`giftedProb`), independent of mutation.
 - Mutation = level-digit colour (`GAME_MUTATION_COLORS` in `src/lib/beeVisual.ts`), digits upper-left ~25-30% cell height; `mutationHint` is the nearest hue group.
 - Orange ☢ badge (right side + green glow) is a temporary radioactive status, orthogonal to mutation; it is not a mutation label.
+
+## Perspective-board images (logged separately — not in flat Hive View stats)
+
+`16-reddit-vfreobi8bz5g1.jpeg` (angled 3D board photo, tilted grid, Blessing
+balloon occlusion, levels 14/15): flat-grid approximation rows=10,
+cx=769 cy=665 cw=210 ch=195 → **0/50 `ok`**, 43 `check`, 7 `none`,
+mean score 0.283. **Labeled per-row accuracy: N/A** (0 confident visual labels;
+bottom-row bees are foreshortened/tilted away from camera, not front-facing
+like template crops). Detector status split: top half (rows 6–10) 1/25 `ok`,
+mean 0.266; bottom half (rows 1–5) 0/25 `ok`, mean 0.300. Full per-row table
+and taxonomy entry in `docs/corpus/failure-analysis.md`.

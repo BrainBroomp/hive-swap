@@ -155,3 +155,63 @@ have produced wrong grids on 16/18 images.
   with Blessing balloon + levels 14/15) stand in as adversarial cases.
 - Fandom gallery API succeeded but static CDN returned 403; no Fandom images
   were downloaded. `bsswiki.com` skipped per terms.
+
+## Perspective-board separate log (NOT merged into flat Hive View stats)
+
+Perspective / angled 3D board photos are a distinct regime: the hex grid is
+tilted, cell height and width vary across the board, and **bottom-row bees are
+foreshortened / tilted away from the camera** rather than front-facing like the
+32×32 template crops. A flat `GridParams` (cx, cy, cw, ch) cannot represent
+this geometry, so these images are reported separately from flat Hive View
+accuracy (which uses only `15` and `10` labels this round).
+
+**`16-reddit-vfreobi8bz5g1.jpeg`** (3024×4032, tilted board photo, username/honey
+UI, Blessing balloon occluding corner, levels 14/15):
+- Detector on flat-grid approximation (rows=10, cx=769, cy=665, cw=210, ch=195):
+  **0/50 `ok`**, 43 `check`, 7 `none`, 0 `empty`, mean score 0.283.
+- **Labeled per-row accuracy: N/A** (0 confident visual labels — foreshortened
+  faces and tilted hexes prevent reliable visual slot identification; no
+  guess-labels).
+- Detector status by row (row 10 = top, row 1 = bottom):
+
+| Row | ok | check | none | empty | mean score |
+|---:|---:|---:|---:|---:|---:|
+| 10 (top) | 0 | 5 | 0 | 0 | 0.296 |
+| 9 | 0 | 3 | 2 | 0 | 0.230 |
+| 8 | 0 | 2 | 3 | 0 | 0.177 |
+| 7 | 0 | 5 | 0 | 0 | 0.316 |
+| 6 | 1 | 3 | 1 | 0 | 0.312 |
+| 5 | 0 | 5 | 0 | 0 | 0.297 |
+| 4 | 0 | 5 | 0 | 0 | 0.291 |
+| 3 | 0 | 5 | 0 | 0 | 0.314 |
+| 2 | 0 | 5 | 0 | 0 | 0.332 |
+| 1 (bottom) | 0 | 4 | 1 | 0 | 0.267 |
+
+- **Top half (rows 6–10): 1/25 ok (4.0%), mean score 0.266; labeled accuracy N/A.**
+- **Bottom half (rows 1–5): 0/25 ok (0.0%), mean score 0.300; labeled accuracy N/A.**
+  Bottom-row cells (`16:0`–`16:4`) fail differently from the upper rows:
+  foreshortened/tilted faces never reach `ok` even though mean RGB/color score
+  is comparable to the top half — the front-facing template descriptors cannot
+  match a face seen at an oblique angle. Upper-mid rows (`16:35`–`16:44`)
+  additionally produce 7 `none` cells from flat-grid drift over the tilted board.
+- `01` and `02` are *photos of a flat screen* (moiré / gold bevel / cape
+  beequips), not angled 3D boards; they stay in the flat-screen cohort.
+
+### Taxonomy addition
+
+10. **Perspective / foreshortened bottom rows in angled board photos — 1 image
+    (`16`), 0/50 `ok`; bottom half 0/25 `ok` vs top half 1/25 `ok`.**
+    Exemplar cells: `16:0`–`16:4` (bottom row, tilted away from camera),
+    `16:40`–`16:44` (upper-mid flat-grid drift → `none`), `16:45`–`16:49`
+    (top row). Distinct from skin/bevel and beequip occlusion: even unoccluded
+    bottom-row faces fail because the view angle changes the face silhouette
+    and hex aspect ratio.
+
+### Proposed fix (ranked continuation)
+
+9. **[Perspective OOD]** Detect angled board photos (non-uniform hex size /
+   converging verticals / projective gold-mask contour) and either fit a
+   per-row homography with row-dependent `ch` and foreshortening-aware
+   templates, or explicitly reject the image as out-of-distribution with a
+   "straight-on Hive View screenshot required" warning. Never fold perspective
+   board results into flat Hive View labeled accuracy.
