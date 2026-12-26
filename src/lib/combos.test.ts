@@ -357,7 +357,7 @@ describe('combos', () => {
       const usedCells = new Set<number>();
       for (const c of got.assignment) {
         if (c !== null) {
-          check(c >= 0 && c < available.length && !usedCells.has(c), `non-injective assignment on case ${t}`);
+          check(c >= 0 && c < size && cells[c] !== null && !usedCells.has(c), `non-injective assignment on case ${t}`);
           usedCells.add(c);
         }
       }
@@ -479,7 +479,7 @@ describe('combos', () => {
       for (let s = 0; s < n; s++) {
         const c = av.assignment[s];
         if (c === null) total += UNMATCHABLE_COST;
-        else total += slotUpgradeCost(combo.slots[s], available[c], combo.mutation ?? null)!;
+        else total += slotUpgradeCost(combo.slots[s], cells[c]!, combo.mutation ?? null)!;
       }
       const expected = bruteCost(combo, cells, size);
       check(total === expected, `min-cost mismatch on case ${t}: got ${total}, expected ${expected}`);
@@ -770,6 +770,85 @@ describe('combos', () => {
     expect(gres.mutationChanged).toBe(0);
     expect(gres.upgraded).toBe(3);
     expect(gres.destroyedMutations).toBe(0);
+  });
+
+  // 13) Honest-labeling invariant: ready/upgradeable combos never need new
+  //     bees, needs-bees combos' obtain steps match av.missing exactly, and
+  //     reachable/buildable counts agree with the tiered statuses.
+  it('keeps availability tiers, step plans and reachable counts consistent', () => {
+    const mixed = emptyCells();
+    const samples: Cell[] = [
+      { bee: 'Fuzzy', gifted: false, mutation: 'Attack' },
+      { bee: 'Rage', gifted: false, mutation: 'Attack' },
+      { bee: 'Lion', gifted: false, mutation: 'Attack' },
+      { bee: 'Stubborn', gifted: true, mutation: null },
+      { bee: 'Exhausted', gifted: false, mutation: null },
+      { bee: 'Tabby', gifted: false, mutation: null },
+      { bee: 'Tadpole', gifted: false, mutation: 'Gather Amount' },
+      { bee: 'Bomber', gifted: false, mutation: 'Gather Amount' },
+      { bee: 'Bubble', gifted: false, mutation: 'Convert Rate' },
+    ];
+    samples.forEach((c, i) => (mixed[i] = c));
+    const stamped = applyComboToCells(emptyCells(), COMBOS.find((c) => c.code === 'HC369')!, 50)!.cells;
+
+    const hives: { name: string; cells: Cell[]; size: number }[] = [
+      { name: 'demo', cells: demo.current, size: 50 },
+      { name: 'empty', cells: emptyCells(), size: 50 },
+      { name: 'mixed', cells: mixed, size: 25 },
+      { name: 'stamped', cells: stamped, size: 50 },
+    ];
+    const speciesCounts = (cs: Cell[]) => {
+      const m = new Map<string, number>();
+      for (const c of cs) if (c) m.set(c.bee, (m.get(c.bee) ?? 0) + 1);
+      return m;
+    };
+    const agg = (items: { bee: string; count?: number }[]) =>
+      [...items.reduce((m, x) => m.set(x.bee, (m.get(x.bee) ?? 0) + (x.count ?? 1)), new Map<string, number>()).entries()]
+        .sort(([a], [b]) => a.localeCompare(b));
+
+    for (const hive of hives) {
+      const { cells, size, name } = hive;
+      let ready = 0;
+      let reachable = 0;
+      for (const combo of COMBOS) {
+        const fits = comboFitsSize(combo, size);
+        const av = comboAvailability(combo, cells, size);
+        const plan = buildComboPlan(combo, cells, size);
+        const obtains = plan.steps.filter((s) => s.action === 'obtain');
+        if (fits && av.status !== 'needs-bees') reachable++;
+        if (fits && av.status === 'ready') ready++;
+        if (av.status !== 'needs-bees') {
+          check(obtains.length === 0, `${name}/${combo.code}: ${av.status} has obtain steps`);
+          check(av.missing.length === 0, `${name}/${combo.code}: ${av.status} has missing bees`);
+          check(plan.steps.length === av.upgradeSteps, `${name}/${combo.code}: step count ${plan.steps.length} != upgradeSteps ${av.upgradeSteps}`);
+        } else {
+          check(obtains.length > 0, `${name}/${combo.code}: needs-bees has no obtain steps`);
+          check(
+            JSON.stringify(agg(obtains)) === JSON.stringify(agg(av.missing)),
+            `${name}/${combo.code}: obtain steps ${JSON.stringify(agg(obtains))} != missing ${JSON.stringify(agg(av.missing))}`,
+          );
+        }
+      }
+      check(countBuildableCombos(cells, size) === ready, `${name}: countBuildableCombos mismatch`);
+      check(countReachableCombos(cells, size) === reachable, `${name}: countReachableCombos mismatch`);
+    }
+
+    // "+ To target" semantics: stamping a ready/upgradeable combo into the demo
+    // target never requires a species absent from the demo current hive;
+    // stamping a needs-bees combo does.
+    const curSpecies = speciesCounts(demo.current);
+    for (const combo of COMBOS) {
+      const res = applyComboToCells(demo.target, combo, 50);
+      if (!res) continue;
+      const tgtSpecies = speciesCounts(res.cells);
+      const lost = [...curSpecies].some(([bee, n]) => (tgtSpecies.get(bee) ?? 0) < n);
+      const status = comboAvailability(combo, demo.current, 50).status;
+      check(
+        (status !== 'needs-bees') === !lost,
+        `demo stamp ${combo.code}: status=${status}, speciesLost=${lost}`,
+      );
+    }
+    expectNoFailures();
   });
 
   it('includes mutation group and gifted marker in comboNeedsLabel', () => {

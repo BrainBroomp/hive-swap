@@ -197,7 +197,7 @@ export interface ComboAvailability {
   missing: ComboNeed[];
   /** How many slots already have an exact bee (gifted + mutation) in the assignment. */
   haveSlots: number;
-  /** Number of gift/mutation steps needed on assigned bees. */
+  /** Number of gift/mutation actions needed on assigned bees (a slot may need both). */
   upgradeSteps: number;
   totalSlots: number;
   /** Injective slot -> 0-based hive cell index assignment (null when species is absent). */
@@ -284,9 +284,13 @@ function minCostAssignment(cost: number[][]): number[] {
  */
 export function comboAvailability(combo: Combo, cells: Cell[], size: number): ComboAvailability {
   const available: { bee: string; gifted: boolean; mutation: string | null }[] = [];
+  const cellIndex: number[] = [];
   for (let i = 0; i < size; i++) {
     const c = cells[i];
-    if (c) available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
+    if (c) {
+      available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
+      cellIndex.push(i);
+    }
   }
   const needMut = combo.mutation ?? null;
   const n = combo.slots.length;
@@ -299,15 +303,17 @@ export function comboAvailability(combo: Combo, cells: Cell[], size: number): Co
     ),
   );
   const raw = minCostAssignment(cost);
-  const assignment = raw.map((c, s) =>
+  const compact = raw.map((c, s) =>
     c >= 0 && c < available.length && cost[s][c] < UNMATCHABLE ? c : null,
   );
+  // Translate compact available-array indices back to 0-based hive cell indices.
+  const assignment = compact.map((c) => (c === null ? null : cellIndex[c]));
 
   const missingMap = new Map<string, ComboNeed>();
   let have = 0;
   let upgradeSteps = 0;
   for (let s = 0; s < n; s++) {
-    const c = assignment[s];
+    const c = compact[s];
     if (c === null) {
       const slot = combo.slots[s];
       const key = `${slot.bee}|${slot.gifted ? 1 : 0}|${needMut ?? ''}`;
@@ -317,7 +323,11 @@ export function comboAvailability(combo: Combo, cells: Cell[], size: number): Co
     } else if (cost[s][c] === 0) {
       have += 1;
     } else {
-      upgradeSteps += 1;
+      const slot = combo.slots[s];
+      const cell = cells[assignment[s]!]!;
+      upgradeSteps +=
+        (slot.gifted && !cell.gifted ? 1 : 0) +
+        (needMut && cell.mutation !== needMut ? 1 : 0);
     }
   }
   const missing = [...missingMap.values()];
