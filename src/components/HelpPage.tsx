@@ -176,6 +176,12 @@ export function HelpPage({ onGoPlanner, onGoCatalog }: HelpPageProps) {
             </li>
             <li>
               {t(
+                'При проверке всё ищется: список слотов фильтруется по номеру или названию пчёлки (Vector, Вектор, «мифик», «подарочная»), кнопки ‹ › или Alt+←/→ листают слоты, фильтр «Спорные» оставляет только несогласованные. В палитре есть свой поиск по названию и редкости: клавиша / переводит курсор в него, Enter ставит первую найденную пчёлку в выбранный слот.',
+                'Review is searchable: the slot list filters by slot number or bee name (Vector, Вектор, “mythic”, “gifted”), ‹ › or Alt+←/→ step through slots, and the Uncertain filter keeps only unresolved cells. The bee picker has its own search by name and rarity: press / to jump to it and Enter to place the first match into the selected slot.',
+              )}
+            </li>
+            <li>
+              {t(
                 'При проверке HiveSwap сравнивает цвет самой пчелы и цвет её соты (бокса) и показывает, совпадает ли цвет у выбранной пчёлки со скриншотом.',
                 'During review HiveSwap compares the bee color and its cell (box) color and shows whether the selected bee matches the screenshot by color.',
               )}
@@ -249,8 +255,8 @@ export function HelpPage({ onGoPlanner, onGoCatalog }: HelpPageProps) {
             </li>
             <li>
               {t(
-                'Кнопка «⇩ Natro» импортирует список пчёл из Natro Macro (Hive Tools → Export Hive Bee List): JSON, простой JSON или строки вида «16 Vector».',
-                'The “⇩ Natro” button imports a bee list from Natro Macro (Hive Tools → Export Hive Bee List): the Natro JSON, plain JSON or lines like “16 Vector”.',
+                'Кнопка «⇅ Natro» открывает окно Natro Macro. Вкладка «Импорт» принимает список пчёл (JSON Natro, простой JSON или строки вида «16 Vector»). Вкладка «Экспорт» отдаёт хайв в формате Natro Macro (Hive Tools → Export Hive Bee List): JSON можно скопировать или скачать файлом. Natro хранит только количество и подарочность — позиции слотов и мутации в JSON не попадают, а виды из обычных и подарочных пчёл записываются как обычные (окно предупредит об этом).',
+                'The “⇅ Natro” button opens the Natro Macro dialog. The Import tab accepts a bee list (Natro JSON, plain JSON or lines like “16 Vector”). The Export tab turns the hive into Natro Macro’s “Export Hive Bee List” JSON — copy it or download it as a file. Natro stores only counts and a gifted flag: slot positions and mutations are not part of the JSON, and species mixing normal and gifted bees are written as normal (the dialog warns about it).',
               )}
             </li>
           </ul>
@@ -268,8 +274,10 @@ export function HelpPage({ onGoPlanner, onGoCatalog }: HelpPageProps) {
               </p>
               <p>
                 В каталоге есть фильтр <b>«Собираются из моих пчёл»</b> — он учитывает и подарочность, и мутации, и
-                размер хайва. Если цель отличается от текущего хайва набором пчёл, панель плана покажет, каких пчёл
-                нужно заменить в игре.
+                размер хайва. Кнопка <b>«🧩 Комбо из моих пчёл»</b> на карточке текущего хайва (и в панели плана) сразу
+                открывает каталог только с теми комбо, которые можно собрать из уже имеющихся пчёл — ничего не добавляя
+                и не убирая; рядом с кнопкой видно их число. Если цель отличается от текущего хайва набором пчёл, панель
+                плана покажет, каких пчёл нужно заменить в игре.
               </p>
               <p>
                 Наведите курсор на шаг плана — нужные два слота подсветятся на обоих хайвах буквами <b>A</b> и <b>B</b> и
@@ -285,8 +293,10 @@ export function HelpPage({ onGoPlanner, onGoCatalog }: HelpPageProps) {
               </p>
               <p>
                 The catalog has a <b>“Buildable from my bees”</b> filter that takes gifted status, mutations and hive size
-                into account. If the target differs from the current hive by bee set, the plan panel lists which bees to
-                replace in game.
+                into account. The <b>“🧩 Combos from my bees”</b> button on the current hive card (and in the plan panel)
+                opens the catalog pre-filtered to combos you can build from your existing bees only — nothing added or
+                removed — and shows how many there are. If the target differs from the current hive by bee set, the plan
+                panel lists which bees to replace in game.
               </p>
               <p>
                 Hover a step in the plan — its two slots light up on both hives with letters <b>A</b> and <b>B</b> and an
@@ -308,8 +318,8 @@ export function HelpPage({ onGoPlanner, onGoCatalog }: HelpPageProps) {
         <h3>{t('Данные и благодарности', 'Data and credits')}</h3>
         <p className="muted">
           {t(
-            'Данные комбо и иконки пчёл взяты с сайта BSS Tools (обновление Hive Combos от 25 декабря 2026). Формат импорта списка пчёл — из Natro Macro (Hive Tools). Интерфейс переключается между русским и английским (RU / EN), язык по умолчанию берётся из настроек браузера. HiveSwap — неофициальный фанатский инструмент и не связан с Onett, Roblox, BSS Tools или Natro Macro. Всё считается прямо в браузере: хайвы сохраняются только в вашем localStorage, скриншоты никуда не загружаются.',
-            'Combo data and bee icons come from BSS Tools (December 25, 2026 Hive Combos update). The bee list import format follows Natro Macro (Hive Tools). The interface switches between Russian and English (RU / EN); the default language comes from your browser settings. HiveSwap is an unofficial fan tool and is not affiliated with Onett, Roblox, BSS Tools or Natro Macro. Everything runs in your browser: hives are stored only in your localStorage and screenshots are never uploaded.',
+            'Данные комбо и иконки пчёл взяты с сайта BSS Tools (обновление Hive Combos от 25 декабря 2026). Формат импорта и экспорта списка пчёл — из Natro Macro (Hive Tools). Интерфейс переключается между русским и английским (RU / EN), язык по умолчанию берётся из настроек браузера. HiveSwap — неофициальный фанатский инструмент и не связан с Onett, Roblox, BSS Tools или Natro Macro. Всё считается прямо в браузере: хайвы сохраняются только в вашем localStorage, скриншоты никуда не загружаются.',
+            'Combo data and bee icons come from BSS Tools (December 25, 2026 Hive Combos update). The bee list import and export format follows Natro Macro (Hive Tools). The interface switches between Russian and English (RU / EN); the default language comes from your browser settings. HiveSwap is an unofficial fan tool and is not affiliated with Onett, Roblox, BSS Tools or Natro Macro. Everything runs in your browser: hives are stored only in your localStorage and screenshots are never uploaded.',
           )}
         </p>
       </div>

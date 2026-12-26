@@ -303,3 +303,63 @@ export function entriesToCells(entries: NatroEntry[], size: number): Cell[] {
   }
   return cells;
 }
+
+export interface NatroMixedSpecies {
+  bee: string;
+  /** Bees of this species in the hive. */
+  total: number;
+  /** How many of them are gifted. */
+  gifted: number;
+}
+
+export interface NatroExportResult {
+  /** Natro Macro's "Export Hive Bee List (for Hive Builder)" JSON, ready for /hive import. */
+  json: string;
+  /** Species entries in Natro order (gifted is true only when the whole species is gifted). */
+  entries: NatroEntry[];
+  total: number;
+  gifted: number;
+  kinds: number;
+  /** Species mixing normal and gifted bees (Natro keeps a single gifted flag per species). */
+  mixed: NatroMixedSpecies[];
+}
+
+/**
+ * Serialises a hive into the exact JSON Natro Macro copies to the clipboard via
+ * Hive Tools → "Export Hive Bee List (for Hive Builder)":
+ *   {"type":"natro","basic":{"amount":2,"gifted":true},"vector":{"amount":16,"gifted":false}}
+ * Species are written in Natro's order (the BEES order), with numeric amounts.
+ * Natro stores only the count and one gifted flag per species — slot positions
+ * and mutations cannot be represented. A species is flagged gifted only when
+ * every bee of that species is gifted; mixed species are listed in `mixed`
+ * (they are exported as normal so no normal bee is ever reported as gifted).
+ */
+export function cellsToNatro(cells: Cell[], size: number): NatroExportResult {
+  const limit = Math.min(Math.max(0, size), MAX_SIZE);
+  const counts = new Map<string, { total: number; gifted: number }>();
+  let total = 0;
+  let gifted = 0;
+  for (let i = 0; i < limit; i++) {
+    const c = cells[i];
+    if (!c || !BEE_BY_ID[c.bee]) continue;
+    const e = counts.get(c.bee) ?? { total: 0, gifted: 0 };
+    e.total += 1;
+    if (c.gifted) e.gifted += 1;
+    counts.set(c.bee, e);
+    total += 1;
+    if (c.gifted) gifted += 1;
+  }
+  let json = '{"type":"natro"';
+  const entries: NatroEntry[] = [];
+  const mixed: NatroMixedSpecies[] = [];
+  for (const b of BEES) {
+    const e = counts.get(b.id);
+    if (!e) continue;
+    const allGifted = e.gifted === e.total;
+    if (e.gifted > 0 && !allGifted) mixed.push({ bee: b.id, total: e.total, gifted: e.gifted });
+    entries.push({ bee: b.id, count: e.total, gifted: allGifted });
+    json += `,"${b.id.toLowerCase()}":{"amount":${e.total},"gifted":${allGifted ? 'true' : 'false'}}`;
+  }
+  json += '}';
+  return { json, entries, total, gifted, kinds: entries.length, mixed };
+}

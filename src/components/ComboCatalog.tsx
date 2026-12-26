@@ -6,6 +6,7 @@ import {
   comboFitsSize,
   comboNeeds,
   comboNeedsLabel,
+  countBuildableCombos,
 } from '../lib/combos';
 import type { Combo } from '../lib/combos';
 import type { Cell } from '../lib/hive';
@@ -23,6 +24,9 @@ interface ComboCatalogProps {
   hasCurrent: boolean;
   focusCode: string | null;
   focusNonce: number;
+  /** 'buildable' opens the catalog pre-filtered to combos buildable from the current hive's bees only. */
+  presetMode: 'all' | 'buildable';
+  presetNonce: number;
   onApply: (code: string) => void;
   onGoPlanner: () => void;
 }
@@ -55,6 +59,8 @@ export function ComboCatalog({
   hasCurrent,
   focusCode,
   focusNonce,
+  presetMode,
+  presetNonce,
   onApply,
   onGoPlanner,
 }: ComboCatalogProps) {
@@ -63,10 +69,21 @@ export function ComboCatalog({
   const [sizeFilter, setSizeFilter] = useState(0);
   const [giftedFilter, setGiftedFilter] = useState<'all' | 'yes' | 'no'>('all');
   const [mutationFilter, setMutationFilter] = useState<'all' | 'yes' | 'no'>('all');
-  const [onlyBuildable, setOnlyBuildable] = useState(false);
+  const [onlyBuildable, setOnlyBuildable] = useState(presetMode === 'buildable' && hasCurrent);
   const [sort, setSort] = useState<'default' | 'size' | 'name'>('default');
   const [highlight, setHighlight] = useState<string | null>(null);
   const highlightTimer = useRef<number | null>(null);
+
+  // One-click preset from the "Combos from my bees" button: show buildable combos only.
+  useEffect(() => {
+    if (!presetNonce) return;
+    setQuery('');
+    setSizeFilter(0);
+    setGiftedFilter('all');
+    setMutationFilter('all');
+    setSort('default');
+    setOnlyBuildable(presetMode === 'buildable' && hasCurrent);
+  }, [presetMode, presetNonce, hasCurrent]);
 
   const sizeFilters = [
     { value: 0, label: t('Любой размер', 'Any size') },
@@ -99,11 +116,7 @@ export function ComboCatalog({
     return map;
   }, [current, size]);
 
-  const buildableCount = useMemo(() => {
-    let n = 0;
-    for (const c of COMBOS) if (comboFitsSize(c, size) && availability.get(c.code)?.buildable) n++;
-    return n;
-  }, [availability, size]);
+  const buildableCount = useMemo(() => countBuildableCombos(current, size), [current, size]);
 
   const filtered = useMemo(() => {
     const list = BUILT_COMBOS.filter((b) => {
@@ -302,6 +315,30 @@ export function ComboCatalog({
           </div>
         </div>
       </div>
+
+      {onlyBuildable && hasCurrent && (
+        <div className="catalog-preset-banner" role="note">
+          <span className="catalog-preset-ico" aria-hidden="true">
+            🐝
+          </span>
+          <span className="catalog-preset-text">
+            {lang === 'ru' ? (
+              <>
+                Показаны только комбо, которые можно собрать <b>только из пчёл текущего хайва</b> — ничего не добавляя и
+                не убирая. Доступно <b>{buildableCount}</b> из {COMBOS.length}.
+              </>
+            ) : (
+              <>
+                Showing only combos you can build <b>from your current hive’s bees only</b> — nothing added or removed.{' '}
+                <b>{buildableCount}</b> of {COMBOS.length} available.
+              </>
+            )}
+          </span>
+          <button type="button" className="chip chip-reset" onClick={resetFilters}>
+            {t('Показать все 204', 'Show all 204')}
+          </button>
+        </div>
+      )}
 
       <div className="catalog-result-line">
         {lang === 'ru' ? (

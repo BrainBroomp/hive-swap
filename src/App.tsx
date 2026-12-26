@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { DragEvent, MouseEvent } from 'react';
 import { BEE_BY_ID } from './data/bees';
-import { COMBOS, applyComboToCells, findActiveCombos } from './lib/combos';
+import { COMBOS, applyComboToCells, countBuildableCombos, findActiveCombos } from './lib/combos';
 import type { Cell } from './lib/hive';
 import { HIVE_SIZES, cloneCell, cloneCells, countBees, emptyCells } from './lib/hive';
 import { planSwaps } from './lib/solver';
@@ -155,6 +155,10 @@ export default function App() {
   const [natroHive, setNatroHive] = useState<HiveId | null>(null);
   const [hintStep, setHintStep] = useState<number | null>(null);
   const [comboFocus, setComboFocus] = useState<{ code: string | null; nonce: number }>({ code: null, nonce: 0 });
+  const [catalogPreset, setCatalogPreset] = useState<{ mode: 'all' | 'buildable'; nonce: number }>({
+    mode: 'all',
+    nonce: 0,
+  });
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
   const timers = useRef<number[]>([]);
 
@@ -182,6 +186,9 @@ export default function App() {
   const activeCurrentCodes = useMemo(() => new Set(activeCurrent.map((c) => c.code)), [activeCurrent]);
   const activeTargetCodes = useMemo(() => new Set(activeTarget.map((c) => c.code)), [activeTarget]);
   const plan = useMemo(() => planSwaps(state.current, state.target, state.size), [state.current, state.target, state.size]);
+  const hasCurrent = countBees(state.current, state.size) > 0;
+  // Combos that can be built from the current hive's bees only (nothing added or removed).
+  const buildableCount = useMemo(() => countBuildableCombos(state.current, state.size), [state.current, state.size]);
 
   // Swap hint shown on the hives for the hovered / selected plan step.
   const hintCurrent = useMemo<SwapHint | null>(() => {
@@ -202,10 +209,25 @@ export default function App() {
   };
   const openCatalog = () => {
     setComboFocus({ code: null, nonce: 0 });
+    setCatalogPreset((p) => ({ mode: 'all', nonce: p.nonce + 1 }));
+    switchTab('combos');
+  };
+  // One-click list of combos achievable with the current bees only (no bees added or removed).
+  const openBuildableCombos = () => {
+    if (!hasCurrent) {
+      pushToast(
+        t('Сначала заполните текущий хайв — тогда покажем комбо из ваших пчёл', 'Fill the current hive first — then we will show combos from your bees'),
+        'info',
+      );
+      return;
+    }
+    setComboFocus({ code: null, nonce: 0 });
+    setCatalogPreset((p) => ({ mode: 'buildable', nonce: p.nonce + 1 }));
     switchTab('combos');
   };
   const openCombo = (code: string) => {
     setComboFocus({ code, nonce: Date.now() });
+    setCatalogPreset((p) => ({ mode: 'all', nonce: p.nonce + 1 }));
     switchTab('combos');
   };
 
@@ -546,7 +568,6 @@ export default function App() {
   // ------------------------------------------------------------------ render
   const selectedCell: Cell =
     selected ? (selected.hive === 'current' ? state.current : state.target)[selected.idx] ?? null : null;
-  const hasCurrent = countBees(state.current, state.size) > 0;
   const currentTitle = t('Текущий хайв', 'Current hive');
   const targetTitle = t('Целевой хайв', 'Target hive');
 
@@ -580,7 +601,7 @@ export default function App() {
             <button type="button" className={`tab ${tab === 'planner' ? 'is-active' : ''}`} onClick={() => switchTab('planner')}>
               {t('Свап-план', 'Swap plan')}
             </button>
-            <button type="button" className={`tab ${tab === 'combos' ? 'is-active' : ''}`} onClick={() => switchTab('combos')}>
+            <button type="button" className={`tab ${tab === 'combos' ? 'is-active' : ''}`} onClick={openCatalog}>
               {t('Комбо', 'Combos')} <span className="tab-badge">204</span>
             </button>
             <button type="button" className={`tab ${tab === 'help' ? 'is-active' : ''}`} onClick={() => switchTab('help')}>
@@ -700,6 +721,8 @@ export default function App() {
                 canUndo={state.history.current.length > 0}
                 canCopyFromCurrent={false}
                 hint={hintCurrent}
+                possibleCombosCount={buildableCount}
+                onShowPossibleCombos={openBuildableCombos}
                 onUndo={() => dispatch({ type: 'undo', hive: 'current' })}
                 onClearAll={() => clearHive('current')}
                 onOpenImport={() => setImportHive('current')}
@@ -743,7 +766,9 @@ export default function App() {
                 plan={plan}
                 activeCurrent={activeCurrent}
                 activeTarget={activeTarget}
+                possibleCombosCount={buildableCount}
                 onOpenCatalog={openCatalog}
+                onOpenBuildable={openBuildableCombos}
                 onOpenCombo={openCombo}
                 onToast={pushToast}
                 onHintStep={setHintStep}
@@ -779,6 +804,8 @@ export default function App() {
               hasCurrent={hasCurrent}
               focusCode={comboFocus.code}
               focusNonce={comboFocus.nonce}
+              presetMode={catalogPreset.mode}
+              presetNonce={catalogPreset.nonce}
               onApply={applyCombo}
               onGoPlanner={() => switchTab('planner')}
             />
@@ -841,8 +868,10 @@ export default function App() {
 
       {natroHive && (
         <NatroModal
+          hiveId={natroHive}
           hiveTitle={natroHive === 'current' ? currentTitle : targetTitle}
           currentSize={state.size}
+          cells={natroHive === 'current' ? state.current : state.target}
           onClose={() => setNatroHive(null)}
           onApply={(entries) => applyNatro(natroHive, entries)}
           onToast={pushToast}

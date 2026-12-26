@@ -1,4 +1,5 @@
-import { entriesToCells, hiveSizeForTotal, lookupBee, parseNatroBeeList } from './natro';
+import { cellsToNatro, entriesToCells, hiveSizeForTotal, lookupBee, parseNatroBeeList } from './natro';
+import { emptyCells } from './hive';
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) throw new Error('natro.test failed: ' + msg);
@@ -69,5 +70,55 @@ assert(cells[29]?.bee === 'Precise' && cells[29]?.gifted === true, 'slot 30 prec
 assert(cells[30] === null, 'slot 31 empty');
 const small = entriesToCells([{ bee: 'Vector', count: 10, gifted: false }], 25);
 assert(small.filter(Boolean).length === 10, 'truncated to size');
+
+// 9. Export to Natro format (same shape as Natro Macro's own "Export Hive Bee List").
+{
+  const ex = emptyCells();
+  ex[0] = { bee: 'Basic', gifted: true, mutation: 'Attack' };
+  ex[1] = { bee: 'Basic', gifted: true, mutation: null };
+  ex[2] = { bee: 'Vector', gifted: false, mutation: null };
+  ex[3] = { bee: 'Vector', gifted: false, mutation: null };
+  ex[4] = { bee: 'Vector', gifted: false, mutation: null };
+  ex[5] = { bee: 'Honey', gifted: false, mutation: null };
+  ex[6] = { bee: 'Honey', gifted: true, mutation: null };
+  const out = cellsToNatro(ex, 50);
+  assert(
+    out.json ===
+      '{"type":"natro","basic":{"amount":2,"gifted":true},"honey":{"amount":2,"gifted":false},"vector":{"amount":3,"gifted":false}}',
+    'natro export json: ' + out.json,
+  );
+  assert(out.total === 7 && out.gifted === 3 && out.kinds === 3, 'export counters');
+  assert(out.entries.length === 3 && out.entries[0].bee === 'Basic' && out.entries[0].gifted === true, 'export entries order');
+  assert(out.mixed.length === 1 && out.mixed[0].bee === 'Honey' && out.mixed[0].gifted === 1 && out.mixed[0].total === 2, 'mixed species reported');
+  // Round-trip: our own parser reads the export back (gifted flag is per species, mixed Honey counts as normal).
+  const back = parseNatroBeeList(out.json);
+  assert(back.ok && back.format === 'natro-json', 'export parses as natro json');
+  assert(back.total === 7 && back.giftedTotal === 2, 'export round-trip totals ' + back.giftedTotal);
+  assert(back.entries.find((e) => e.bee === 'Vector')?.count === 3, 'round-trip vector');
+
+  // Species order follows Natro Macro's fixed bee list (basic … vector, bear … windy).
+  const ex2 = emptyCells();
+  ex2[0] = { bee: 'Windy', gifted: false, mutation: null };
+  ex2[1] = { bee: 'Bear', gifted: true, mutation: null };
+  ex2[2] = { bee: 'Basic', gifted: false, mutation: null };
+  assert(
+    cellsToNatro(ex2, 50).json ===
+      '{"type":"natro","basic":{"amount":1,"gifted":false},"bear":{"amount":1,"gifted":true},"windy":{"amount":1,"gifted":false}}',
+    'natro export species order',
+  );
+
+  // Only slots inside the chosen hive size are exported.
+  const limited = cellsToNatro(ex, 4);
+  assert(
+    limited.json === '{"type":"natro","basic":{"amount":2,"gifted":true},"vector":{"amount":2,"gifted":false}}',
+    'export respects hive size: ' + limited.json,
+  );
+  assert(limited.total === 4 && limited.mixed.length === 0, 'limited counters');
+
+  // Empty hive: valid header only, nothing to import.
+  const none = cellsToNatro(emptyCells(), 50);
+  assert(none.json === '{"type":"natro"}' && none.total === 0 && none.entries.length === 0 && none.kinds === 0, 'empty export');
+  assert(parseNatroBeeList(none.json).error === 'noneFound', 'empty export finds no bees');
+}
 
 console.log('natro.test: all checks passed');

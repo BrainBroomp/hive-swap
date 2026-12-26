@@ -17,6 +17,9 @@ interface HivePanelProps {
   canUndo: boolean;
   canCopyFromCurrent: boolean;
   hint?: SwapHint | null;
+  /** Number of combos buildable from this hive's existing bees (shown on the "Combos from my bees" button). */
+  possibleCombosCount?: number;
+  onShowPossibleCombos?: () => void;
   onUndo: () => void;
   onClearAll: () => void;
   onOpenImport: () => void;
@@ -42,6 +45,8 @@ export function HivePanel({
   canUndo,
   canCopyFromCurrent,
   hint = null,
+  possibleCombosCount = 0,
+  onShowPossibleCombos,
   onUndo,
   onClearAll,
   onOpenImport,
@@ -100,11 +105,11 @@ export function HivePanel({
             className="btn btn-natro btn-sm"
             onClick={onOpenNatro}
             title={t(
-              'Импорт списка пчёл из Natro Macro (Hive Tools → Export Hive Bee List)',
-              'Import a bee list from Natro Macro (Hive Tools → Export Hive Bee List)',
+              'Natro Macro: импорт списка пчёл и экспорт этого хайва в формате Natro',
+              'Natro Macro: import a bee list and export this hive in Natro format',
             )}
           >
-            ⇩ Natro
+            ⇅ Natro
           </button>
           <button
             type="button"
@@ -202,6 +207,25 @@ export function HivePanel({
               ))}
             </div>
           </>
+        )}
+        {onShowPossibleCombos && (
+          <button
+            type="button"
+            className="btn btn-sm hive-possible-btn"
+            onClick={onShowPossibleCombos}
+            disabled={filled === 0}
+            title={
+              filled === 0
+                ? t('Сначала заполните текущий хайв', 'Fill the current hive first')
+                : t(
+                    'Показать комбо, которые можно собрать только из пчёл этого хайва — ничего не добавляя и не убирая',
+                    'Show combos that can be built from this hive’s bees only — nothing added or removed',
+                  )
+            }
+          >
+            🧩 {t('Комбо из моих пчёл', 'Combos from my bees')}
+            <span className="hive-possible-count">{possibleCombosCount}</span>
+          </button>
         )}
       </footer>
     </section>

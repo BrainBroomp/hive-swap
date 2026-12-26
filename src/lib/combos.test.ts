@@ -1,4 +1,12 @@
-import { BUILT_COMBOS, COMBOS, applyComboToCells, comboFitsSize, findActiveCombos } from './combos';
+import {
+  BUILT_COMBOS,
+  COMBOS,
+  applyComboToCells,
+  comboAvailability,
+  comboFitsSize,
+  countBuildableCombos,
+  findActiveCombos,
+} from './combos';
 import { buildDemo } from './demo';
 import { cellKey, cloneCells, countBees, emptyCells } from './hive';
 import type { Cell } from './hive';
@@ -103,6 +111,43 @@ check(buildableChecked >= 20, `expected many buildable combos in demo, checked $
   const b = BUILT_COMBOS[10];
   applyComboToCells(demo.target, b.combo, 50);
   check(snapshot.every((c, i) => cellKey(c) === cellKey(demo.target[i])), 'applyComboToCells mutated its input');
+}
+
+// 7) "Combos from my bees" — buildable from the existing bees only (no bees added or removed).
+{
+  check(countBuildableCombos(emptyCells(), 50) === 0, 'empty hive should have no buildable combos');
+
+  // A hive made of one plain combo's bees: that combo is buildable, and every
+  // buildable combo can be stamped without changing the bee multiset.
+  const plain = COMBOS.find((c) => !c.mutation && c.slots.every((s) => !s.gifted))!;
+  const cells = applyComboToCells(emptyCells(), plain, 50)!.cells;
+  const count = countBuildableCombos(cells, 50);
+  const viaCheck = COMBOS.filter((c) => comboFitsSize(c, 50) && comboAvailability(c, cells, 50).buildable).length;
+  check(count === viaCheck, `buildable count ${count} !== availability ${viaCheck}`);
+  check(count >= 1, 'stamped combo should be buildable from its own hive');
+  check(comboAvailability(plain, cells, 50).buildable, `${plain.code} should be buildable`);
+  for (const c of COMBOS) {
+    if (!comboFitsSize(c, 50) || !comboAvailability(c, cells, 50).buildable) continue;
+    const res = applyComboToCells(cells, c, 50)!;
+    check(
+      res.overwritten === 0 && res.emptyFilled === 0,
+      `${c.code} counted as buildable, but stamping needed overwritten=${res.overwritten} emptyFilled=${res.emptyFilled}`,
+    );
+  }
+
+  // Gifted requirement: the same species without the gifted flag is not enough.
+  const giftedCombo = COMBOS.find((c) => !c.mutation && c.slots.some((s) => s.gifted))!;
+  const withGifted = applyComboToCells(emptyCells(), giftedCombo, 50)!.cells;
+  const withoutGifted = withGifted.map((c) => (c ? { ...c, gifted: false } : null));
+  check(comboAvailability(giftedCombo, withGifted, 50).buildable, 'gifted combo buildable from its gifted bees');
+  check(!comboAvailability(giftedCombo, withoutGifted, 50).buildable, 'gifted combo must not be buildable without gifted bees');
+  check(
+    countBuildableCombos(withGifted, 50) > countBuildableCombos(withoutGifted, 50),
+    'gifted hive should unlock more combos than the same non-gifted hive',
+  );
+
+  // A full demo hive can build at least a few combos from its own bees only.
+  check(countBuildableCombos(demo.current, 50) > 0, 'demo current hive should have buildable combos');
 }
 
 if (failures === 0) {

@@ -3533,3 +3533,385 @@ kbd {
   background: rgba(248, 113, 113, 0.22);
   color: #fca5a5;
 }
+
+/* ====================================================================== */
+/* ============ v4 additions: combos from my bees, Natro export, ========= */
+/* ============ review search (slots + bee picker)                    ==== */
+/* ====================================================================== */
+
+/* --- "Combos from my bees" one-click button + catalog preset banner --- */
+.hive-possible-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, rgba(139, 123, 255, 0.26), rgba(124, 92, 255, 0.1));
+  border-color: rgba(167, 150, 255, 0.5);
+  color: #e9e3ff;
+}
+.hive-possible-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(139, 123, 255, 0.36), rgba(124, 92, 255, 0.18));
+  border-color: rgba(190, 178, 255, 0.75);
+  color: #fff;
+}
+.hive-possible-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.38);
+  color: #ffe29a;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1;
+}
+.catalog-preset-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(139, 123, 255, 0.45);
+  background: linear-gradient(180deg, rgba(139, 123, 255, 0.18), rgba(124, 92, 255, 0.08));
+  color: #e9e3ff;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+.catalog-preset-ico {
+  font-size: 18px;
+  flex: none;
+}
+.catalog-preset-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.catalog-preset-text b {
+  color: #fff3c4;
+}
+.plan-more-combos {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(139, 123, 255, 0.32);
+  background: rgba(139, 123, 255, 0.08);
+}
+.plan-more-btn {
+  background: linear-gradient(180deg, rgba(139, 123, 255, 0.3), rgba(124, 92, 255, 0.12));
+  border-color: rgba(167, 150, 255, 0.55);
+  color: #ece6ff;
+}
+.plan-more-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(139, 123, 255, 0.42), rgba(124, 92, 255, 0.2));
+  border-color: rgba(190, 178, 255, 0.8);
+  color: #fff;
+}
+.plan-more-hint {
+  line-height: 1.3;
+}
+
+/* --- Natro modal: import / export tabs --- */
+.natro-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line-2);
+  background: rgba(0, 0, 0, 0.16);
+}
+.natro-tab {
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 13px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: 0.12s;
+  line-height: 1.2;
+}
+.natro-tab:hover {
+  color: var(--text);
+  border-color: rgba(103, 232, 249, 0.45);
+}
+.natro-tab.is-active {
+  background: linear-gradient(180deg, rgba(34, 211, 238, 0.26), rgba(34, 211, 238, 0.1));
+  border-color: rgba(103, 232, 249, 0.65);
+  color: #cffafe;
+  box-shadow: 0 4px 14px rgba(34, 211, 238, 0.16);
+}
+.natro-tab-arrow {
+  font-size: 14px;
+  line-height: 1;
+}
+.natro-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #ffe29a;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+.natro-export {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.natro-export-text {
+  min-height: 96px;
+  font-size: 11.5px;
+  word-break: break-all;
+}
+.natro-mixed-note {
+  color: #fcd34d;
+}
+.natro-filename {
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: #ffe29a;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+/* --- review: slot finder (prev/next, search by number or bee, filters) --- */
+.rev-slots {
+  width: 100%;
+  align-self: stretch;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+}
+.rev-slots-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rev-slot-step {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+}
+.rev-slot-pos {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe6a6;
+  white-space: nowrap;
+  min-width: 118px;
+}
+.rev-slot-search-wrap {
+  flex: 1 1 170px;
+  min-width: 130px;
+  display: block;
+}
+.rev-slot-search {
+  width: 100%;
+}
+.rev-slot-filters {
+  display: inline-flex;
+  gap: 4px;
+}
+.chip-xs {
+  padding: 3px 8px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+.chip-n {
+  opacity: 0.78;
+  font-weight: 800;
+  margin-left: 1px;
+}
+.rev-slot-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 104px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.rev-slot-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  flex-wrap: wrap;
+}
+.rev-slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px 2px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e6dcf2;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  transition: 0.12s;
+}
+.rev-slot-chip:hover {
+  border-color: rgba(255, 220, 130, 0.4);
+  background: rgba(255, 255, 255, 0.09);
+}
+.rev-slot-chip img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  background: linear-gradient(160deg, #ffe995, #ffd257);
+  border-radius: 5px;
+  padding: 1px;
+  flex: none;
+}
+.rev-slot-no {
+  min-width: 15px;
+  text-align: right;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.rev-slot-empty-ico {
+  width: 18px;
+  text-align: center;
+  color: #7c7190;
+  font-weight: 700;
+}
+.rev-slot-mark {
+  font-size: 10px;
+  width: 11px;
+  text-align: center;
+}
+.rev-slot-chip.is-ok .rev-slot-mark {
+  color: #4ade80;
+}
+.rev-slot-chip.is-check {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.12);
+}
+.rev-slot-chip.is-check .rev-slot-mark {
+  color: #fcd34d;
+}
+.rev-slot-chip.is-none {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(248, 113, 113, 0.12);
+}
+.rev-slot-chip.is-none .rev-slot-mark {
+  color: #fca5a5;
+}
+.rev-slot-chip.is-selected {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.16);
+}
+.rev-slot-star {
+  color: #ffd76a;
+  font-size: 9px;
+  line-height: 1;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  color: #ffe29a;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 0 2px;
+  font-size: inherit;
+  font-family: inherit;
+}
+
+/* --- review: searchable bee picker, sticky at the bottom of the panel --- */
+.rev-palette {
+  position: sticky;
+  bottom: -12px;
+  z-index: 3;
+  margin: 2px -12px -12px;
+  padding: 9px 12px 11px;
+  background: linear-gradient(180deg, rgba(27, 19, 44, 0.98), #171125);
+  border-top: 1px solid var(--line-2);
+  border-radius: 0 0 15px 15px;
+  box-shadow: 0 -10px 18px rgba(0, 0, 0, 0.35);
+}
+.rev-palette-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rev-pal-target {
+  white-space: nowrap;
+  font-weight: 700;
+  color: #ffe6a6;
+}
+.rev-pal-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+.rev-pal-search {
+  flex: 1 1 auto;
+  width: 100%;
+}
+.rev-kbd {
+  flex: none;
+}
+.rev-pal-rarity.rarity-chips {
+  margin-top: 6px;
+  flex-wrap: wrap;
+  overflow-x: visible;
+  max-width: none;
+  flex: 0 1 auto;
+}
+.rev-pal-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 2px 2px;
+}
+.rev-pal-foot {
+  margin-top: 6px;
+  line-height: 1.4;
+}
+.rev-palette .rev-palette-grid {
+  max-height: 168px;
+}
+
+@media (max-width: 520px) {
+  .natro-tabs {
+    padding: 8px 12px;
+  }
+  .rev-slot-pos {
+    min-width: 0;
+  }
+  .rev-palette {
+    bottom: -10px;
+  }
+}

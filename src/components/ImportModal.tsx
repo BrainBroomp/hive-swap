@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { BEES, MUTATION_GROUPS } from '../data/bees';
+import { BEES, BEE_BY_ID, MUTATION_BY_ID, MUTATION_GROUPS, RARITY_ORDER } from '../data/bees';
+import type { Rarity } from '../data/bees';
 import type { Cell } from '../lib/hive';
 import { cellCenter, cloneCells, emptyCells, hexPoints } from '../lib/hive';
 import {
@@ -15,7 +16,7 @@ import {
 import type { CellRecognition, ColorCheck, GridParams } from '../lib/recognize';
 import { BEE_ICON } from '../lib/beeAssets';
 import type { ToastKind } from '../lib/uiTypes';
-import { beeName, mutationName, rarityLabel, slotPosition, useI18n } from '../lib/i18n';
+import { beeName, colorLabel, mutationName, rarityLabel, slotPosition, useI18n } from '../lib/i18n';
 
 interface ImportModalProps {
   hiveTitle: string;
@@ -46,6 +47,25 @@ const simLevel = (v: number): SimLevel => (v >= COLOR_OK ? 'ok' : v >= COLOR_MID
 const levelMark = (lvl: SimLevel): string => (lvl === 'ok' ? '✓' : lvl === 'mid' ? '≈' : '✕');
 const bucketClass = (b: 'match' | 'mid' | 'bad'): string => (b === 'match' ? 'ok' : b === 'mid' ? 'mid' : 'bad');
 
+const RARITY_FILTER_LABELS: Record<Rarity, [string, string]> = {
+  Common: ['Обычные', 'Common'],
+  Rare: ['Редкие', 'Rare'],
+  Epic: ['Эпические', 'Epic'],
+  Legendary: ['Легендарные', 'Legendary'],
+  Mythic: ['Мифические', 'Mythic'],
+  Event: ['Ивентовые', 'Event'],
+};
+
+/** Searchable rarity words (stems in EN + RU) so "мифик", "mythic", "легенд", "эпик"… all find bees. */
+const RARITY_HAY: Record<Rarity, string> = {
+  Common: 'common обычн обычная',
+  Rare: 'rare редк редкая',
+  Epic: 'epic эпик эпическая',
+  Legendary: 'legendary легенд легендарная',
+  Mythic: 'mythic мифик мифическая',
+  Event: 'event ивент ивентовая ивентовые',
+};
+
 export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: ImportModalProps) {
   const { t, lang } = useI18n();
   const rows = Math.round(size / 5);
@@ -66,11 +86,18 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [autoNext, setAutoNext] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(true);
+  // Review search: bee picker (query + rarity) and the slot finder (query + filter).
+  const [beeQuery, setBeeQuery] = useState('');
+  const [beeRarity, setBeeRarity] = useState<Rarity | 'all'>('all');
+  const [slotQuery, setSlotQuery] = useState('');
+  const [slotFilter, setSlotFilter] = useState<'all' | 'problems'>('all');
 
   const fileRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<string | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const paletteSearchRef = useRef<HTMLInputElement>(null);
+  const paletteRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
@@ -112,6 +139,11 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
         setEdited(emptyCells());
         setManual(new Array(50).fill(false));
         setSelectedIdx(null);
+        setBeeQuery('');
+        setBeeRarity('all');
+        setSlotQuery('');
+        setSlotFilter('all');
+        setPaletteOpen(true);
         setStep('calibrate');
         setBusy(false);
       };
@@ -235,6 +267,10 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
   };
 
   const isResolved = (i: number) => manual[i] || recs[i]?.status === 'ok';
+  const slotStatus = (i: number): 'ok' | 'check' | 'none' => {
+    if (isResolved(i)) return 'ok';
+    return recs[i]?.status === 'check' && edited[i] ? 'check' : 'none';
+  };
 
   const advanceToNextProblem = (from: number) => {
     for (let k = 1; k <= size; k++) {
@@ -248,7 +284,7 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
   };
 
   const nextProblem = () => {
-    const start = selectedIdx ?? -1;
+    const start = selectedIdx == null ? -1 : selectedIdx;
     for (let k = 1; k <= size; k++) {
       const j = (start + k) % size;
       if (!isResolved(j)) {
@@ -259,18 +295,116 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
     onToast(t('Спорных ячеек больше нет — можно применять', 'No uncertain cells left — ready to apply'), 'ok');
   };
 
+  // Previous / next slot (wraps around; with nothing selected picks the first / last slot).
+  const stepSlot = useCallback(
+    (delta: number) => {
+      setSelectedIdx((cur) => {
+        if (size <= 0) return cur;
+        if (cur == null) return delta >= 0 ? 0 : size - 1;
+        return (cur + delta + size) % size;
+      });
+    },
+    [size],
+  );
+
+  // Opens the bee picker and focuses its search field (also bound to the "/" key).
+  const focusBeeSearch = useCallback(() => {
+    setPaletteOpen(true);
+    window.requestAnimationFrame(() => {
+      paletteRef.current?.scrollIntoView({ block: 'nearest' });
+      paletteSearchRef.current?.focus();
+      paletteSearchRef.current?.select();
+    });
+  }, []);
+
   const summary = useMemo(() => {
     let ok = 0;
     let check = 0;
     let none = 0;
     for (let i = 0; i < size; i++) {
-      if (isResolved(i)) ok++;
-      else if (recs[i]?.status === 'check' && edited[i]) check++;
+      const st = slotStatus(i);
+      if (st === 'ok') ok++;
+      else if (st === 'check') check++;
       else none++;
     }
     return { ok, check, none, total: size, problem: check + none };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manual, recs, edited, size]);
+
+  // Slots shown in the slot finder: filtered by status and by the query
+  // (slot number, bee name in EN/RU, gifted ★, mutation, empty).
+  const slotList = useMemo(() => {
+    const tokens = slotQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const out: number[] = [];
+    for (let i = 0; i < size; i++) {
+      if (slotFilter === 'problems' && isResolved(i)) continue;
+      if (tokens.length) {
+        const cell = edited[i];
+        const bee = cell ? BEE_BY_ID[cell.bee] : null;
+        const mut = cell?.mutation ? MUTATION_BY_ID[cell.mutation] : null;
+        const hay = [
+          cell
+            ? `${cell.bee} ${bee?.ru ?? ''} ${bee ? RARITY_HAY[bee.rarity] : ''} bee пчела пчёлка слот slot`
+            : 'пусто empty слот slot',
+          cell?.gifted ? '★ gifted подарочная пчёлка' : '',
+          mut ? `${mut.id} ${mut.ru} ${mut.en}` : '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        const match = tokens.every((tok) => {
+          if (/^\d+$/.test(tok)) {
+            const n = parseInt(tok, 10);
+            if (n >= 1 && n <= size) return n === i + 1;
+            return String(i + 1).includes(tok);
+          }
+          return hay.includes(tok);
+        });
+        if (!match) continue;
+      }
+      out.push(i);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slotQuery, slotFilter, edited, manual, recs, size, lang]);
+
+  // Bees shown in the review palette: search by EN/RU name, rarity, colour.
+  const paletteFiltered = useMemo(() => {
+    const tokens = beeQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return BEES.filter((b) => {
+      if (beeRarity !== 'all' && b.rarity !== beeRarity) return false;
+      if (!tokens.length) return true;
+      const hay = `${b.id} ${b.ru} ${b.rarity} ${b.rarityRu} ${RARITY_HAY[b.rarity]} ${colorLabel(b.color, lang)} bee пчела пчёлка`.toLowerCase();
+      return tokens.every((tok) => hay.includes(tok));
+    });
+  }, [beeQuery, beeRarity, lang]);
+
+  const rarityFilters: { value: Rarity | 'all'; label: string }[] = [
+    { value: 'all', label: t('Все', 'All') },
+    ...RARITY_ORDER.map((r) => ({ value: r as Rarity | 'all', label: t(...RARITY_FILTER_LABELS[r]) })),
+  ];
+
+  // Review keyboard shortcuts: "/" focuses the bee search, Alt+←/→ walks slots.
+  useEffect(() => {
+    if (step !== 'review' || busy) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing =
+        !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      if (typing) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        focusBeeSearch();
+      } else if (e.altKey && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepSlot(-1);
+      } else if (e.altKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepSlot(1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [step, busy, focusBeeSearch, stepSlot]);
 
   const filledCount = useMemo(() => {
     let n = 0;
@@ -719,11 +853,9 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
                   />
                   <svg className="rev-svg" viewBox={`0 0 ${natural.w} ${natural.h}`} preserveAspectRatio="none">
                     {overlayCells.map(({ idx, points, x, y }) => {
-                      const r = recs[idx];
-                      const resolved = isResolved(idx);
-                      const status: 'ok' | 'check' | 'none' = resolved ? 'ok' : r?.status === 'check' && edited[idx] ? 'check' : 'none';
+                      const status = slotStatus(idx);
                       const selected = selectedIdx === idx;
-                      const dimmed = onlyProblems && resolved && !selected;
+                      const dimmed = onlyProblems && status === 'ok' && !selected;
                       const stroke = status === 'ok' ? '#4ade80' : status === 'check' ? '#fbbf24' : '#f87171';
                       const fill =
                         status === 'ok'
@@ -732,7 +864,14 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
                             ? 'rgba(251,191,36,0.24)'
                             : 'rgba(248,113,113,0.24)';
                       return (
-                        <g key={idx} className="rev-cell" onClick={() => setSelectedIdx(idx)} style={{ cursor: 'pointer' }}>
+                        <g
+                          key={idx}
+                          className="rev-cell"
+                          data-idx={idx}
+                          data-slot={idx + 1}
+                          onClick={() => setSelectedIdx(idx)}
+                          style={{ cursor: 'pointer' }}
+                        >
                           <polygon
                             points={points}
                             fill={selected ? 'rgba(255,255,255,0.20)' : dimmed ? 'rgba(0,0,0,0.45)' : fill}
@@ -778,6 +917,134 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
                       'Click a cell on the screenshot to fix its bee on the right.',
                     )}
                   </span>
+                </div>
+
+                <div className="rev-slots" role="group" aria-label={t('Список слотов и поиск', 'Slot list and search')}>
+                  <div className="rev-slots-bar">
+                    <button
+                      type="button"
+                      className="icon-btn rev-slot-step"
+                      onClick={() => stepSlot(-1)}
+                      title={t('Предыдущий слот (Alt+←)', 'Previous slot (Alt+←)')}
+                      aria-label={t('Предыдущий слот', 'Previous slot')}
+                    >
+                      ‹
+                    </button>
+                    <span className="rev-slot-pos" aria-live="polite">
+                      {selectedIdx == null
+                        ? t(`Слот не выбран · всего ${size}`, `No slot selected · ${size} total`)
+                        : t(`Слот ${selectedIdx + 1} из ${size}`, `Slot ${selectedIdx + 1} of ${size}`)}
+                    </span>
+                    <button
+                      type="button"
+                      className="icon-btn rev-slot-step"
+                      onClick={() => stepSlot(1)}
+                      title={t('Следующий слот (Alt+→)', 'Next slot (Alt+→)')}
+                      aria-label={t('Следующий слот', 'Next slot')}
+                    >
+                      ›
+                    </button>
+                    <label className="rev-slot-search-wrap">
+                      <span className="visually-hidden">{t('Поиск по слотам', 'Search slots')}</span>
+                      <input
+                        className="input input-sm rev-slot-search"
+                        type="search"
+                        value={slotQuery}
+                        onChange={(e) => setSlotQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (slotList.length > 0) setSelectedIdx(slotList[0]);
+                          } else if (e.key === 'Escape') {
+                            e.stopPropagation();
+                            e.nativeEvent.stopImmediatePropagation();
+                            if (slotQuery) setSlotQuery('');
+                            else (e.currentTarget as HTMLInputElement).blur();
+                          }
+                        }}
+                        placeholder={t('Поиск: номер слота или пчёлка (Vector, Вектор)…', 'Find: slot number or bee (Vector, Вектор)…')}
+                        aria-label={t('Поиск по слотам: номер или пчёлка', 'Search slots: number or bee')}
+                      />
+                    </label>
+                    <div className="rev-slot-filters" role="group" aria-label={t('Фильтр слотов', 'Slot filter')}>
+                      <button
+                        type="button"
+                        className={`chip chip-xs ${slotFilter === 'all' ? 'is-active' : ''}`}
+                        onClick={() => setSlotFilter('all')}
+                      >
+                        {t('Все', 'All')} <span className="chip-n">{size}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`chip chip-xs ${slotFilter === 'problems' ? 'is-active' : ''}`}
+                        onClick={() => setSlotFilter('problems')}
+                      >
+                        {t('Спорные', 'Uncertain')} <span className="chip-n">{summary.problem}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="rev-slot-list">
+                    {slotList.length === 0 ? (
+                      <div className="rev-slot-empty muted small">
+                        {t('Ничего не найдено — измените запрос или фильтр.', 'Nothing matches — change the query or filter.')}
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => {
+                            setSlotQuery('');
+                            setSlotFilter('all');
+                          }}
+                        >
+                          {t('Сбросить', 'Reset')}
+                        </button>
+                      </div>
+                    ) : (
+                      slotList.map((i) => {
+                        const st = slotStatus(i);
+                        const cell = edited[i];
+                        const sel = selectedIdx === i;
+                        const name = cell ? beeName(cell.bee, lang) : t('пусто', 'empty');
+                        const statusText =
+                          st === 'ok'
+                            ? manual[i]
+                              ? t('выбрано вручную', 'chosen manually')
+                              : t('уверенно', 'confident')
+                            : st === 'check'
+                              ? t('проверить', 'check')
+                              : t('не распознано', 'not recognized');
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            className={`rev-slot-chip is-${st} ${sel ? 'is-selected' : ''}`}
+                            data-slot={i + 1}
+                            onClick={() => setSelectedIdx(i)}
+                            title={t(
+                              `Слот ${i + 1} (${slotPosition(i, lang)}) · ${name}${cell?.gifted ? ' ★' : ''} · ${statusText}`,
+                              `Slot ${i + 1} (${slotPosition(i, lang)}) · ${name}${cell?.gifted ? ' ★' : ''} · ${statusText}`,
+                            )}
+                          >
+                            <span className="rev-slot-no">{i + 1}</span>
+                            {cell ? (
+                              <img src={BEE_ICON[cell.bee]} alt="" />
+                            ) : (
+                              <span className="rev-slot-empty-ico" aria-hidden="true">
+                                —
+                              </span>
+                            )}
+                            <span className="rev-slot-mark" aria-hidden="true">
+                              {st === 'ok' ? '✓' : st === 'check' ? '?' : '✕'}
+                            </span>
+                            {cell?.gifted && (
+                              <span className="rev-slot-star" aria-hidden="true">
+                                ★
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1021,32 +1288,109 @@ export function ImportModal({ hiveTitle, size, onClose, onApply, onToast }: Impo
                   </>
                 )}
 
-                <div className="rev-palette">
-                  <button
-                    type="button"
-                    className="rev-palette-toggle"
-                    onClick={() => setPaletteOpen((v) => !v)}
-                    aria-expanded={paletteOpen}
-                  >
-                    {paletteOpen ? '▾' : '▸'}{' '}
-                    {t(`Все пчёлки (${BEES.length}) — поставить в выбранный слот`, `All bees (${BEES.length}) — place into the selected slot`)}
-                  </button>
+                <div className="rev-palette" ref={paletteRef}>
+                  <div className="rev-palette-head">
+                    <button
+                      type="button"
+                      className="rev-palette-toggle"
+                      onClick={() => setPaletteOpen((v) => !v)}
+                      aria-expanded={paletteOpen}
+                    >
+                      {paletteOpen ? '▾' : '▸'}{' '}
+                      {t(`Все пчёлки (${BEES.length}) — поставить в слот`, `All bees (${BEES.length}) — place into the slot`)}
+                    </button>
+                    <span className="rev-pal-target muted small">
+                      {selectedIdx == null
+                        ? t('слот не выбран', 'no slot selected')
+                        : t(`→ слот ${selectedIdx + 1}`, `→ slot ${selectedIdx + 1}`)}
+                    </span>
+                  </div>
                   {paletteOpen && (
-                    <div className="rev-palette-grid">
-                      {BEES.map((b) => (
-                        <button
-                          key={b.id}
-                          type="button"
-                          className={`rev-pal-btn ${selCell?.bee === b.id ? 'is-current' : ''}`}
-                          onClick={() => pickForSelected(b.id)}
-                          title={`${beeName(b.id, lang)} (${b.id}) · ${rarityLabel(b.rarity, lang)}`}
-                          disabled={selectedIdx == null}
+                    <>
+                      <div className="rev-pal-search-row">
+                        <input
+                          ref={paletteSearchRef}
+                          className="input input-sm rev-pal-search"
+                          type="search"
+                          value={beeQuery}
+                          onChange={(e) => setBeeQuery(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (selectedIdx != null && paletteFiltered.length > 0) pickForSelected(paletteFiltered[0].id);
+                            } else if (e.key === 'Escape') {
+                              e.stopPropagation();
+                              e.nativeEvent.stopImmediatePropagation();
+                              if (beeQuery) setBeeQuery('');
+                              else (e.currentTarget as HTMLInputElement).blur();
+                            }
+                          }}
+                          placeholder={t('Поиск пчёлки: Vector, Вектор, мифик…', 'Search bee: Vector, Вектор, mythic…')}
+                          aria-label={t('Поиск пчёлки для выбранного слота', 'Search a bee for the selected slot')}
+                        />
+                        <kbd
+                          className="rev-kbd"
+                          title={t('Нажмите / в любом месте проверки, чтобы перейти к поиску пчёлки', 'Press / anywhere in review to jump to the bee search')}
                         >
-                          <img src={BEE_ICON[b.id]} alt={beeName(b.id, lang)} />
-                          <span>{beeName(b.id, lang)}</span>
-                        </button>
-                      ))}
-                    </div>
+                          /
+                        </kbd>
+                      </div>
+                      <div className="rev-pal-rarity rarity-chips" role="group" aria-label={t('Редкость', 'Rarity')}>
+                        {rarityFilters.map((r) => (
+                          <button
+                            key={r.value}
+                            type="button"
+                            className={`chip chip-xs ${beeRarity === r.value ? 'is-active' : ''}`}
+                            onClick={() => setBeeRarity(r.value)}
+                          >
+                            {r.label}
+                          </button>
+                        ))}
+                      </div>
+                      {paletteFiltered.length === 0 ? (
+                        <div className="rev-pal-empty muted small">
+                          {t('Пчёлка не найдена.', 'No bee found.')}
+                          <button
+                            type="button"
+                            className="link-btn"
+                            onClick={() => {
+                              setBeeQuery('');
+                              setBeeRarity('all');
+                            }}
+                          >
+                            {t('Сбросить поиск', 'Clear search')}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="rev-palette-grid">
+                          {paletteFiltered.map((b) => (
+                            <button
+                              key={b.id}
+                              type="button"
+                              className={`rev-pal-btn ${selCell?.bee === b.id ? 'is-current' : ''}`}
+                              onClick={() => pickForSelected(b.id)}
+                              title={`${beeName(b.id, lang)} (${b.id}) · ${rarityLabel(b.rarity, lang)}`}
+                              disabled={selectedIdx == null}
+                            >
+                              <img src={BEE_ICON[b.id]} alt={beeName(b.id, lang)} />
+                              <span>{beeName(b.id, lang)}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="rev-pal-foot muted small">
+                        {t(
+                          `Найдено: ${paletteFiltered.length} из ${BEES.length}${beeQuery || beeRarity !== 'all' ? ' · Enter — выбрать первую' : ''}`,
+                          `Showing ${paletteFiltered.length} of ${BEES.length}${beeQuery || beeRarity !== 'all' ? ' · Enter picks the first' : ''}`,
+                        )}
+                        {selectedIdx == null && (
+                          <span>
+                            {' '}
+                            · {t('сначала выберите слот на скриншоте или в списке слотов', 'select a slot on the screenshot or in the slot list first')}
+                          </span>
+                        )}
+                      </div>
+                    </>
                   )}
                 </div>
               </aside>

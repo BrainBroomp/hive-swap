@@ -250,6 +250,19 @@ export function comboFitsSize(combo: Combo, size: number): boolean {
   return b.placements.some((pl) => pl.cells.every((c) => c < size));
 }
 
+/**
+ * Counts combos that can be assembled from the hive's existing bees only —
+ * without adding or removing a single bee. Giftedness, mutation groups and the
+ * hive size are taken into account (same check as the catalog filter).
+ */
+export function countBuildableCombos(cells: Cell[], size: number): number {
+  let n = 0;
+  for (const c of COMBOS) {
+    if (comboFitsSize(c, size) && comboAvailability(c, cells, size).buildable) n++;
+  }
+  return n;
+}
+
 export interface ApplyComboResult {
   cells: Cell[];
   placement: ComboPlacement;

@@ -18,7 +18,10 @@ interface PlanPanelProps {
   plan: PlanResult;
   activeCurrent: ActiveCombo[];
   activeTarget: ActiveCombo[];
+  /** Combos buildable from the current hive's bees only. */
+  possibleCombosCount: number;
   onOpenCatalog: () => void;
+  onOpenBuildable: () => void;
   onOpenCombo: (code: string) => void;
   onToast: (msg: string, kind?: 'ok' | 'warn' | 'info') => void;
   /** Reports which swap step should be highlighted on the hives (0-based), or null. */
@@ -115,7 +118,9 @@ export function PlanPanel({
   plan,
   activeCurrent,
   activeTarget,
+  possibleCombosCount,
   onOpenCatalog,
+  onOpenBuildable,
   onOpenCombo,
   onToast,
   onHintStep,
@@ -269,6 +274,28 @@ export function PlanPanel({
           {t('Копировать', 'Copy')}
         </button>
       </div>
+
+      {filledCur > 0 && (
+        <div className="plan-more-combos">
+          <button
+            type="button"
+            className="btn btn-sm plan-more-btn"
+            onClick={onOpenBuildable}
+            title={t(
+              'Показать комбо, которые можно собрать только из пчёл текущего хайва — без добавления и удаления пчёл',
+              'Show combos that can be built from the current hive’s bees only — no bees added or removed',
+            )}
+          >
+            🧩 {t(`Комбо из моих пчёл (${possibleCombosCount})`, `Combos from my bees (${possibleCombosCount})`)}
+          </button>
+          <span className="muted small plan-more-hint">
+            {t(
+              'только из текущих пчёл — ничего не добавляя и не убирая',
+              'from your current bees only — nothing added or removed',
+            )}
+          </span>
+        </div>
+      )}
 
       {bothEmpty && (
         <div className="plan-empty">
@@ -595,8 +622,10 @@ export function PlanPanel({
             <a className="btn btn-ghost btn-sm" href="#target-hive-card">
               {t('Изменить цель', 'Edit target')}
             </a>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenCatalog}>
-              {t('Подобрать комбо из моих пчёл', 'Pick a combo from my bees')}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={filledCur > 0 ? onOpenBuildable : onOpenCatalog}>
+              {filledCur > 0
+                ? t(`Подобрать комбо из моих пчёл (${possibleCombosCount})`, `Pick a combo from my bees (${possibleCombosCount})`)
+                : t('Открыть каталог комбо', 'Open the combo catalog')}
             </button>
           </div>
         </>
