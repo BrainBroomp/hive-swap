@@ -57,10 +57,10 @@
   }
 
   const btnBase =
-    'inline-flex items-center justify-center gap-1.5 rounded-control border border-line-2 bg-panel-2 px-3.5 py-2 text-[12.5px] font-extrabold leading-[1.2] whitespace-nowrap transition-colors duration-150 hover:border-gold/45 hover:bg-panel-3 disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11';
+    'inline-flex items-center justify-center gap-1.5 rounded-control border border-line-2 bg-panel-2 px-3.5 py-2 text-[12.5px] font-extrabold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] hover:border-gold/45 hover:bg-panel-3 disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11';
   const btnPrimary = btnBase + ' border-gold bg-gold text-gold-ink hover:brightness-105';
-  const btnGhostSm = btnBase + ' px-2.5 py-1.5 rounded-[10px] text-[12px]';
-  const btnPrimarySm = btnPrimary + ' px-2.5 py-1.5 rounded-[10px] text-[12px]';
+  const btnGhostSm = btnBase + ' px-2.5 py-1.5 rounded-md text-[12px]';
+  const btnPrimarySm = btnPrimary + ' px-2.5 py-1.5 rounded-md text-[12px]';
   const inputCls =
     'rounded-control border border-line-2 bg-bg px-2.5 py-1.5 text-[12.5px] text-text placeholder:text-placeholder outline-none focus:border-gold/70 focus:ring-2 focus:ring-gold/20 [@media(pointer:coarse)]:min-h-11';
   const chipCls =
@@ -394,19 +394,19 @@
         aria-valuetext={tr(`${summary.reviewed} из ${size} проверено`, `${summary.reviewed} of ${size} reviewed`)}
       >
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[12px] font-extrabold text-paper-ink tabular-nums">
+          <span class="text-[12px] font-extrabold text-text tabular-nums">
             {tr(`${summary.reviewed} из ${size} проверено`, `${summary.reviewed} of ${size} reviewed`)}
           </span>
           <span class="inline-flex items-center gap-1 rounded-full border border-green-700/40 bg-green-100 px-2 py-0.5 text-[11px] font-extrabold text-green-900 tabular-nums">✓ {tr('уверенно', 'confident')} {summary.ok}</span>
           <span class="inline-flex items-center gap-1 rounded-full border border-amber-700/40 bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 tabular-nums">? {tr('проверить', 'check')} {summary.check}</span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-marker-red/50 bg-paper-2 px-2 py-0.5 text-[11px] font-extrabold text-[#b3352f] tabular-nums">✕ {t('label.notRecognized')} {summary.none}</span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-paper-ink/30 bg-paper-2/80 px-2 py-0.5 text-[11px] font-extrabold text-paper-ink-soft tabular-nums">— {t('label.empty')} {summary.empty}</span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-danger/50 bg-panel-2 px-2 py-0.5 text-[11px] font-extrabold text-danger-soft tabular-nums">✕ {t('label.notRecognized')} {summary.none}</span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-line bg-panel-2/80 px-2 py-0.5 text-[11px] font-extrabold text-muted tabular-nums">— {t('label.empty')} {summary.empty}</span>
         </div>
-        <div class="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-paper-ink/15">
-          <div class="h-full bg-gold transition-[width] duration-150" style="width:{size ? (summary.reviewed / size) * 100 : 0}%"></div>
+        <div class="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-text/15">
+          <div class="h-full bg-gold transition-[width] duration-[120ms]" style="width:{size ? (summary.reviewed / size) * 100 : 0}%"></div>
         </div>
       </div>
-      <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-paper-ink-soft">
+      <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted">
         <input type="checkbox" class="size-4 accent-gold" bind:checked={onlyProblems} />
         {tr('подсветить только спорные', 'highlight only uncertain cells')}
       </label>
@@ -441,7 +441,7 @@
       </div>
 
       {#if imageOpen}
-        <div class="relative inline-block max-w-full self-start overflow-hidden rounded-control border-2 border-paper-ink/50 bg-bg leading-none shadow-[3px_5px_0_rgba(51,36,26,0.35)]">
+        <div class="relative inline-block max-w-full self-start overflow-hidden rounded-control border-2 border-line bg-bg leading-none">
           <img
             src={imgUrl}
             alt={t('import.screenshotAlt')}
@@ -507,7 +507,7 @@
             {/each}
           </svg>
         </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-paper-ink-soft">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted">
           <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-green bg-green/20"></i>{tr('уверенно', 'confident')}</span>
           <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-hazard bg-hazard/20"></i>{tr('проверить', 'check')}</span>
           <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-danger bg-danger/20"></i>{t('label.notRecognized')}</span>
@@ -636,7 +636,7 @@
       {#if selectedIdx == null}
         <div class="flex flex-col items-start gap-2 py-3">
           <div class="grid size-9 place-items-center rounded-control border border-green/40 bg-green/10 text-green-soft">✓</div>
-          <h3 class="font-display text-[15px] font-bold">{tr('Все ячейки проверены', 'All cells checked')}</h3>
+          <h3 class="text-[15px] font-semibold text-text">{tr('Все ячейки проверены', 'All cells checked')}</h3>
           <p class="text-[12.5px] leading-[1.5] text-muted">
             {tr('Если всё верно, нажмите «Применить к хайву». Кликните любую ячейку, чтобы изменить её вручную.', 'If everything looks right, press “Apply to hive”. Click any cell to edit it by hand.')}
           </p>
@@ -647,7 +647,7 @@
       {:else}
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
-            <div class="font-display text-[15px] font-bold text-text-bright tabular-nums">
+            <div class="font-mono text-[15px] font-semibold text-text-bright tabular-nums">
               {tr(`Слот ${selectedIdx + 1}`, `Slot ${selectedIdx + 1}`)}
               <span class="font-body text-[11.5px] font-semibold text-muted"> · {slotPosition(selectedIdx, i18n.lang)}</span>
             </div>

@@ -57,17 +57,17 @@
   }: Props = $props();
 
   const btnBase =
-    "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
+    "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
   const btnPrimary =
     btnBase + " border-gold bg-gold text-gold-ink hover:brightness-105";
   const btnGhost =
     btnBase + " border-line-2 bg-panel-2 text-text hover:border-gold/50";
-  const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-[10px]";
-  const btnPrimarySm = btnPrimary + " px-2.5 py-1.5 text-[12px] rounded-[10px]";
+  const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-md";
+  const btnPrimarySm = btnPrimary + " px-2.5 py-1.5 text-[12px] rounded-md";
   const inputCls =
     "rounded-control border border-line-2 bg-input px-3 py-2 text-[13px] text-text placeholder:text-placeholder outline-none focus:border-gold";
   const chipCls =
-    "chip-paper [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-paper-ink";
+    "chip [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-text";
 
   let query = $state("");
   let sizeFilter = $state(0);
@@ -225,7 +225,7 @@
           "Catalog · December 25, 2026 update",
         )}
       </div>
-      <h2 class="font-hand -rotate-[0.6deg] text-[clamp(32px,3.6vw,44px)] leading-[0.95] font-semibold text-paper">
+      <h2 class="text-[26px] leading-tight font-semibold text-text">
         Hive Combo · {t("catalog.shapes204")}
       </h2>
       <p class="text-muted mt-2 max-w-[800px] text-sm leading-[1.55]">
@@ -245,35 +245,35 @@
     </div>
     <div class="flex flex-wrap items-stretch gap-2">
       <div
-        class="flex min-w-[86px] -rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-paper-ink/50 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
+        class="flex min-w-[86px] flex-col items-center justify-center rounded-[8px] border-2 border-line bg-panel-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-hand text-[27px] leading-[1.05] font-semibold tabular-nums text-[#8a5a00]"
+          class="font-mono text-[20px] font-semibold tabular-nums text-gold"
           >204</b
         >
-        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
+        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-muted"
           >{tr("комбо", "combos")}</span
         >
       </div>
       <div
-        class="flex min-w-[86px] rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-gold-deep/70 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
+        class="flex min-w-[86px] rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-gold-deep/70 bg-panel-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-hand text-[27px] leading-[1.05] font-semibold tabular-nums text-[#8a5a00]"
+          class="font-mono text-[20px] font-semibold tabular-nums text-gold"
           >{reachableCount}</b
         >
-        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
+        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-muted"
           >{t("catalog.buildableFromYourBees")}</span
         >
       </div>
       <div
-        class="flex min-w-[86px] -rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-paper-ink/50 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
+        class="flex min-w-[86px] flex-col items-center justify-center rounded-[8px] border-2 border-line bg-panel-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-hand text-[27px] leading-[1.05] font-semibold tabular-nums text-[#8a5a00]"
+          class="font-mono text-[20px] font-semibold tabular-nums text-gold"
           >{activeTargetCodes.size}</b
         >
-        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
+        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-muted"
           >{tr("активны в цели", "active in target")}</span
         >
       </div>
@@ -283,9 +283,9 @@
     </div>
   </div>
 
-  <div class="kraft-card relative flex flex-col gap-3 p-3 pt-4">
-    <span aria-hidden="true" class="tape-strip absolute -top-3 left-8 z-[6] h-[24px] w-[104px] -rotate-[5deg]"></span>
-    <span aria-hidden="true" class="tape-strip tape-strip-pink absolute -top-3 right-8 z-[6] h-[24px] w-[104px] rotate-[4deg]"></span>
+  <div class="panel-card relative flex flex-col gap-3 p-3 pt-4">
+    
+    
     <div class="flex flex-wrap gap-2">
       <div class="relative min-w-[220px] flex-1">
         <svg
@@ -327,7 +327,7 @@
     <div class="flex flex-wrap items-start gap-x-[22px] gap-y-2.5">
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-hand text-[20px] leading-none font-semibold whitespace-nowrap text-paper-ink-soft"
+          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted"
           >{t("catalog.size")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -344,7 +344,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-hand text-[20px] leading-none font-semibold whitespace-nowrap text-paper-ink-soft"
+          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted"
           >{t("catalog.gifted")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -373,7 +373,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-hand text-[20px] leading-none font-semibold whitespace-nowrap text-paper-ink-soft"
+          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted"
           >{t("label.mutation")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -402,7 +402,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="font-hand text-[20px] leading-none font-semibold whitespace-nowrap text-paper-ink-soft"
+          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted"
           >{tr("Наличие", "Availability")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -504,10 +504,10 @@
 
   {#if filtered.length === 0}
     <div
-      class="flex -rotate-[0.5deg] flex-col items-center gap-2 rounded-[255px_18px_225px_18px/18px_225px_18px_255px] border-2 border-dashed border-paper-ink/50 bg-paper px-5 py-[30px] text-center text-paper-ink shadow-[3px_5px_0_rgba(0,0,0,0.3)]"
+      class="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-line bg-panel-2 px-5 py-[30px] text-center text-text shadow-[3px_5px_0_rgba(0,0,0,0.3)]"
     >
       <svg
-        class="size-8 text-paper-ink-soft"
+        class="size-8 text-muted"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -517,10 +517,10 @@
       >
         <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
       </svg>
-      <h3 class="font-hand text-[26px] leading-none font-semibold text-paper-ink">
+      <h3 class="text-[15px] font-semibold text-text">
         {t("catalog.nothingFound")}
       </h3>
-      <p class="text-[13px] text-paper-ink-soft">
+      <p class="text-[13px] text-muted">
         {tr(
           "Попробуйте изменить запрос или сбросить фильтры.",
           "Try changing the query or resetting the filters.",
@@ -551,14 +551,14 @@
         )}
         <article
           id="combo-card-{c.code}"
-          class="paper-card relative flex min-w-0 scroll-mt-[90px] flex-col gap-2.5 p-3 [content-visibility:auto] [contain-intrinsic-size:auto_250px] data-[highlight=true]:-rotate-[0.6deg] data-[highlight=true]:outline-3 data-[highlight=true]:outline-marker-pink data-[target=true]:outline-2 data-[target=true]:outline-green-700"
+          class="panel-card relative flex min-w-0 scroll-mt-[90px] flex-col gap-2.5 p-3 [content-visibility:auto] [contain-intrinsic-size:auto_250px] data-[highlight=true]:outline-3 data-[highlight=true]:outline-gold data-[target=true]:outline-2 data-[target=true]:outline-green-700"
           data-highlight={highlight === c.code}
           data-target={inTarget}
         >
-          <span aria-hidden="true" class="tape-strip absolute -top-2 right-5 z-[5] h-[20px] w-[76px] rotate-[24deg]"></span>
+          
           <div class="flex flex-col gap-3 md:flex-row md:items-start">
             <div
-              class="flex min-h-[92px] w-full flex-[0_0_126px] items-center justify-center rounded-control border-2 border-paper-ink/40 bg-input p-1 shadow-[inset_0_0_0_2px_rgba(255,253,244,0.15)] md:w-auto"
+              class="flex min-h-[92px] w-full flex-[0_0_126px] items-center justify-center rounded-control border-2 border-line bg-input p-1 shadow-[inset_0_0_0_2px_rgba(255,253,244,0.15)] md:w-auto"
               style="--cc: {b.color}"
             >
               <ComboShape
@@ -571,13 +571,13 @@
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span
-                  class="rounded-[7px] border border-gold-deep/60 bg-gold/25 px-[7px] py-0.5 text-[11px] font-extrabold tabular-nums text-[#8a5a00]"
+                  class="rounded-[7px] border border-gold-deep/60 bg-gold/25 px-[7px] py-0.5 text-[11px] font-extrabold tabular-nums text-gold"
                   >{c.code}</span
                 >
-                <h3 class="font-hand text-[22px] leading-[1.05] font-semibold text-paper-ink">{c.name}</h3>
+                <h3 class=" text-[22px] leading-[1.05] font-semibold text-text">{c.name}</h3>
               </div>
               <div class="mt-1.5 flex flex-wrap gap-[5px]">
-                <span class="chip-paper !cursor-default tabular-nums"
+                <span class="chip !cursor-default tabular-nums"
                   >{plural(
                     i18n.lang,
                     c.slots.length,
@@ -586,13 +586,13 @@
                 >
                 {#if needGifted}
                   <span
-                    class="chip-paper border-gold-deep/60 bg-gold/25 !cursor-default"
+                    class="chip border-gold-deep/60 bg-gold/25 !cursor-default"
                     >★ {t("label.giftedRequired")}</span
                   >
                 {/if}
                 {#if mut}
                   <span
-                    class="chip-paper border-violet-700/40 bg-violet-100 !cursor-default !text-violet-900"
+                    class="chip border-violet-700/40 bg-violet-100 !cursor-default !text-violet-900"
                     title={tr(
                       "Требуется мутация группы «" +
                         mut.ru +
@@ -607,19 +607,19 @@
                 {/if}
                 {#if inCurrent}
                   <span
-                    class="chip-paper border-marker-blue/50 bg-sky-100 !cursor-default !text-sky-900"
+                    class="chip border-gold/50 bg-sky-100 !cursor-default !text-sky-900"
                     >{t("label.activeNow")}</span
                   >
                 {/if}
                 {#if inTarget}
                   <span
-                    class="chip-paper border-green-700/40 bg-green-100 !cursor-default !text-green-900"
+                    class="chip border-green-700/40 bg-green-100 !cursor-default !text-green-900"
                     >✓ {t("label.inTarget")}</span
                   >
                 {/if}
               </div>
               <ul
-                class="mt-2 list-disc pl-4 text-[12.5px] leading-[1.45] text-paper-ink-soft marker:text-gold-deep"
+                class="mt-2 list-disc pl-4 text-[12.5px] leading-[1.45] text-muted marker:text-gold-deep"
                 lang="en"
               >
                 {#each c.effect as e}
@@ -629,7 +629,7 @@
             </div>
           </div>
 
-          <div class="flex flex-col gap-2 border-t border-paper-ink/25 pt-2">
+          <div class="flex flex-col gap-2 border-t border-line pt-2">
             <div class="flex flex-wrap gap-[5px]">
               {#each needs as n (n.bee + "|" + n.gifted)}
                 {const miss = $derived(
@@ -639,7 +639,7 @@
                   class="inline-flex items-center gap-1 rounded-[9px] border py-0.5 pr-1.5 pl-[3px] text-[11px] font-bold whitespace-nowrap tabular-nums {miss >
                   0
                     ? 'border-amber-700/50 bg-amber-100 text-amber-900'
-                    : 'border-paper-ink/30 bg-paper-2 text-paper-ink'}"
+                    : 'border-line bg-panel-2 text-text'}"
                   title={comboNeedsLabel(n, i18n.lang) +
                     (miss > 0
                       ? tr(" · не хватает " + miss, " · missing " + miss)
@@ -674,7 +674,7 @@
                   </span>
                 {:else if av.status === "upgradeable"}
                   <span
-                    class="text-[11.5px] leading-[1.3] font-bold text-[#8a5a00]"
+                    class="text-[11.5px] leading-[1.3] font-bold text-gold"
                     title={tr(
                       "Все нужные виды пчёл есть — осталось одарить или применить мутацию",
                       "All required bee species are present — gift or apply mutations to finish",
@@ -721,9 +721,9 @@
               </button>
             </div>
             {#if plan && plan.steps.length > 0}
-              <details class="border-t border-paper-ink/25 pt-2">
+              <details class="border-t border-line pt-2">
                 <summary
-                  class="cursor-pointer text-[11.5px] leading-[1.3] font-bold text-[#8a5a00]"
+                  class="cursor-pointer text-[11.5px] leading-[1.3] font-bold text-gold"
                 >
                   {tr(
                     "Шаги (" + plan.steps.length + "): что сделать с пчёлами",
@@ -732,8 +732,8 @@
                 </summary>
                 <ol class="mt-1.5 list-none pl-0 text-[11.5px] leading-[1.45]">
                   {#each plan.steps as step (step.order)}
-                    <li class="border-b border-paper-ink/20 py-1 last:border-b-0">
-                      <b class="tabular-nums text-[#8a5a00]">{step.order}.</b>
+                    <li class="border-b border-line py-1 last:border-b-0">
+                      <b class="tabular-nums text-gold">{step.order}.</b>
                       {#if step.action === "obtain"}
                         {tr("Достать", "Obtain")}
                       {:else if step.action === "gift"}
@@ -759,7 +759,7 @@
                         · <b>{step.treat}</b>
                       {/if}
                       {#if step.action === "reroll-mutation"}
-                        <span class="block pl-4 text-paper-ink-soft">
+                        <span class="block pl-4 text-muted">
                           {tr(
                             "Другая группа: Bitterberries перекачивает мутацию; Neonberry даёт 1% шанс сменить группу",
                             "Different group: Bitterberries rerolls it; Neonberry has a 1% chance to change the group",

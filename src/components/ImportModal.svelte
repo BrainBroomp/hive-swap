@@ -52,7 +52,7 @@
   const titleId = "import-title-" + uid;
 
   const btnBase =
-    "inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-150 hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11";
+    "inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-[120ms] hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11";
   const btnPrimary =
     btnBase +
     " bg-gold text-gold-ink hover:not-disabled:brightness-105";
@@ -60,11 +60,11 @@
     btnBase +
     " border-line-2 bg-panel-2 text-text hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright";
   const btnGhostSm =
-    btnGhost + " px-[11px] py-1.5 text-[12.5px] rounded-[10px]";
+    btnGhost + " px-[11px] py-1.5 text-[12.5px] rounded-md";
   const btnDangerGhost =
     btnGhost + " text-rose-soft hover:not-disabled:border-rose/50";
   const iconBtn =
-    "grid size-11 rotate-3 place-items-center rounded-full border-2 border-paper-ink/50 bg-gold text-gold-ink shadow-[0_2px_0_rgba(51,36,26,0.35)] transition duration-150 hover:-rotate-3 hover:not-disabled:brightness-105 disabled:opacity-35";
+    "grid size-11 rotate-3 place-items-center rounded-full border-2 border-line bg-gold text-gold-ink transition duration-[120ms] hover:-rotate-3 hover:not-disabled:brightness-105 disabled:opacity-35";
   const kbdCls =
     "rounded-[5px] border border-line-2 bg-white/10 px-[5px] py-px text-[11px] font-extrabold";
 
@@ -404,7 +404,7 @@
 
 {#if open}
   <div
-    class="animate-backdrop-in bg-ink/80 fixed inset-0 z-[1000] flex items-center justify-center p-2 md:p-[18px]"
+    class="animate-backdrop-in bg-black/70 fixed inset-0 z-[1000] flex items-center justify-center p-2 md:p-[18px]"
     role="presentation"
     onmousedown={(e) => {
       if (!busy && e.target === e.currentTarget) requestClose();
@@ -412,7 +412,7 @@
   >
     <div
       bind:this={shellEl}
-      class="paper-card animate-modal-in relative flex max-h-[calc(100dvh-36px)] w-[min(1180px,100%)] flex-col overflow-hidden"
+      class="panel-card animate-modal-in relative flex max-h-[calc(100dvh-36px)] w-[min(1180px,100%)] flex-col overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -420,11 +420,11 @@
       onkeydown={onShellKeyDown}
     >
       <div class="sr-only" role="status" aria-live="polite">{statusMsg}</div>
-      <span aria-hidden="true" class="tape-strip absolute -top-2 left-8 z-[6] h-[24px] w-[118px] -rotate-[4deg]"></span>
-      <span aria-hidden="true" class="tape-strip tape-strip-pink absolute -top-2 right-8 z-[6] h-[24px] w-[118px] rotate-[3deg]"></span>
+      
+      
 
       <header
-        class="border-paper-ink/25 flex items-start justify-between gap-3 border-b px-3 pt-[18px] pb-3 md:px-5"
+        class="border-line flex items-start justify-between gap-3 border-b px-3 pt-[18px] pb-3 md:px-5"
       >
         <div class="min-w-0">
           <div class="eyebrow">
@@ -437,18 +437,18 @@
             bind:this={titleEl}
             id={titleId}
             tabindex="-1"
-            class="font-hand mt-[3px] -rotate-[0.5deg] text-[32px] leading-none text-paper-ink outline-none"
+            class="mt-1 text-[20px] leading-tight font-semibold text-text outline-none"
           >
             {stepTitle}
           </h2>
           <ol class="mt-2 flex items-center gap-1.5" aria-label={tr('Шаги импорта', 'Import steps')}>
-            <li class="flex items-center gap-1.5" aria-current={step === 'upload' ? 'step' : undefined}><span class="h-1.5 w-8 -rotate-1 rounded-full {step === 'upload' ? 'bg-gold' : 'bg-paper-ink/25'}"></span><span class="text-[11px] font-bold {step === 'upload' ? 'text-paper-ink' : 'text-paper-ink-soft'}">{t('import.stepUpload')}</span></li>
-            <li class="flex items-center gap-1.5" aria-current={step === 'calibrate' ? 'step' : undefined}><span class="h-1.5 w-8 -rotate-1 rounded-full {(step === 'calibrate' || step === 'review') ? 'bg-gold' : 'bg-paper-ink/25'}"></span><span class="text-[11px] font-bold {step === 'calibrate' ? 'text-paper-ink' : 'text-paper-ink-soft'}">{t('import.stepCalibrate')}</span></li>
-            <li class="flex items-center gap-1.5" aria-current={step === 'review' ? 'step' : undefined}><span class="h-1.5 w-8 -rotate-1 rounded-full {step === 'review' ? 'bg-gold' : 'bg-paper-ink/25'}"></span><span class="text-[11px] font-bold {step === 'review' ? 'text-paper-ink' : 'text-paper-ink-soft'}">{t('import.stepReview')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'upload' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {step === 'upload' ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'upload' ? 'text-text' : 'text-muted'}">{t('import.stepUpload')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'calibrate' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {(step === 'calibrate' || step === 'review') ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'calibrate' ? 'text-text' : 'text-muted'}">{t('import.stepCalibrate')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'review' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {step === 'review' ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'review' ? 'text-text' : 'text-muted'}">{t('import.stepReview')}</span></li>
           </ol>
         </div>
         <div class="flex items-center gap-2">
-          <span class="chip-paper !cursor-default tabular-nums">
+          <span class="chip !cursor-default tabular-nums">
             {tr(
               size + " слотов · " + rows + " рядов",
               size + " slots · " + rows + " rows",
@@ -479,11 +479,11 @@
 
       {#if confirmClose || confirmRerun}
         <div
-          class="border-marker-red/50 bg-paper-2/70 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-5"
+          class="border-danger/50 bg-panel-2/70 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-5"
           role="group"
           aria-label={tr("Подтверждение", "Confirmation")}
         >
-          <span class="text-[12.5px] font-bold text-[#b3352f]">
+          <span class="text-[12.5px] font-bold text-danger-soft">
             {confirmClose
               ? tr(
                   "Есть несохранённые правки. Отменить их и закрыть?",
@@ -498,7 +498,7 @@
             <button
               type="button"
               class={btnDangerGhost +
-                " rounded-[10px] px-[11px] py-1.5 text-[12.5px]"}
+                " rounded-md px-[11px] py-1.5 text-[12.5px]"}
               onclick={() => {
                 if (confirmClose) finishClose();
                 else {
@@ -528,9 +528,9 @@
       {/if}
 
       {#if step === "calibrate" && busy}
-        <div class="border-paper-ink/25 border-b px-3 py-2 md:px-5">
+        <div class="border-line border-b px-3 py-2 md:px-5">
           <div
-            class="rounded-control border-paper-ink/30 border bg-paper-2/70 px-[11px] py-[9px]"
+            class="rounded-control border-line border bg-panel-2/70 px-[11px] py-[9px]"
             role="progressbar"
             aria-label={t("import.recognizing")}
             aria-valuenow={progress.done}
@@ -541,15 +541,15 @@
               `Recognizing bees… ${progressPct}%`,
             )}
           >
-            <div class="mb-1.5 text-xs font-bold tabular-nums text-paper-ink">
+            <div class="mb-1.5 text-xs font-bold tabular-nums text-text">
               {tr(
                 `Распознаём пчёлок… ${progressPct}%`,
                 `Recognizing bees… ${progressPct}%`,
               )}
             </div>
-            <div class="h-[7px] overflow-hidden rounded-full bg-paper-ink/15">
+            <div class="h-[7px] overflow-hidden rounded-full bg-text/15">
               <div
-                class="h-full rounded-full bg-gold transition-[width] duration-150"
+                class="h-full rounded-full bg-gold transition-[width] duration-[120ms]"
                 style="width:{progressPct}%"
               ></div>
             </div>
@@ -561,11 +561,11 @@
         {#if step === "upload"}
           <div class="flex flex-col gap-3">
             <div
-              class="relative -rotate-[0.5deg] rounded-[18px] border-2 border-gold-deep bg-gold px-4 py-3.5 text-gold-ink shadow-[3px_5px_0_rgba(51,36,26,0.35)]"
+              class="relative rounded-md border border-gold/50 bg-gold/10 px-4 py-3.5 text-text"
             >
-              <span aria-hidden="true" class="tape-strip absolute -top-3 left-1/2 z-[2] h-[24px] w-[130px] -translate-x-1/2 -rotate-2"></span>
+              
               <div
-                class="font-display flex items-center gap-2 pt-2 text-base leading-[1.25] font-bold text-gold-ink"
+                class="flex items-center gap-2 pt-1 text-[15px] leading-snug font-semibold text-gold-soft"
               >
                 <svg class="size-5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4V7Z" /><circle cx="12" cy="13" r="3.5" /></svg>
                 {tr(
@@ -577,10 +577,10 @@
                 class="mt-2.5 grid list-none grid-cols-1 gap-2 p-0 lg:grid-cols-3"
               >
                 <li
-                  class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
+                  class="flex items-start gap-[9px] rounded-md border border-line-2 bg-panel-2 px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-muted"
                 >
                   <span
-                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
+                    class=" grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
                     >1</span
                   >
                   <span>
@@ -601,10 +601,10 @@
                   </span>
                 </li>
                 <li
-                  class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
+                  class="flex items-start gap-[9px] rounded-md border border-line-2 bg-panel-2 px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-muted"
                 >
                   <span
-                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
+                    class=" grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
                     >2</span
                   >
                   <span>
@@ -625,10 +625,10 @@
                   </span>
                 </li>
                 <li
-                  class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
+                  class="flex items-start gap-[9px] rounded-md border border-line-2 bg-panel-2 px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-muted"
                 >
                   <span
-                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
+                    class=" grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-semibold leading-none text-gold-pale"
                     >3</span
                   >
                   <span>
@@ -664,7 +664,7 @@
             />
 
             <div
-              class="hex-texture -rotate-[0.4deg] border-gold-deep/70 hover:border-gold-deep flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-[20px] border-2 border-dashed px-[18px] py-5 text-center shadow-[3px_5px_0_rgba(51,36,26,0.3)] transition {dragOver
+              class="flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-2 px-[18px] py-5 text-center transition-colors duration-[120ms] hover:border-gold {dragOver
                 ? 'border-gold bg-panel-3'
                 : 'bg-panel-2'}"
               role="group"
@@ -681,7 +681,7 @@
               ondrop={onDropFile}
             >
               <div
-                class="border-gold/40 text-gold-soft grid size-[70px] place-items-center rounded-[20px] border bg-panel-2"
+                class="grid size-[70px] place-items-center rounded-md border border-line-2 bg-panel text-gold-soft"
               >
                 <svg
                   width="40"

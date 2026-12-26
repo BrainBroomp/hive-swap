@@ -152,20 +152,20 @@
   }
 
   const btnBase =
-    'inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-150 hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11';
+    'inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-[120ms] hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11';
   const btnPrimary =
     btnBase + ' bg-gold text-gold-ink hover:not-disabled:brightness-105';
   const btnGhost =
     btnBase + ' border-line-2 bg-panel-2 text-text hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright';
   const btnGhostSm = btnGhost + ' px-[11px] py-1.5 text-[12.5px] rounded-[10px]';
   const nudgeBtn =
-    'grid size-11 place-items-center rounded-[10px] border border-line-2 bg-panel-2 text-text transition duration-150 hover:not-disabled:border-line-strong hover:not-disabled:text-gold-soft disabled:opacity-45 disabled:cursor-not-allowed';
+    'grid size-11 place-items-center rounded-[10px] border border-line-2 bg-panel-2 text-text transition duration-[120ms] hover:not-disabled:border-line-strong hover:not-disabled:text-gold-soft disabled:opacity-45 disabled:cursor-not-allowed';
 </script>
 
 <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_318px]">
   <div class="flex min-w-0 flex-col items-center gap-2">
     {#if imageOpen}
-    <div class="relative inline-block max-w-full overflow-hidden rounded-[14px] border-2 border-paper-ink/50 bg-bg leading-none shadow-[3px_5px_0_rgba(51,36,26,0.35)]">
+    <div class="relative inline-block max-w-full overflow-hidden rounded-[14px] border-2 border-line bg-bg leading-none">
       <img
         bind:this={imgEl}
         src={imgUrl}
@@ -224,7 +224,7 @@
       </svg>
     </div>
     {/if}
-    <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs leading-[1.4] text-paper-ink-soft">
+    <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs leading-[1.4] text-muted">
       <button type="button" class={btnGhostSm} onclick={() => (imageOpen = !imageOpen)} aria-expanded={imageOpen} disabled={busy}>{imageOpen ? tr('Скрыть скриншот', 'Hide screenshot') : tr('Показать скриншот', 'Show screenshot')}</button>
       {#if natural.w > 0}
         <span>{natural.w}×{natural.h} px</span>
@@ -239,14 +239,14 @@
   </div>
 
   <aside class="flex min-w-0 flex-col gap-3">
-    <div class="rotate-[0.4deg] rounded-[13px] border border-gold/40 bg-panel-2 px-3 py-2.5 text-[12.5px] leading-[1.5] text-text shadow-[2px_3px_0_rgba(51,36,26,0.3)]">
+    <div class=" rounded-[13px] border border-gold/40 bg-panel-2 px-3 py-2.5 text-[12.5px] leading-[1.5] text-text">
       {tr('Двигайте ', 'Drag the ')}<b class="text-gold-soft">{tr('всю сетку', 'whole grid')}</b>{tr(
         ' по картинке: белые шестиугольники должны лечь ровно на золотые соты хайва. Номера — это номера слотов (1 — нижний левый).',
         ' by pulling the picture: the white hexagons should sit right on the golden hive cells. Numbers are slot numbers (1 — bottom-left).',
       )}
     </div>
 
-    <ul class="-rotate-[0.4deg] flex flex-col gap-1 rounded-[13px] border border-line-2 bg-panel-2 px-3 py-2 text-[12px] leading-[1.4] text-muted shadow-[2px_3px_0_rgba(51,36,26,0.3)]">
+    <ul class=" flex flex-col gap-1 rounded-[13px] border border-line-2 bg-panel-2 px-3 py-2 text-[12px] leading-[1.4] text-muted">
       <li><b class="text-gold-soft">✓</b> {tr('Войдите в просмотр хайва (Hive View)', 'Use Hive View')}</li>
       <li><b class="text-gold-soft">✓</b> {tr('Снимите все биквипы с пчёл', 'Take off all beequips')}</li>
       <li><b class="text-gold-soft">✓</b> {tr('Лучше всего — скриншот всего экрана', 'Full-screen screenshot is best')}</li>
@@ -257,14 +257,14 @@
       aria-pressed={aspectLocked}
       data-active={aspectLocked}
       onclick={() => (aspectLocked = !aspectLocked)}
-      class="chip-paper self-start [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-paper-ink"
+      class="chip self-start [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-text"
     >
       <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
       {tr('Пропорции 1 : 1.0814', 'Aspect lock 1 : 1.0814')}
     </button>
 
-    <label for={cwId} class="flex flex-col gap-[5px] text-[12.5px] text-paper-ink-soft">
-      <span>{tr('Шаг колонок', 'Column step')} <b class="text-paper-ink">{grid.cw.toFixed(1)} px</b></span>
+    <label for={cwId} class="flex flex-col gap-[5px] text-[12.5px] text-muted">
+      <span>{tr('Шаг колонок', 'Column step')} <b class="text-text">{grid.cw.toFixed(1)} px</b></span>
       <input
         id={cwId}
         type="range"
@@ -278,8 +278,8 @@
       />
     </label>
 
-    <label for={chId} class="flex flex-col gap-[5px] text-[12.5px] text-paper-ink-soft">
-      <span>{tr('Шаг рядов', 'Row step')} <b class="text-paper-ink">{grid.ch.toFixed(1)} px</b></span>
+    <label for={chId} class="flex flex-col gap-[5px] text-[12.5px] text-muted">
+      <span>{tr('Шаг рядов', 'Row step')} <b class="text-text">{grid.ch.toFixed(1)} px</b></span>
       <input
         id={chId}
         type="range"
@@ -328,7 +328,7 @@
           onclick={(e) => nudge(0, 1, e)}
         >↓</button>
       </div>
-      <span class="text-[11.5px] text-paper-ink-soft">
+      <span class="text-[11.5px] text-muted">
         {tr('Точный сдвиг: 1 px · с Shift: 10 px', 'Fine nudge: 1 px · with Shift: 10 px')}
       </span>
     </div>
@@ -339,7 +339,7 @@
       <button type="button" class={btnGhostSm} disabled={busy} onclick={onCenter}>{t('import.center')}</button>
     </div>
 
-    <div class="text-[11.5px] leading-[1.45] text-paper-ink-soft">
+    <div class="text-[11.5px] leading-[1.45] text-muted">
       {tr(
         'Подсказка: если хайв на 25–45 слотов, закройте окно и выберите нужное число слотов вверху планировщика — сетка построится по нижним рядам.',
         'Tip: if the hive has 25–45 slots, close the window and pick the slot count at the top of the planner — the grid is built from the bottom rows.',

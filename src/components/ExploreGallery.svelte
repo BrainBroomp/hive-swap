@@ -126,19 +126,19 @@
 
   const btn =
     'rounded-control border px-3 py-1.5 text-[12.5px] font-bold transition disabled:opacity-45 [@media(pointer:coarse)]:min-h-11';
-  const btnPaper = btn + ' border-paper-ink/35 bg-paper-2/80 text-paper-ink hover:border-paper-ink';
-  const btnGold = btn + ' border-gold-deep bg-gold text-gold-ink hover:brightness-105';
+  const btnPaper = btn + ' border-line-2 bg-panel-2 text-muted hover:border-gold hover:text-text';
+  const btnGold = btn + ' border-gold bg-gold/10 text-gold-soft hover:bg-gold/20';
   const inputCls =
-    'rounded-control border-paper-ink/35 bg-paper-2/90 text-paper-ink focus:border-gold-deep min-h-9 border px-2.5 text-[12.5px] font-semibold outline-none';
+    'rounded-control border-line bg-panel-2/90 text-text focus:border-gold-deep min-h-9 border px-2.5 text-[12.5px] font-semibold outline-none';
 </script>
 
 <div class="mx-auto flex max-w-[1560px] flex-col gap-4 px-4 pt-4 pb-4 max-md:px-3">
-  <div class="paper-card relative px-4 pt-5 pb-4">
-    <span aria-hidden="true" class="tape-strip tape-strip-blue absolute -top-2 left-8 h-[22px] w-[96px] -rotate-2"></span>
+  <div class="panel-card relative px-4 pt-5 pb-4">
+    
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <div>
         <div class="eyebrow">{tr('Обзор предложенных хайвов', 'Explore suggested hives')}</div>
-        <h1 class="font-hand -rotate-[0.5deg] text-[36px] leading-none font-semibold text-paper-ink">
+        <h1 class="text-[26px] leading-tight font-semibold text-text">
           {tr('Готовые хайвы от сообщества', 'Community hive builds')}
         </h1>
       </div>
@@ -149,24 +149,24 @@
 
     <div class="mt-3 flex flex-wrap items-center gap-2">
       <div class="flex flex-wrap items-center gap-1" role="group" aria-label={tr('Размер хайва', 'Hive size')}>
-        <span class="text-paper-ink-soft text-[12px] font-bold">{tr('Размер:', 'Size:')}</span>
+        <span class="text-muted text-[12px] font-bold">{tr('Размер:', 'Size:')}</span>
         <button
           type="button"
-          class="chip-paper !rounded-[10px] {sizes.length === 0 ? '!border-gold-deep !bg-gold !text-gold-ink' : ''}"
+          class="chip !rounded-md {sizes.length === 0 ? '!border-gold-deep !bg-gold !text-gold-ink' : ''}"
           aria-pressed={sizes.length === 0}
           onclick={() => (sizes = [])}
         >{tr('Все', 'All')}</button>
         {#each SIZES as s (s)}
           <button
             type="button"
-            class="chip-paper !rounded-[10px] {sizes.includes(s) ? '!border-gold-deep !bg-gold !text-gold-ink' : ''}"
+            class="chip !rounded-md {sizes.includes(s) ? '!border-gold-deep !bg-gold !text-gold-ink' : ''}"
             aria-pressed={sizes.includes(s)}
             onclick={() => toggleSize(s)}
           >{s}</button>
         {/each}
       </div>
 
-      <label class="flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft">
+      <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
         {tr('Цвет:', 'Color:')}
         <select class={inputCls} bind:value={color} aria-label={tr('Цвет хайва', 'Hive color')}>
           <option value="">{tr('Любой', 'Any')}</option>
@@ -176,7 +176,7 @@
         </select>
       </label>
 
-      <label class="flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft">
+      <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
         {tr('Пчёлка:', 'Bee:')}
         <input
           class={inputCls + ' w-[120px]'}
@@ -192,12 +192,12 @@
         </select>
       </label>
 
-      <label class="flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft">
+      <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
         <input type="checkbox" bind:checked={giftedOnly} />
         {tr('Только подарочные', 'Gifted only')}
       </label>
 
-      <label class="flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft">
+      <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
         {tr('Мутация:', 'Mutation:')}
         <select class={inputCls} bind:value={mutation} aria-label={tr('Группа мутации', 'Mutation group')}>
           <option value="">{tr('Любая', 'Any')}</option>
@@ -207,7 +207,7 @@
         </select>
       </label>
 
-      <label class="flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft">
+      <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
         {tr('Лайки от:', 'Min likes:')}
         <select class={inputCls} bind:value={minLikes} aria-label={tr('Минимум лайков', 'Minimum likes')}>
           {#each MIN_LIKES as n (n)}
@@ -216,7 +216,7 @@
         </select>
       </label>
 
-      <label class="flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft">
+      <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
         {tr('Поиск:', 'Search:')}
         <input
           class={inputCls + ' w-[150px]'}
@@ -226,7 +226,7 @@
         />
       </label>
 
-      <label class="flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft">
+      <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
         {tr('Сортировка:', 'Sort:')}
         <select class={inputCls} bind:value={sort} aria-label={tr('Сортировка', 'Sort order')}>
           <option value="top">{tr('Топ', 'Top')}</option>
@@ -237,32 +237,32 @@
   </div>
 
   {#if loading}
-    <div class="text-paper-ink-soft text-center text-[14px] font-semibold">
+    <div class="text-muted text-center text-[14px] font-semibold">
       {tr('Загрузка хайвов…', 'Loading hives…')}
     </div>
   {:else if hives.length === 0}
-    <div class="paper-card px-5 py-8 text-center">
-      <div class="font-hand text-[28px] text-paper-ink">{tr('Ничего не найдено', 'No hives found')}</div>
-      <p class="text-paper-ink-soft mt-1 text-[13px]">
+    <div class="panel-card px-5 py-8 text-center">
+      <div class=" text-[28px] text-text">{tr('Ничего не найдено', 'No hives found')}</div>
+      <p class="text-muted mt-1 text-[13px]">
         {tr('Попробуйте ослабить фильтры или опубликовать свой хайв.', 'Try relaxing the filters or publish your own hive.')}
       </p>
     </div>
   {:else}
     <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {#each hives as h (h.id)}
-        <article class="paper-card relative flex flex-col gap-2.5 p-3.5">
-          <span aria-hidden="true" class="tape-strip absolute -top-2 right-6 h-[16px] w-[54px] rotate-2"></span>
+        <article class="panel-card relative flex flex-col gap-2.5 p-3.5">
+          
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <h2 class="font-hand text-[24px] leading-[1.05] font-semibold text-paper-ink">{h.name}</h2>
-              <div class="text-paper-ink-soft mt-0.5 text-[11.5px] font-semibold">
+              <h2 class="text-[16px] font-semibold text-text">{h.name}</h2>
+              <div class="text-muted mt-0.5 text-[11.5px] font-semibold">
                 {h.author ?? tr('Аноним', 'Anonymous')} · {formatDate(h.createdAt)}
               </div>
             </div>
-            <span class="chip-paper !cursor-default tabular-nums">{h.size}</span>
+            <span class="chip !cursor-default tabular-nums">{h.size}</span>
           </div>
 
-          <div class="kraft-card px-2 py-2" style="border-radius: 14px;">
+          <div class="panel-card px-2 py-2" style="border-radius: 14px;">
             <div class="mx-auto w-full max-w-[210px] [&>div]:!pt-0 [&>div]:!pb-0">
               <HiveBoard
                 cells={h.cells}
@@ -277,22 +277,22 @@
           </div>
 
           <div class="flex flex-wrap gap-1">
-            <span class="chip-paper !cursor-default tabular-nums">★ {h.stats.giftedCount}</span>
+            <span class="chip !cursor-default tabular-nums">★ {h.stats.giftedCount}</span>
             {#if h.stats.mutationGroups.length}
-              <span class="chip-paper !cursor-default" title={h.stats.mutationGroups.join(', ')}>
+              <span class="chip !cursor-default" title={h.stats.mutationGroups.join(', ')}>
                 {tr('Мутации:', 'Mut:')} {h.stats.mutationGroups.length}
               </span>
             {/if}
             {#each topBees(h) as tb}
-              <span class="chip-paper !cursor-default">{tb}</span>
+              <span class="chip !cursor-default">{tb}</span>
             {/each}
           </div>
 
           {#if h.note}
-            <p class="text-paper-ink-soft text-[12px] leading-[1.4]">{h.note}</p>
+            <p class="text-muted text-[12px] leading-[1.4]">{h.note}</p>
           {/if}
 
-          <div class="mt-auto flex flex-wrap items-center gap-1.5 border-t border-paper-ink/20 pt-2.5">
+          <div class="mt-auto flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
             <button
               type="button"
               class={btnPaper + ' tabular-nums ' + (votes[h.id] === 1 ? '!border-gold-deep !bg-gold !text-gold-ink' : '')}
