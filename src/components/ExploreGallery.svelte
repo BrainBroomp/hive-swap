@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { BEE_BY_ID, BEES, MUTATION_GROUPS } from '../data/bees';
-  import { cellCenter, hexPoints } from '../lib/hive';
+  import { BEES, MUTATION_GROUPS } from '../data/bees';
+  import { findActiveCombos } from '../lib/combos';
+  import { cellKey } from '../lib/hive';
   import { beeName, i18n, tr } from '../lib/i18n.svelte';
+  import HiveBoard from './HiveBoard.svelte';
   import {
     PUBLIC_HIVES_KEY,
     getHiveApi,
@@ -21,8 +23,6 @@
 
   const SIZES = [25, 30, 35, 40, 45, 50] as const;
   const MIN_LIKES = [0, 5, 20, 50] as const;
-  const CW = 18;
-  const CH = 13;
 
   let sizes = $state<number[]>([]);
   let color = $state<NonNullable<HiveFilter['color']> | ''>('');
@@ -115,30 +115,10 @@
     }
   }
 
-  function preview(h: PublicHive) {
-    const rows = Math.round(h.size / 5);
-    const grid = { cx: CW * 0.75, cy: CH / 2, cw: CW * 0.75, ch: CH };
-    return Array.from({ length: h.size }, (_, idx) => {
-      const c = h.cells[idx];
-      const pos = cellCenter(idx, rows, grid);
-      const colorKey = c ? BEE_BY_ID[c.bee]?.color : undefined;
-      const fill = !c
-        ? 'var(--color-kraft)'
-        : colorKey === 'Red'
-          ? 'var(--color-marker-red)'
-          : colorKey === 'Blue'
-            ? 'var(--color-marker-blue)'
-            : 'var(--color-gold)';
-      return {
-        idx,
-        points: hexPoints(pos.x, pos.y, CW, CH),
-        fill,
-        gifted: !!c?.gifted,
-        mutation: c?.mutation ?? null,
-        x: pos.x,
-        y: pos.y,
-      };
-    });
+  function hasDistinctTarget(h: PublicHive): boolean {
+    return !!h.targetCells &&
+      h.targetCells.length === h.cells.length &&
+      h.cells.some((c, i) => cellKey(c) !== cellKey(h.targetCells![i]));
   }
 
   function topBees(h: PublicHive): string[] {
@@ -290,23 +270,18 @@
             <span class="chip-paper !cursor-default tabular-nums">{h.size}</span>
           </div>
 
-          <div class="kraft-card flex justify-center overflow-hidden px-2 py-2" style="border-radius: 14px;">
-            <svg
-              class="h-auto w-full max-w-[190px]"
-              viewBox="0 0 {CW * 4.5} {Math.round(h.size / 5) * CH + CH / 2}"
-              role="img"
-              aria-label={tr('Мини-схема хайва', 'Mini hive preview')}
-            >
-              {#each preview(h) as c (c.idx)}
-                <polygon points={c.points} fill={c.fill} stroke="var(--color-paper-ink)" stroke-opacity="0.45" stroke-width="0.8" />
-                {#if c.gifted}
-                  <circle cx={c.x + CW * 0.24} cy={c.y - CH * 0.22} r="2.1" fill="var(--color-paper-2)" stroke="var(--color-gold-deep)" stroke-width="0.8" />
-                {/if}
-                {#if c.mutation}
-                  <circle cx={c.x - CW * 0.24} cy={c.y + CH * 0.22} r="2" fill="var(--color-violet-soft)" />
-                {/if}
-              {/each}
-            </svg>
+          <div class="kraft-card px-2 py-2" style="border-radius: 14px;">
+            <div class="mx-auto w-full max-w-[210px] [&>div]:!pt-0 [&>div]:!pb-0">
+              <HiveBoard
+                cells={h.cells}
+                size={h.size}
+                combos={findActiveCombos(h.cells, h.size)}
+                interactive={false}
+                showNumbers
+                maxScale={0.42}
+                ariaLabel={h.name}
+              />
+            </div>
           </div>
 
           <div class="flex flex-wrap gap-1">
@@ -349,7 +324,7 @@
             <button type="button" class={btnPaper} onclick={() => onUseAsTarget(h)}>
               {tr('В цель', 'Use as target')}
             </button>
-            {#if h.targetCells}
+            {#if hasDistinctTarget(h)}
               <button type="button" class={btnPaper} onclick={() => onUseBoth(h)}>
                 {tr('Оба хайва', 'Use both')}
               </button>

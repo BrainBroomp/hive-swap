@@ -69,12 +69,12 @@ describe('applyHiveFilter', () => {
   const a = hive({
     id: 'a', name: 'Red Attack build', author: 'Alice', note: 'fast', likes: 30, dislikes: 2,
     createdAt: '2026-12-01T00:00:00.000Z', size: 25,
-    cells: [bee('Rad', true, 'Attack'), bee('Rad'), bee('Basic'), null],
+    cells: [bee('Rad', true, 'Attack'), bee('Rad'), bee('Rad'), bee('Rad'), bee('Rad'), bee('Basic'), null],
   });
   const b = hive({
     id: 'b', name: 'Blue Cool hive', author: 'Bob', likes: 10, dislikes: 0,
     createdAt: '2026-12-03T00:00:00.000Z', size: 30,
-    cells: [bee('Cool', true, 'Energy'), bee('Bumble'), bee('Basic')],
+    cells: [bee('Cool', true, 'Energy'), bee('Bumble'), bee('Cool'), bee('Cool'), bee('Cool'), bee('Cool'), bee('Basic')],
   });
   const c = hive({
     id: 'c', name: 'Mixed colorless', likes: 10, dislikes: 9,
@@ -130,7 +130,7 @@ describe('seedPublicHives', () => {
       expect(h.likes).toBeGreaterThan(0);
       if (h.targetCells) expect(h.targetCells.length).toBe(h.size);
     }
-    expect(seeds.filter((h) => h.targetCells).length).toBe(3);
+    expect(seeds.filter((h) => h.targetCells).length).toBe(1);
     expect(seeds.some((h) => h.stats.mutationGroups.length > 0)).toBe(true);
     expect(seeds.some((h) => h.stats.giftedCount > 0)).toBe(true);
     expect(seeds[0].name).toBe('Demo suggested build');
@@ -245,7 +245,7 @@ describe('voter token and api selection', () => {
 describe('HttpHiveApi', () => {
   const remote = hive({
     id: 'r1', size: 25, source: undefined, stats: undefined,
-    cells: [bee('Rad', true, 'Attack'), bee('Rad'), bee('Basic'), null],
+    cells: [bee('Rad', true, 'Attack'), bee('Rad'), bee('Rad'), bee('Rad'), bee('Rad'), bee('Basic'), null],
   } as Partial<PublicHive>);
   const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 

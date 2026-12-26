@@ -89,17 +89,16 @@ export function computeHiveStats(cells: readonly Cell[]): HiveStats {
   };
 }
 
-/** Same dominant-color rule as server/server.ts hiveColor (keeps local/remote results consistent). */
+/** Same color rule as server/server.ts hiveColor (keeps local/remote results consistent). */
 function matchesColor(h: PublicHive, color: NonNullable<HiveFilter['color']>): boolean {
-  const ranked = Object.entries({
-    red: h.stats.redCount,
-    blue: h.stats.blueCount,
-    colorless: h.stats.colorlessCount,
-  }).sort((a, b) => b[1] - a[1]);
-  const [top, second] = ranked;
-  const derived = !top || top[1] === 0 || second[1] >= top[1] * 0.8
-    ? 'mixed'
-    : top[0];
+  const { redCount, blueCount } = h.stats;
+  const derived = redCount === 0 && blueCount === 0
+    ? 'colorless'
+    : Math.abs(redCount - blueCount) <= Math.max(2, Math.floor(h.size * 0.15))
+      ? 'mixed'
+      : redCount > blueCount
+        ? 'red'
+        : 'blue';
   return derived === color;
 }
 
@@ -166,16 +165,15 @@ interface SeedSpec {
   color: NonNullable<HiveFilter['color']>;
   author: string;
   note: string;
-  withTarget?: boolean;
 }
 
 const SEED_SPECS: SeedSpec[] = [
   { id: 'seed-demo', code: null, size: 50, color: 'mixed', author: 'HiveSwap', note: 'Demo swap plan' },
   { id: 'seed-hc301', code: 'HC301', size: 50, color: 'mixed', author: 'HiveSwap', note: 'Starter 50-slot build' },
-  { id: 'seed-hc303', code: 'HC303', size: 50, color: 'red', author: 'HiveSwap', note: 'Red-focused build', withTarget: true },
+  { id: 'seed-hc303', code: 'HC303', size: 50, color: 'red', author: 'HiveSwap', note: 'Red-focused build' },
   { id: 'seed-hc307', code: 'HC307', size: 40, color: 'blue', author: 'HiveSwap', note: 'Blue-focused 40-slot build' },
   { id: 'seed-hc311', code: 'HC311', size: 50, color: 'blue', author: 'HiveSwap', note: 'Energy mutation build' },
-  { id: 'seed-hc325', code: 'HC325', size: 35, color: 'mixed', author: 'HiveSwap', note: 'Compact 35-slot build', withTarget: true },
+  { id: 'seed-hc325', code: 'HC325', size: 35, color: 'mixed', author: 'HiveSwap', note: 'Compact 35-slot build' },
   { id: 'seed-hc369', code: 'HC369', size: 40, color: 'red', author: 'HiveSwap', note: 'Attack mutation build' },
   { id: 'seed-hc368', code: 'HC368', size: 35, color: 'colorless', author: 'HiveSwap', note: 'Convert Rate mutation build' },
   { id: 'seed-hc405', code: 'HC405', size: 50, color: 'mixed', author: 'HiveSwap', note: 'Critical Chance mutation build' },
@@ -217,7 +215,6 @@ export function seedPublicHives(): PublicHive[] {
       }
       const stamped = built ? applyComboToCells(base, built.combo, spec.size) : null;
       cells = (stamped ? stamped.cells : base).slice(0, spec.size);
-      if (spec.withTarget) targetCells = cloneCells(cells).slice(0, spec.size);
       name = built ? built.combo.name + ' suggested build' : spec.id;
     }
     const h = hash32(spec.id + '|votes');
