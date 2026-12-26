@@ -1,0 +1,458 @@
+{
+  "rows": {
+    "01-reddit-1x4wbxj.jpeg": 10,
+    "02-reddit-1x4k9rb.jpeg": 10,
+    "03-reddit-1x3bhef.png": 10,
+    "04-reddit-1x3dwz9.png": 10,
+    "05-reddit-1x3q3lp.png": 10,
+    "06-reddit-1x3ags2.png": 9,
+    "07-reddit-1x4hmmt.jpeg": 10,
+    "08-reddit-1x4qa44.jpeg": 10,
+    "09-reddit-1x39skt.png": 10,
+    "10-reddit-1x4ho2e.png": 10,
+    "11-reddit-1x33pvn.jpeg": 10,
+    "12-reddit-12ql54d.png": 10,
+    "13-reddit-1pv692p.png": 8,
+    "14-reddit-1qbosqq.png": 10,
+    "15-reddit-wznmgn.png": 10,
+    "16-reddit-vfreobi8bz5g1.jpeg": 10,
+    "17-reddit-eeu395afxiba1.png": 10,
+    "18-embedded-import-review.png": 10
+  },
+  "grid": {
+    "01-reddit-1x4wbxj.jpeg": {
+      "cx": 964,
+      "cy": 638,
+      "cw": 190,
+      "ch": 176
+    },
+    "02-reddit-1x4k9rb.jpeg": {
+      "cx": 757,
+      "cy": 549,
+      "cw": 160,
+      "ch": 148
+    },
+    "03-reddit-1x3bhef.png": {
+      "cx": 1525,
+      "cy": 331,
+      "cw": 70,
+      "ch": 65
+    },
+    "04-reddit-1x3dwz9.png": {
+      "cx": 495,
+      "cy": 287,
+      "cw": 70,
+      "ch": 65
+    },
+    "05-reddit-1x3q3lp.png": {
+      "cx": 190,
+      "cy": 82,
+      "cw": 43,
+      "ch": 40
+    },
+    "06-reddit-1x3ags2.png": {
+      "cx": 173,
+      "cy": 74,
+      "cw": 92,
+      "ch": 85
+    },
+    "07-reddit-1x4hmmt.jpeg": {
+      "cx": 1870,
+      "cy": 1262,
+      "cw": 185,
+      "ch": 172
+    },
+    "08-reddit-1x4qa44.jpeg": {
+      "cx": 351,
+      "cy": 148,
+      "cw": 58,
+      "ch": 54
+    },
+    "09-reddit-1x39skt.png": {
+      "cx": 27,
+      "cy": 53,
+      "cw": 65,
+      "ch": 60
+    },
+    "10-reddit-1x4ho2e.png": {
+      "cx": 44,
+      "cy": 34,
+      "cw": 32,
+      "ch": 30
+    },
+    "11-reddit-1x33pvn.jpeg": {
+      "cx": 1742,
+      "cy": 151,
+      "cw": 61,
+      "ch": 55
+    },
+    "12-reddit-12ql54d.png": {
+      "cx": 577,
+      "cy": 62,
+      "cw": 67,
+      "ch": 62
+    },
+    "13-reddit-1pv692p.png": {
+      "cx": 250,
+      "cy": 154,
+      "cw": 55,
+      "ch": 51
+    },
+    "14-reddit-1qbosqq.png": {
+      "cx": 422,
+      "cy": 125,
+      "cw": 42,
+      "ch": 39
+    },
+    "15-reddit-wznmgn.png": {
+      "cx": 150,
+      "cy": 156,
+      "cw": 56,
+      "ch": 51
+    },
+    "16-reddit-vfreobi8bz5g1.jpeg": {
+      "cx": 769,
+      "cy": 665,
+      "cw": 210,
+      "ch": 195
+    },
+    "17-reddit-eeu395afxiba1.png": {
+      "cx": 86,
+      "cy": 47,
+      "cw": 62,
+      "ch": 57
+    },
+    "18-embedded-import-review.png": {
+      "cx": 301,
+      "cy": 90,
+      "cw": 36,
+      "ch": 33
+    }
+  },
+  "shotTypes": {
+    "01-reddit-1x4wbxj.jpeg": "portrait mobile (photo of screen)",
+    "02-reddit-1x4k9rb.jpeg": "portrait mobile (photo of screen)",
+    "03-reddit-1x3bhef.png": "full-screen HUD",
+    "04-reddit-1x3dwz9.png": "full-screen HUD",
+    "05-reddit-1x3q3lp.png": "full-screen HUD",
+    "06-reddit-1x3ags2.png": "full-screen HUD",
+    "07-reddit-1x4hmmt.jpeg": "portrait mobile / full-screen HUD",
+    "08-reddit-1x4qa44.jpeg": "cropped hive-only",
+    "09-reddit-1x39skt.png": "cropped hive-only",
+    "10-reddit-1x4ho2e.png": "cropped hive-only",
+    "11-reddit-1x33pvn.jpeg": "full-screen HUD",
+    "12-reddit-12ql54d.png": "full-screen HUD",
+    "13-reddit-1pv692p.png": "full-screen HUD",
+    "14-reddit-1qbosqq.png": "full-screen HUD",
+    "15-reddit-wznmgn.png": "cropped hive-only",
+    "16-reddit-vfreobi8bz5g1.jpeg": "adversarial / 3D perspective photo",
+    "17-reddit-eeu395afxiba1.png": "cropped hive-only",
+    "18-embedded-import-review.png": "embedded"
+  },
+  "hiveConstraints": {
+    "04-reddit-1x3dwz9.png": "post text: 4 buoyant and 7 tadpoles with 45 bees (composition only, no slot positions)",
+    "09-reddit-1x39skt.png": "post text: 2 buoyant bees and a tadpole (composition only)",
+    "11-reddit-1x33pvn.jpeg": "post text: 3 shy, crimson/cobalt combo, vector bee, gifted lion bee, 2 rage bees (composition only)"
+  },
+  "labels": {
+    "15-reddit-wznmgn.png": {
+      "0": {
+        "bee": "Windy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "1": {
+        "bee": "Photon",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "3": {
+        "bee": "Photon",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "4": {
+        "bee": "Crimson",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "5": {
+        "bee": "Vector",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "6": {
+        "bee": "Vector",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "7": {
+        "bee": "Honey",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "8": {
+        "bee": "Vector",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "9": {
+        "bee": "Vector",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "10": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "11": {
+        "bee": "Precise",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "12": {
+        "bee": "Bear",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "13": {
+        "bee": "Precise",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "14": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "15": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "16": {
+        "bee": "Precise",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "17": {
+        "bee": "Vector",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "18": {
+        "bee": "Precise",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "19": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "20": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "21": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "22": {
+        "bee": "Precise",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "23": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "24": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "25": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "26": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "27": {
+        "bee": "Shy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "28": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "29": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "30": {
+        "bee": "Bubble",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "31": {
+        "bee": "Music",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "32": {
+        "bee": "Fuzzy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "33": {
+        "bee": "Music",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "34": {
+        "bee": "Bubble",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "35": {
+        "bee": "Baby",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "36": {
+        "bee": "Music",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "37": {
+        "bee": "Rage",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "38": {
+        "bee": "Music",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "39": {
+        "bee": "Baby",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "40": {
+        "bee": "Baby",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "41": {
+        "bee": "Bubble",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "42": {
+        "bee": "Rage",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "43": {
+        "bee": "Bubble",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "44": {
+        "bee": "Baby",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "45": {
+        "bee": "Spicy",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "46": {
+        "bee": "Crimson",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "47": {
+        "bee": "Bear",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "48": {
+        "bee": "Looker",
+        "source": "visual",
+        "confidence": "high"
+      },
+      "49": {
+        "bee": "Commander",
+        "source": "visual",
+        "confidence": "high"
+      }
+    },
+    "10-reddit-1x4ho2e.png": {
+      "0": {
+        "bee": "Honey",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "5": {
+        "bee": "Music",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "6": {
+        "bee": "Bucko",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "8": {
+        "bee": "Hasty",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "9": {
+        "bee": "Festive",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "12": {
+        "bee": "Looker",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "25": {
+        "bee": "Tabby",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "26": {
+        "bee": "Bear",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "30": {
+        "bee": "Tadpole",
+        "source": "visual",
+        "confidence": "med"
+      },
+      "31": {
+        "bee": "Music",
+        "source": "visual",
+        "confidence": "med"
+      }
+    }
+  }
+}
