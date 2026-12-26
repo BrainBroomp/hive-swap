@@ -1,0 +1,14 @@
+[test]
+coverage = true
+coverageReporter = ["text", "lcov"]
+coverageDir = "coverage"
+coverageSkipTestFiles = true
+# TODO(cutover): enable coverageThreshold = { lines = 0.9, functions = 0.9 } once real
+# bun:test suites exist. Bun 1.5 enforces the threshold per file even when the legacy
+# throw-script tests register 0 tests (hive.ts is at 31% lines), so enabling it now
+# would fail CI.
+coveragePathIgnorePatterns = ["vite.config.ts", "src/vite-env.d.ts", "dist/**"]
+
+[fmt]
+sortTailwindcss = true
+svelte = true

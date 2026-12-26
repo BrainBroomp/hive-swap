@@ -4,25 +4,42 @@
   "version": "1.0.0",
   "description": "HiveSwap — minimum Slot-Swapper swap planner for Bee Swarm Simulator (Hive Combos): RU/EN, screenshot import with color check, Natro Macro import, 204 combos.",
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "tsx src/lib/combos.test.ts && tsx src/lib/solver.test.ts && tsx src/lib/natro.test.ts"
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "lint": "eslint .",
+    "format": "bun fmt .",
+    "format:check": "bun fmt --check .",
+    "test": "bun test --coverage"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",
     "@fontsource-variable/unbounded": "^6.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "svelte": "5.63.0"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@tsconfig/svelte": "5.0.9",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
-    "tsx": "^4.23.16",
-    "typescript": "^7.1.2",
+    "eslint": "9.39.5",
+    "eslint-plugin-svelte": "3.24.1",
+    "eslint-plugin-tailwindcss": "4.4.0",
+    "globals": "17.15.1",
+    "svelte-check": "4.8.2",
+    "svelte-eslint-parser": "1.13.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4"
   }
