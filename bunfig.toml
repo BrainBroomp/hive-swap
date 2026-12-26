@@ -3,11 +3,40 @@ coverage = true
 coverageReporter = ["text", "lcov"]
 coverageDir = "coverage"
 coverageSkipTestFiles = true
-# TODO(cutover): enable coverageThreshold = { lines = 0.9, functions = 0.9 } once real
-# bun:test suites exist. Bun 1.5 enforces the threshold per file even when the legacy
-# throw-script tests register 0 tests (hive.ts is at 31% lines), so enabling it now
-# would fail CI.
+# TODO(cutover): enable coverageThreshold = { lines = 0.9, functions = 0.9 } once
+# per-file coverage reaches 90%. Bun 1.5 enforces the threshold per file even with
+# 0 registered tests (legacy hive.ts is at 31.58% lines), so enabling it now fails CI.
 coveragePathIgnorePatterns = ["vite.config.ts", "src/vite-env.d.ts", "dist/**"]
+
+[lint]
+typeAware = true
+
+[lint.rules]
+"eqeqeq" = ["error", "smart"]
+"no-var" = "error"
+"no-eval" = "error"
+"no-implied-eval" = "error"
+"no-new-func" = "error"
+"no-debugger" = "error"
+"no-dupe-keys" = "error"
+"no-duplicate-case" = "error"
+"no-fallthrough" = "error"
+"no-unreachable" = "error"
+"no-unsafe-finally" = "error"
+"no-self-assign" = "error"
+"no-self-compare" = "error"
+"no-cond-assign" = "error"
+"no-async-promise-executor" = "error"
+"no-return-assign" = "error"
+"no-sequences" = "error"
+"no-throw-literal" = "error"
+"no-useless-call" = "error"
+"no-with" = "error"
+"radix" = "error"
+"valid-typeof" = "error"
+"@typescript-eslint/no-floating-promises" = "error"
+"@typescript-eslint/no-misused-promises" = "error"
+"react-hooks/rules-of-hooks" = "error"
 
 [fmt]
 sortTailwindcss = true
