@@ -296,9 +296,12 @@ interface ComboStampPlan {
   swapped: number;
   overwritten: number;
   emptyFilled: number;
-  active: boolean;
-  score: number;
+  /** Score without the active-combo bonus; active is evaluated lazily. */
+  baseScore: number;
+  active?: boolean;
 }
+
+const ACTIVE_BONUS = 500;
 
 function satisfiesSlot(cell: Cell, combo: Combo, slot: ComboSlot): boolean {
   if (!cell || cell.bee !== slot.bee) return false;
@@ -395,13 +398,26 @@ function planComboStamp(cells: Cell[], combo: Combo, size: number, pl: ComboPlac
     settled[i] = true;
   }
 
-  // The stamped combo is only useful if it is actually active afterwards.
-  // Greedy active detection prefers bigger combos, so a larger overlapping
-  // combo could otherwise "steal" the cells of the shape we just built.
-  const active = findActiveCombos(work, size).some((a) => a.code === combo.code);
-  const score =
-    matched * 100 + upgraded * 70 + swapped * 45 + emptyFilled * 12 - overwritten * 25 + (active ? 500 : 0);
-  return { placement: pl, cells: work, matched, upgraded, swapped, overwritten, emptyFilled, active, score };
+  // Active detection (findActiveCombos) is the expensive part, so it is done
+  // lazily by applyComboToCells only for placements that can still win.
+  const baseScore =
+    matched * 100 + upgraded * 70 + swapped * 45 + emptyFilled * 12 - overwritten * 25;
+  return { placement: pl, cells: work, matched, upgraded, swapped, overwritten, emptyFilled, baseScore };
+}
+
+function isBetterPlan(a: ComboStampPlan, b: ComboStampPlan): boolean {
+  const sa = a.baseScore + (a.active ? ACTIVE_BONUS : 0);
+  const sb = b.baseScore + (b.active ? ACTIVE_BONUS : 0);
+  return (
+    sa > sb ||
+    (sa === sb &&
+      (a.overwritten < b.overwritten ||
+        (a.overwritten === b.overwritten &&
+          (a.emptyFilled < b.emptyFilled ||
+            (a.emptyFilled === b.emptyFilled &&
+              (a.placement.row < b.placement.row ||
+                (a.placement.row === b.placement.row && a.placement.col < b.placement.col)))))))
+  );
 }
 
 /**
@@ -416,22 +432,30 @@ export function applyComboToCells(cells: Cell[], combo: Combo, size: number, pre
   const options = built.placements.filter((pl) => pl.cells.every((c) => c < size));
   if (!options.length) return null;
   const pool = preferred && options.includes(preferred) ? [preferred] : options;
+  const plans = pool.map((pl) => planComboStamp(cells, combo, size, pl));
+  // Process in descending baseScore order (then the original tie-breakers).
+  // Because the active bonus is a fixed +500 and baseScore is non-increasing
+  // here, we can stop as soon as we have an active best (no later plan can beat
+  // it or win a tie) or when even +500 cannot lift a later plan over the best.
+  plans.sort(
+    (x, y) =>
+      y.baseScore - x.baseScore ||
+      x.overwritten - y.overwritten ||
+      x.emptyFilled - y.emptyFilled ||
+      x.placement.row - y.placement.row ||
+      x.placement.col - y.placement.col,
+  );
   let best: ComboStampPlan | null = null;
-  for (const pl of pool) {
-    const plan = planComboStamp(cells, combo, size, pl);
-    if (
-      !best ||
-      plan.score > best.score ||
-      (plan.score === best.score &&
-        (plan.overwritten < best.overwritten ||
-          (plan.overwritten === best.overwritten &&
-            (plan.emptyFilled < best.emptyFilled ||
-              (plan.emptyFilled === best.emptyFilled &&
-                (plan.placement.row < best.placement.row ||
-                  (plan.placement.row === best.placement.row && plan.placement.col < best.placement.col)))))))
-    ) {
-      best = plan;
+  for (const plan of plans) {
+    if (best) {
+      if (best.active) break;
+      if (plan.baseScore + ACTIVE_BONUS < best.baseScore) break;
     }
+    // The stamped combo is only useful if it is actually active afterwards.
+    // Greedy active detection prefers bigger combos, so a larger overlapping
+    // combo could otherwise "steal" the cells of the shape we just built.
+    plan.active = findActiveCombos(plan.cells, size).some((a) => a.code === combo.code);
+    if (!best || isBetterPlan(plan, best)) best = plan;
   }
   if (!best) return null;
   return {
@@ -442,7 +466,7 @@ export function applyComboToCells(cells: Cell[], combo: Combo, size: number, pre
     swapped: best.swapped,
     overwritten: best.overwritten,
     emptyFilled: best.emptyFilled,
-    active: best.active,
+    active: !!best.active,
   };
 }
 

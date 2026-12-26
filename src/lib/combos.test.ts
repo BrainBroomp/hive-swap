@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { BEES, MUTATION_GROUPS } from '../data/bees';
 import {
   BUILT_COMBOS,
   COMBOS,
@@ -8,8 +9,9 @@ import {
   countBuildableCombos,
   findActiveCombos,
 } from './combos';
+import type { Combo, ComboAvailability, ComboNeed, ComboSlot } from './combos';
 import { buildDemo } from './demo';
-import { cellKey, cloneCells, countBees, emptyCells, parseKey } from './hive';
+import { COLS, MAX_ROWS, cellKey, cloneCells, countBees, emptyCells, parseKey } from './hive';
 import type { Cell } from './hive';
 
 let failures = 0;
@@ -176,6 +178,193 @@ describe('combos', () => {
 
     // A full demo hive can build at least a few combos from its own bees only.
     check(countBuildableCombos(demo.current, 50) > 0, 'demo current hive should have buildable combos');
+    expectNoFailures();
+  });
+
+  // 8) Property test: comboAvailability must equal brute-force exact bipartite
+  //    matching (all injective slot -> hive-cell assignments) on seeded random
+  //    inputs, including synthetic combos with gifted + non-gifted slots of the
+  //    same bee (where a greedy two-pass matcher could waste a gifted bee).
+  it('matches brute-force exact availability on 2000 seeded random pairs', () => {
+    const bruteAvailability = (combo: Combo, cells: Cell[], size: number): ComboAvailability => {
+      const available: { bee: string; gifted: boolean; mutation: string | null }[] = [];
+      for (let i = 0; i < size; i++) {
+        const c = cells[i];
+        if (c) available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
+      }
+      const needMut = combo.mutation ?? null;
+      const order = [...combo.slots].sort((a, b) => Number(!!b.gifted) - Number(!!a.gifted));
+      const n = order.length;
+      const used = new Array<boolean>(available.length).fill(false);
+      const matchedSlot = new Array<boolean>(n).fill(false);
+      let bestCount = 0;
+      let bestMatched = matchedSlot.slice();
+      // Exhaustive DFS over partial permutations (slot -> distinct hive cell).
+      const dfs = (s: number, count: number) => {
+        if (count + (n - s) <= bestCount) return;
+        if (s === n) {
+          if (count > bestCount) {
+            bestCount = count;
+            bestMatched = matchedSlot.slice();
+          }
+          return;
+        }
+        const slot = order[s];
+        for (let i = 0; i < available.length; i++) {
+          if (used[i]) continue;
+          const a = available[i];
+          if (a.bee !== slot.bee) continue;
+          if (slot.gifted && !a.gifted) continue;
+          if (needMut && a.mutation !== needMut) continue;
+          used[i] = true;
+          matchedSlot[s] = true;
+          dfs(s + 1, count + 1);
+          matchedSlot[s] = false;
+          used[i] = false;
+        }
+        dfs(s + 1, count); // leave this slot unmatched
+      };
+      dfs(0, 0);
+      const missingMap = new Map<string, ComboNeed>();
+      for (let s = 0; s < n; s++) {
+        if (bestMatched[s]) continue;
+        const slot = order[s];
+        const key = `${slot.bee}|${slot.gifted ? 1 : 0}|${needMut ?? ''}`;
+        const cur = missingMap.get(key);
+        if (cur) cur.count += 1;
+        else missingMap.set(key, { bee: slot.bee, count: 1, gifted: slot.gifted ? 1 : 0, mutation: needMut });
+      }
+      const missing = [...missingMap.values()];
+      return { buildable: missing.length === 0, missing, haveSlots: bestCount, totalSlots: n };
+    };
+
+    let seed = 0x5eed1234;
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const pick = <T,>(arr: readonly T[]) => arr[Math.floor(rand() * arr.length)];
+    const beeIds = BEES.map((b) => b.id);
+    const mutIds = MUTATION_GROUPS.map((m) => m.id);
+    failures = 0;
+    let mixedCases = 0;
+    for (let t = 0; t < 2000; t++) {
+      const size = 8 + Math.floor(rand() * 8);
+      const cells: Cell[] = Array.from({ length: size }, () =>
+        rand() < 0.25
+          ? null
+          : { bee: pick(beeIds), gifted: rand() < 0.45, mutation: rand() < 0.35 ? pick(mutIds) : null },
+      );
+      const n = 1 + Math.floor(rand() * 6);
+      let slots: ComboSlot[];
+      if (t % 5 === 0) {
+        // Synthetic mixed-gifted same-bee combo: gifted bee can fill either slot,
+        // non-gifted bee only the non-gifted slot.
+        mixedCases++;
+        const bee = pick(beeIds);
+        slots = Array.from({ length: n }, (_, i) => ({
+          col: 1,
+          row: i + 1,
+          bee: i % 2 === 0 ? bee : pick(beeIds),
+          gifted: i % 3 === 0 ? true : undefined,
+        }));
+        slots[0] = { col: 1, row: 1, bee, gifted: true };
+        if (n > 1) slots[1] = { col: 1, row: 2, bee };
+      } else {
+        slots = Array.from({ length: n }, (_, i) => ({
+          col: 1,
+          row: i + 1,
+          bee: pick(beeIds),
+          gifted: rand() < 0.35 ? true : undefined,
+        }));
+      }
+      const combo: Combo = {
+        ...pick(COMBOS),
+        mutation: rand() < 0.35 ? pick(mutIds) : null,
+        slots,
+      };
+      const got = comboAvailability(combo, cells, size);
+      const expected = bruteAvailability(combo, cells, size);
+      check(
+        JSON.stringify(got) === JSON.stringify(expected),
+        `availability mismatch on case ${t}: got ${JSON.stringify(got)}, expected ${JSON.stringify(expected)}`,
+      );
+    }
+    check(mixedCases === 400, `expected 400 mixed-gifted cases, got ${mixedCases}`);
+    expectNoFailures();
+  });
+
+  // 9) Stamp performance: lazy active detection must keep stamping fast.
+  //    Local target is mean < 1ms; generous CI limits below absorb slow runners.
+  it('stamps all 204 combos into the 50-cell demo quickly', () => {
+    for (let i = 0; i < 10; i++) applyComboToCells(demo.target, BUILT_COMBOS[i].combo, 50);
+    const times: number[] = [];
+    for (const b of BUILT_COMBOS) {
+      const t0 = performance.now();
+      applyComboToCells(demo.target, b.combo, 50);
+      times.push(performance.now() - t0);
+    }
+    const mean = times.reduce((a, b) => a + b, 0) / times.length;
+    const max = Math.max(...times);
+    expect(mean).toBeLessThan(2);
+    expect(max).toBeLessThan(20);
+  });
+
+  // 10) Data integrity of the 204 combo definitions + activation in both hive sizes.
+  it('has valid bee ids, mutations, coordinates and connected shapes', () => {
+    failures = 0;
+    const beeIds = new Set(BEES.map((b) => b.id));
+    const mutIds = new Set(MUTATION_GROUPS.map((m) => m.id));
+    // Doubled row coordinate matching combos.ts W(): even 1-based cols shift by +1.
+    const W = (col: number, row: number) => (col % 2 === 0 ? row * 2 + 1 : row * 2);
+    const adjacent = (a: ComboSlot, b: ComboSlot) =>
+      a.col === b.col
+        ? Math.abs(a.row - b.row) === 1
+        : Math.abs(a.col - b.col) === 1 && Math.abs(W(a.col, a.row) - W(b.col, b.row)) === 1;
+
+    check(COMBOS.length === 204, `expected 204 combos, got ${COMBOS.length}`);
+    for (const combo of COMBOS) {
+      check(combo.slots.length > 0, `${combo.code} has no slots`);
+      check(
+        combo.mutation === undefined || combo.mutation === null || mutIds.has(combo.mutation),
+        `${combo.code} has invalid mutation ${combo.mutation}`,
+      );
+      for (const s of combo.slots) {
+        check(beeIds.has(s.bee), `${combo.code} has unknown bee ${s.bee}`);
+        check(
+          Number.isInteger(s.col) && s.col >= 1 && s.col <= COLS,
+          `${combo.code} slot col out of range: ${s.col}`,
+        );
+        check(
+          Number.isInteger(s.row) && s.row >= 1 && s.row <= MAX_ROWS,
+          `${combo.code} slot row out of range: ${s.row}`,
+        );
+      }
+      // BFS over hex-adjacent slots (col/row parity via W).
+      const seen = new Set<number>([0]);
+      const queue = [0];
+      while (queue.length) {
+        const i = queue.shift()!;
+        for (let j = 0; j < combo.slots.length; j++) {
+          if (!seen.has(j) && adjacent(combo.slots[i], combo.slots[j])) {
+            seen.add(j);
+            queue.push(j);
+          }
+        }
+      }
+      check(seen.size === combo.slots.length, `${combo.code} shape is not connected`);
+
+      for (const size of [25, 50]) {
+        const res = applyComboToCells(emptyCells(), combo, size);
+        check(!!res, `${combo.code} stamp returned null for size ${size}`);
+        if (!res) continue;
+        check(res.active, `${combo.code} not active after stamping into empty ${size}`);
+        const active = findActiveCombos(res.cells, size);
+        const mine = active.find((a) => a.code === combo.code);
+        check(!!mine, `${combo.code} missing from active combos in empty ${size}`);
+        if (mine) {
+          const placed = new Set(res.placement.cells);
+          check(mine.cells.every((c) => placed.has(c)), `${combo.code} active at unexpected cells in empty ${size}`);
+        }
+      }
+    }
     expectNoFailures();
   });
 });
