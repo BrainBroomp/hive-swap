@@ -12,6 +12,7 @@ import {
   EMPTY_COLOR_DEV_MAX,
   EMPTY_DARK_FRAC_MAX,
   EMPTY_EDGE_MAX,
+  GIFTED_MIN_CH,
   autoDetectGridCore,
   downscaleRgba,
   buildTemplatesFromPatches,
@@ -895,7 +896,7 @@ describe('gifted ring classifier', () => {
     expect(pFull).toBeGreaterThan(0.85);
     expect(pPartial).toBeLessThan(0.85);
     expect(pNone).toBeLessThan(pPartial);
-    expect(giftedProbFromFeatures(giftedRingFeatures(img, grid, fullIdx[0], 0, rows), 39)).toBe(0);
+    expect(giftedProbFromFeatures(giftedRingFeatures(img, grid, fullIdx[0], 0, rows), GIFTED_MIN_CH - 1)).toBe(0);
   });
 });
 
@@ -907,22 +908,33 @@ describe('mutation digit classifier', () => {
       const { x, y } = cellCenter(i, rows, grid);
       drawBox(img, x, y, cw, ch, [150, 170, 180]);
     }
-    const paintRoi = (idx: number, rgb: [number, number, number]): void => {
+    // Digit strokes in the upper-left strip: bright bars with a dark outline.
+    const paintDigit = (idx: number, rgb: [number, number, number]): void => {
       const { x: cx, y: cy } = cellCenter(idx, rows, grid);
-      for (let y = Math.floor(cy + 0.16 * ch); y <= Math.ceil(cy + 0.50 * ch); y++) {
-        for (let x = Math.floor(cx - 0.38 * cw); x <= Math.ceil(cx + 0.06 * cw); x++) {
-          if (x < 0 || x >= img.width || y < 0 || y >= img.height) continue;
-          const o = (y * img.width + x) * 4;
-          img.data[o] = rgb[0];
-          img.data[o + 1] = rgb[1];
-          img.data[o + 2] = rgb[2];
-          img.data[o + 3] = 255;
+      const put = (x: number, y: number, c: [number, number, number]): void => {
+        if (x < 0 || x >= img.width || y < 0 || y >= img.height) return;
+        const o = (y * img.width + x) * 4;
+        img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+      };
+      const x0 = Math.round(cx - 0.45 * cw);
+      const y0 = Math.round(cy - 0.38 * ch);
+      const w = Math.round(0.28 * cw);
+      const h = Math.round(0.42 * ch);
+      for (let dy = -2; dy <= h + 2; dy++) {
+        for (let dx = -2; dx <= w + 2; dx++) {
+          put(x0 + dx, y0 + dy, [20, 20, 25]);
+        }
+      }
+      for (let dy = 0; dy < h; dy++) {
+        for (let dx = 0; dx < w; dx++) {
+          // A simple "7" glyph: top bar + right vertical stroke.
+          if (dy < Math.max(2, Math.round(h * 0.18)) || dx >= Math.round(w * 0.6)) put(x0 + dx, y0 + dy, rgb);
         }
       }
     };
-    paintRoi(0, [255, 255, 255]);
-    paintRoi(1, [232, 58, 54]);
-    paintRoi(2, [79, 184, 240]);
+    paintDigit(0, [255, 255, 255]);
+    paintDigit(1, [232, 58, 54]);
+    paintDigit(2, [79, 184, 240]);
 
     const fWhite = mutationFeatures(img, grid, 0, rows);
     const fRed = mutationFeatures(img, grid, 1, rows);
