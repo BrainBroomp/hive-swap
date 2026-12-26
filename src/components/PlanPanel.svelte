@@ -1,18 +1,24 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import type { ActiveCombo } from '../lib/combos';
-  import { findActiveCombos } from '../lib/combos';
-  import type { PlanResult, SwapStep } from '../lib/solver';
-  import { simulateStates } from '../lib/solver';
-  import type { Cell } from '../lib/hive';
-  import { countBees, parseKey } from '../lib/hive';
-  import { MUTATION_BY_ID } from '../data/bees';
-  import { BEE_ICON } from '../lib/beeAssets';
-  import HiveBoard from './HiveBoard.svelte';
-  import { MUTATION_COLORS } from '../lib/beeVisual';
-  import { beeName, mutationName, plural, PLURAL_FORMS, slotPosition } from '../lib/i18n/index';
-  import { i18n, t, tr } from '../lib/i18n.svelte';
-  import { pushToast } from '../lib/toasts.svelte';
+  import { untrack } from "svelte";
+  import type { ActiveCombo } from "../lib/combos";
+  import { findActiveCombos } from "../lib/combos";
+  import type { PlanResult, SwapStep } from "../lib/solver";
+  import { simulateStates } from "../lib/solver";
+  import type { Cell } from "../lib/hive";
+  import { countBees, parseKey } from "../lib/hive";
+  import { MUTATION_BY_ID } from "../data/bees";
+  import { BEE_ICON } from "../lib/beeAssets";
+  import HiveBoard from "./HiveBoard.svelte";
+  import { MUTATION_COLORS } from "../lib/beeVisual";
+  import {
+    beeName,
+    mutationName,
+    plural,
+    PLURAL_FORMS,
+    slotPosition,
+  } from "../lib/i18n/index";
+  import { i18n, t, tr } from "../lib/i18n.svelte";
+  import { pushToast } from "../lib/toasts.svelte";
 
   interface Props {
     current: Cell[];
@@ -26,7 +32,7 @@
     onOpenCatalog: () => void;
     onOpenBuildable: () => void;
     onOpenCombo: (code: string) => void;
-    onToast?: (msg: string, kind?: 'ok' | 'warn' | 'info') => void;
+    onToast?: (msg: string, kind?: "ok" | "warn" | "info") => void;
     /** Reports which swap step should be highlighted on the hives (0-based), or null. */
     onHintStep: (step: number | null) => void;
     /** Optional App-level CTAs for the empty onboarding state. */
@@ -60,14 +66,18 @@
   }: Props = $props();
 
   const btnBase =
-    'inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11';
-  const btnPrimary = btnBase + ' border-gold bg-gold text-gold-ink hover:brightness-105';
-  const btnGhost = btnBase + ' border-line-2 bg-panel-2 text-text hover:border-gold/50';
-  const btnGhostSm = btnGhost + ' px-2.5 py-1.5 text-[12px] rounded-[10px]';
-  const btnPrimarySm = btnPrimary + ' px-2.5 py-1.5 text-[12px] rounded-[10px]';
+    "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
+  const btnPrimary =
+    btnBase + " border-gold bg-gold text-gold-ink hover:brightness-105";
+  const btnGhost =
+    btnBase + " border-line-2 bg-panel-2 text-text hover:border-gold/50";
+  const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-[10px]";
+  const btnPrimarySm = btnPrimary + " px-2.5 py-1.5 text-[12px] rounded-[10px]";
 
   // Autoplay must not start when the system requests reduced motion.
-  const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let step = $state(0);
   let playing = $state(false);
@@ -96,22 +106,36 @@
     return () => window.clearTimeout(tmr);
   });
 
-  const states = $derived(plan.feasible ? simulateStates(current, plan.swaps) : [current]);
+  const states = $derived(
+    plan.feasible ? simulateStates(current, plan.swaps) : [current],
+  );
   const playerCells = $derived(states[safeStep] ?? current);
   const playerCombos = $derived(findActiveCombos(playerCells, size));
-  const lastSwap: SwapStep | undefined = $derived(safeStep > 0 ? plan.swaps[safeStep - 1] : undefined);
+  const lastSwap: SwapStep | undefined = $derived(
+    safeStep > 0 ? plan.swaps[safeStep - 1] : undefined,
+  );
 
   const filledCur = $derived(countBees(current, size));
   const filledTgt = $derived(countBees(target, size));
   const bothEmpty = $derived(filledCur === 0 && filledTgt === 0);
 
-  const gained = $derived(activeTarget.filter((c) => !activeCurrent.some((x) => x.code === c.code)));
-  const lost = $derived(activeCurrent.filter((c) => !activeTarget.some((x) => x.code === c.code)));
-  const kept = $derived(activeTarget.filter((c) => activeCurrent.some((x) => x.code === c.code)));
+  const gained = $derived(
+    activeTarget.filter((c) => !activeCurrent.some((x) => x.code === c.code)),
+  );
+  const lost = $derived(
+    activeCurrent.filter((c) => !activeTarget.some((x) => x.code === c.code)),
+  );
+  const kept = $derived(
+    activeTarget.filter((c) => activeCurrent.some((x) => x.code === c.code)),
+  );
 
   // Hover previews a step; otherwise the selected step stays highlighted until the plan changes.
-  const hoverIdx = $derived(hoverStep != null && hoverStep < stepsCount ? hoverStep : null);
-  const activeHintIdx = $derived(hoverIdx ?? (safeStep > 0 && safeStep <= stepsCount ? safeStep - 1 : null));
+  const hoverIdx = $derived(
+    hoverStep != null && hoverStep < stepsCount ? hoverStep : null,
+  );
+  const activeHintIdx = $derived(
+    hoverIdx ?? (safeStep > 0 && safeStep <= stepsCount ? safeStep - 1 : null),
+  );
 
   $effect(() => {
     const idx = activeHintIdx;
@@ -125,41 +149,85 @@
     const idx = safeStep - 1;
     if (idx < 0 || !listEl) return;
     const el = listEl.querySelector('[data-step-index="' + idx + '"]');
-    if (el) el.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    if (el) el.scrollIntoView({ block: "nearest", behavior: "auto" });
   });
 
   function tokenInfo(key: string): TokenInfo | null {
     return parseKey(key);
   }
 
-  function notify(msg: string, kind: 'ok' | 'warn' | 'info' = 'ok') {
+  function notify(msg: string, kind: "ok" | "warn" | "info" = "ok") {
     if (onToast) onToast(msg, kind);
-    else pushToast(msg, kind === 'ok' ? 'info' : kind);
+    else pushToast(msg, kind === "ok" ? "info" : kind);
   }
 
   async function copyPlan() {
     const lines: string[] = [];
-    lines.push(tr('HiveSwap — план для Bee Swarm Simulator (Slot-Swapper)', 'HiveSwap — plan for Bee Swarm Simulator (Slot-Swapper)'));
-    lines.push(tr('Слотов в хайве: ' + size, 'Hive size: ' + size + ' slots'));
+    lines.push(
+      tr(
+        "HiveSwap — план для Bee Swarm Simulator (Slot-Swapper)",
+        "HiveSwap — plan for Bee Swarm Simulator (Slot-Swapper)",
+      ),
+    );
+    lines.push(tr("Слотов в хайве: " + size, "Hive size: " + size + " slots"));
     if (plan.feasible) {
-      lines.push(tr('Минимальное число использований Слот-Сваппера: ' + stepsCount, 'Minimum Slot-Swapper uses: ' + stepsCount));
       lines.push(
         tr(
-          'Совпадает слотов: ' + plan.matched + ' из ' + size + '; перемешано: ' + plan.mismatched + '; циклов: ' + plan.cycleCount,
-          'Matched slots: ' + plan.matched + ' of ' + size + '; mismatched: ' + plan.mismatched + '; cycles: ' + plan.cycleCount,
+          "Минимальное число использований Слот-Сваппера: " + stepsCount,
+          "Minimum Slot-Swapper uses: " + stepsCount,
         ),
       );
-      lines.push('');
+      lines.push(
+        tr(
+          "Совпадает слотов: " +
+            plan.matched +
+            " из " +
+            size +
+            "; перемешано: " +
+            plan.mismatched +
+            "; циклов: " +
+            plan.cycleCount,
+          "Matched slots: " +
+            plan.matched +
+            " of " +
+            size +
+            "; mismatched: " +
+            plan.mismatched +
+            "; cycles: " +
+            plan.cycleCount,
+        ),
+      );
+      lines.push("");
       let before: Cell[] = current.map((c) => (c ? { ...c } : null));
       plan.swaps.forEach((s, i) => {
         const ca = before[s.a];
         const cb = before[s.b];
-        const na = ca ? beeName(ca.bee, i18n.lang) : tr('пусто', 'empty');
-        const nb = cb ? beeName(cb.bee, i18n.lang) : tr('пусто', 'empty');
+        const na = ca ? beeName(ca.bee, i18n.lang) : tr("пусто", "empty");
+        const nb = cb ? beeName(cb.bee, i18n.lang) : tr("пусто", "empty");
         lines.push(
           tr(
-            i + 1 + '. Слот ' + (s.a + 1) + ' (' + na + ') ⇄ слот ' + (s.b + 1) + ' (' + nb + ')',
-            i + 1 + '. Slot ' + (s.a + 1) + ' (' + na + ') ⇄ slot ' + (s.b + 1) + ' (' + nb + ')',
+            i +
+              1 +
+              ". Слот " +
+              (s.a + 1) +
+              " (" +
+              na +
+              ") ⇄ слот " +
+              (s.b + 1) +
+              " (" +
+              nb +
+              ")",
+            i +
+              1 +
+              ". Slot " +
+              (s.a + 1) +
+              " (" +
+              na +
+              ") ⇄ slot " +
+              (s.b + 1) +
+              " (" +
+              nb +
+              ")",
           ),
         );
         const next = before.slice();
@@ -167,74 +235,140 @@
         next[s.b] = ca;
         before = next;
       });
-      if (!stepsCount) lines.push(tr('Хайв уже совпадает с целью — свапы не нужны.', 'The hive already matches the target — no swaps needed.'));
+      if (!stepsCount)
+        lines.push(
+          tr(
+            "Хайв уже совпадает с целью — свапы не нужны.",
+            "The hive already matches the target — no swaps needed.",
+          ),
+        );
     } else {
-      lines.push(tr('Только свапами цель недостижима: набор пчёл отличается.', 'Target is unreachable with swaps only: the bee sets differ.'));
+      lines.push(
+        tr(
+          "Только свапами цель недостижима: набор пчёл отличается.",
+          "Target is unreachable with swaps only: the bee sets differ.",
+        ),
+      );
       const fmt = (info: TokenInfo) =>
         beeName(info.bee, i18n.lang) +
-        (info.gifted ? tr(' (подарочная)', ' (gifted)') : '') +
-        (info.mutation ? ' [' + mutationName(info.mutation, i18n.lang) + ']' : '');
+        (info.gifted ? tr(" (подарочная)", " (gifted)") : "") +
+        (info.mutation
+          ? " [" + mutationName(info.mutation, i18n.lang) + "]"
+          : "");
       for (const m of plan.diff.missing) {
         const info = tokenInfo(m.key);
-        if (info) lines.push(tr('Не хватает: ' + m.count + '× ' + fmt(info), 'Missing: ' + m.count + '× ' + fmt(info)));
+        if (info)
+          lines.push(
+            tr(
+              "Не хватает: " + m.count + "× " + fmt(info),
+              "Missing: " + m.count + "× " + fmt(info),
+            ),
+          );
       }
       for (const m of plan.diff.extra) {
         const info = tokenInfo(m.key);
-        if (info) lines.push(tr('Лишняя: ' + m.count + '× ' + fmt(info), 'Extra: ' + m.count + '× ' + fmt(info)));
+        if (info)
+          lines.push(
+            tr(
+              "Лишняя: " + m.count + "× " + fmt(info),
+              "Extra: " + m.count + "× " + fmt(info),
+            ),
+          );
       }
     }
-    lines.push('');
-    const none = tr('нет', 'none');
+    lines.push("");
+    const none = tr("нет", "none");
     lines.push(
       tr(
-        'Комбо сейчас: ' + (activeCurrent.length ? activeCurrent.map((c) => c.combo.name + ' [' + c.code + ']').join(', ') : none),
-        'Combos now: ' + (activeCurrent.length ? activeCurrent.map((c) => c.combo.name + ' [' + c.code + ']').join(', ') : none),
+        "Комбо сейчас: " +
+          (activeCurrent.length
+            ? activeCurrent
+                .map((c) => c.combo.name + " [" + c.code + "]")
+                .join(", ")
+            : none),
+        "Combos now: " +
+          (activeCurrent.length
+            ? activeCurrent
+                .map((c) => c.combo.name + " [" + c.code + "]")
+                .join(", ")
+            : none),
       ),
     );
     lines.push(
       tr(
-        'Комбо в цели: ' + (activeTarget.length ? activeTarget.map((c) => c.combo.name + ' [' + c.code + ']').join(', ') : none),
-        'Combos in target: ' + (activeTarget.length ? activeTarget.map((c) => c.combo.name + ' [' + c.code + ']').join(', ') : none),
+        "Комбо в цели: " +
+          (activeTarget.length
+            ? activeTarget
+                .map((c) => c.combo.name + " [" + c.code + "]")
+                .join(", ")
+            : none),
+        "Combos in target: " +
+          (activeTarget.length
+            ? activeTarget
+                .map((c) => c.combo.name + " [" + c.code + "]")
+                .join(", ")
+            : none),
       ),
     );
-    const text = lines.join('\n');
-    const okMsg = t('plan.copied');
+    const text = lines.join("\n");
+    const okMsg = t("plan.copied");
     try {
       await navigator.clipboard.writeText(text);
-      notify(okMsg, 'ok');
+      notify(okMsg, "ok");
     } catch {
-      const ta = document.createElement('textarea');
+      const ta = document.createElement("textarea");
       ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
       document.body.appendChild(ta);
       ta.select();
       let ok = false;
       try {
-        ok = document.execCommand('copy');
+        ok = document.execCommand("copy");
       } catch {
         ok = false;
       }
       ta.remove();
-      notify(ok ? okMsg : tr('Не удалось скопировать план', 'Could not copy the plan'), ok ? 'ok' : 'warn');
+      notify(
+        ok
+          ? okMsg
+          : tr("Не удалось скопировать план", "Could not copy the plan"),
+        ok ? "ok" : "warn",
+      );
     }
   }
 </script>
 
 <aside
   class="panel-card rounded-panel flex min-w-0 flex-col gap-3 p-4 xl:sticky xl:top-[82px] xl:max-h-[calc(100dvh-98px)] xl:overflow-y-auto [&>*]:flex-none"
-  aria-label={t('plan.swapPlan')}
+  aria-label={t("plan.swapPlan")}
 >
   <div class="flex flex-wrap items-start justify-between gap-2">
     <div>
-      <div class="eyebrow">{t('plan.result')}</div>
-      <h2 class="font-display text-[19px] mt-[3px]">{t('plan.swapPlan')}</h2>
+      <div class="eyebrow">{t("plan.result")}</div>
+      <h2 class="font-display mt-[3px] text-[19px]">{t("plan.swapPlan")}</h2>
     </div>
-    <button type="button" class={btnGhostSm} onclick={copyPlan} title={tr('Скопировать текстовый план', 'Copy the plan as text')}>
-      <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    <button
+      type="button"
+      class={btnGhostSm}
+      onclick={copyPlan}
+      title={tr("Скопировать текстовый план", "Copy the plan as text")}
+    >
+      <svg
+        class="size-3.5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="9" y="9" width="12" height="12" rx="2" /><path
+          d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+        />
       </svg>
-      {t('action.copy')}
+      {t("action.copy")}
     </button>
   </div>
 
@@ -242,64 +376,115 @@
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class={btnGhostSm + ' border-line-strong'}
+        class={btnGhostSm + " border-line-strong"}
         onclick={onOpenBuildable}
         title={tr(
-          'Показать комбо, которые можно собрать только из пчёл текущего хайва — без добавления и удаления пчёл',
-          'Show combos that can be built from the current hive’s bees only — no bees added or removed',
+          "Показать комбо, которые можно собрать только из пчёл текущего хайва — без добавления и удаления пчёл",
+          "Show combos that can be built from the current hive’s bees only — no bees added or removed",
         )}
       >
-        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" /><path d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5" />
+        <svg
+          class="size-3.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" /><path
+            d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5"
+          />
         </svg>
-        {t('plan.combosFromMyBeesCount', { count: possibleCombosCount })}
+        {t("plan.combosFromMyBeesCount", { count: possibleCombosCount })}
       </button>
-      <span class="text-[12.5px] font-semibold text-muted">
-        {tr('только из текущих пчёл — ничего не добавляя и не убирая', 'from your current bees only — nothing added or removed')}
+      <span class="text-muted text-[12.5px] font-semibold">
+        {tr(
+          "только из текущих пчёл — ничего не добавляя и не убирая",
+          "from your current bees only — nothing added or removed",
+        )}
       </span>
     </div>
   {/if}
 
   {#if bothEmpty}
-    <div class="hex-texture flex flex-col items-start gap-[9px] rounded-card border border-dashed border-line px-3 py-3">
-      <svg class="size-8 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" /><path d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5" />
+    <div
+      class="hex-texture rounded-card border-line flex flex-col items-start gap-[9px] border border-dashed px-3 py-3"
+    >
+      <svg
+        class="text-gold size-8"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" /><path
+          d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5"
+        />
       </svg>
-      <h3 class="font-display text-base font-bold">{t('plan.startWithHives')}</h3>
-      <p class="text-[13px] leading-[1.55] text-muted">
-        {#if i18n.lang === 'ru'}
-          Слева — ваш <b class="text-gold-soft">текущий</b> хайв, справа — <b class="text-gold-soft">целевой</b>. Заполните их скриншотами или конструктором, и здесь появится план свапов.
+      <h3 class="font-display text-base font-bold">
+        {t("plan.startWithHives")}
+      </h3>
+      <p class="text-muted text-[13px] leading-[1.55]">
+        {#if i18n.lang === "ru"}
+          Слева — ваш <b class="text-gold-soft">текущий</b> хайв, справа —
+          <b class="text-gold-soft">целевой</b>. Заполните их скриншотами или
+          конструктором, и здесь появится план свапов.
         {:else}
-          Left is your <b class="text-gold-soft">current</b> hive, right is the <b class="text-gold-soft">target</b>. Fill them from screenshots or build them by hand, and the swap plan will appear here.
+          Left is your <b class="text-gold-soft">current</b> hive, right is the
+          <b class="text-gold-soft">target</b>. Fill them from screenshots or
+          build them by hand, and the swap plan will appear here.
         {/if}
       </p>
       {#if onLoadDemo || onOpenImport || onBuildManually}
         <div class="mt-1 flex w-full flex-col gap-2">
           {#if onLoadDemo}
-            <button type="button" class={btnPrimary + ' w-full min-h-11'} onclick={onLoadDemo}>{t('plan.loadDemo')}</button>
+            <button
+              type="button"
+              class={btnPrimary + " min-h-11 w-full"}
+              onclick={onLoadDemo}>{t("plan.loadDemo")}</button
+            >
           {/if}
           {#if onOpenImport}
-            <button type="button" class={btnGhost + ' w-full min-h-11'} onclick={onOpenImport}>{t('plan.importScreenshot')}</button>
+            <button
+              type="button"
+              class={btnGhost + " min-h-11 w-full"}
+              onclick={onOpenImport}>{t("plan.importScreenshot")}</button
+            >
           {/if}
           {#if onBuildManually}
-            <button type="button" class={btnGhost + ' w-full min-h-11'} onclick={onBuildManually}>{t('plan.buildManually')}</button>
+            <button
+              type="button"
+              class={btnGhost + " min-h-11 w-full"}
+              onclick={onBuildManually}>{t("plan.buildManually")}</button
+            >
           {/if}
         </div>
       {/if}
-      <p class="text-[12.5px] text-muted">{t('plan.quickStart')}</p>
-      <button type="button" class={btnGhost} onclick={onOpenCatalog}>{t('plan.open204Combos')}</button>
+      <p class="text-muted text-[12.5px]">{t("plan.quickStart")}</p>
+      <button type="button" class={btnGhost} onclick={onOpenCatalog}
+        >{t("plan.open204Combos")}</button
+      >
     </div>
   {/if}
 
   {#if !bothEmpty && plan.feasible}
-    <div class="flex items-center gap-[13px] rounded-card border border-gold/50 bg-panel-2 px-[15px] py-[13px]">
-      <div class="font-display text-plan-num font-extrabold text-center min-w-14 tabular-nums text-gold max-xs:text-[40px]">
+    <div
+      class="rounded-card border-gold/50 bg-panel-2 flex items-center gap-[13px] border px-[15px] py-[13px]"
+    >
+      <div
+        class="font-display text-plan-num text-gold max-xs:text-[40px] min-w-14 text-center font-extrabold tabular-nums"
+      >
         {stepsCount}
       </div>
       <div class="min-w-0 flex-1">
-        <div class="text-[14.5px] font-extrabold leading-[1.25] text-text-bright">
+        <div
+          class="text-text-bright text-[14.5px] leading-[1.25] font-extrabold"
+        >
           {#if stepsCount === 0}
-            {t('plan.noSwapsNeeded')}
+            {t("plan.noSwapsNeeded")}
           {:else}
             {plural(i18n.lang, stepsCount, PLURAL_FORMS.swapUses[i18n.lang])}
           {/if}
@@ -311,10 +496,13 @@
                 ? 'border-gold/40 bg-gold/10 text-gold-soft'
                 : 'border-hazard/50 bg-hazard/10 text-hazard-soft'}"
             >
-              {plan.exact ? t('plan.exactBadge') : t('plan.validPlanBadge')}
+              {plan.exact ? t("plan.exactBadge") : t("plan.validPlanBadge")}
             </span>
             {#if plan.exact}
-              <span class="chip !cursor-default border-green/40 bg-green/10 text-green-soft">✓ {tr('точно по цели', 'exact target')}</span>
+              <span
+                class="chip border-green/40 bg-green/10 text-green-soft !cursor-default"
+                >✓ {tr("точно по цели", "exact target")}</span
+              >
             {/if}
           </div>
         {/if}
@@ -322,33 +510,62 @@
     </div>
 
     <div class="grid grid-cols-3 gap-[7px]">
-      <div class="flex flex-col items-center gap-px rounded-control border border-line bg-panel-2 px-1 py-[7px] pb-1.5">
-        <span class="font-display text-[17px] font-bold leading-[1.2] tabular-nums text-gold-soft">{plan.matched}</span>
-        <span class="text-[11px] text-muted">{tr('совпадает', 'matched')}</span>
+      <div
+        class="rounded-control border-line bg-panel-2 flex flex-col items-center gap-px border px-1 py-[7px] pb-1.5"
+      >
+        <span
+          class="font-display text-gold-soft text-[17px] leading-[1.2] font-bold tabular-nums"
+          >{plan.matched}</span
+        >
+        <span class="text-muted text-[11px]">{tr("совпадает", "matched")}</span>
       </div>
-      <div class="flex flex-col items-center gap-px rounded-control border border-line bg-panel-2 px-1 py-[7px] pb-1.5">
-        <span class="font-display text-[17px] font-bold leading-[1.2] tabular-nums text-gold-soft">{plan.mismatched}</span>
-        <span class="text-[11px] text-muted">{tr('перемешано', 'mismatched')}</span>
+      <div
+        class="rounded-control border-line bg-panel-2 flex flex-col items-center gap-px border px-1 py-[7px] pb-1.5"
+      >
+        <span
+          class="font-display text-gold-soft text-[17px] leading-[1.2] font-bold tabular-nums"
+          >{plan.mismatched}</span
+        >
+        <span class="text-muted text-[11px]"
+          >{tr("перемешано", "mismatched")}</span
+        >
       </div>
-      <div class="flex flex-col items-center gap-px rounded-control border border-line bg-panel-2 px-1 py-[7px] pb-1.5">
-        <span class="font-display text-[17px] font-bold leading-[1.2] tabular-nums text-gold-soft">{plan.cycleCount}</span>
-        <span class="text-[11px] text-muted">{plural(i18n.lang, plan.cycleCount, PLURAL_FORMS.cycles[i18n.lang])}</span>
+      <div
+        class="rounded-control border-line bg-panel-2 flex flex-col items-center gap-px border px-1 py-[7px] pb-1.5"
+      >
+        <span
+          class="font-display text-gold-soft text-[17px] leading-[1.2] font-bold tabular-nums"
+          >{plan.cycleCount}</span
+        >
+        <span class="text-muted text-[11px]"
+          >{plural(
+            i18n.lang,
+            plan.cycleCount,
+            PLURAL_FORMS.cycles[i18n.lang],
+          )}</span
+        >
       </div>
     </div>
 
     {#if stepsCount === 0}
-      <div class="rounded-control border border-green/40 bg-green/10 px-[13px] py-[11px] text-[13px] leading-[1.45] text-text">
-        {#if i18n.lang === 'ru'}
-          <b class="text-gold-soft">Хайв уже совпадает с целью.</b> Слот-Сваппер не нужен — можно сразу играть.
+      <div
+        class="rounded-control border-green/40 bg-green/10 text-text border px-[13px] py-[11px] text-[13px] leading-[1.45]"
+      >
+        {#if i18n.lang === "ru"}
+          <b class="text-gold-soft">Хайв уже совпадает с целью.</b> Слот-Сваппер не
+          нужен — можно сразу играть.
         {:else}
-          <b class="text-gold-soft">The hive already matches the target.</b> No Slot-Swapper needed — you are good to go.
+          <b class="text-gold-soft">The hive already matches the target.</b> No Slot-Swapper
+          needed — you are good to go.
         {/if}
       </div>
     {/if}
 
     {#if stepsCount > 0}
-      <div class="flex flex-col gap-[7px] rounded-card border border-line bg-input px-2.5 pt-2 pb-[11px]">
-        <div class="mx-auto w-full max-w-[322px] pointer-events-none">
+      <div
+        class="rounded-card border-line bg-input flex flex-col gap-[7px] border px-2.5 pt-2 pb-[11px]"
+      >
+        <div class="pointer-events-none mx-auto w-full max-w-[322px]">
           <HiveBoard
             cells={playerCells}
             {size}
@@ -356,22 +573,32 @@
             maxScale={0.62}
             showNumbers
             highlight={lastSwap ? [lastSwap.a, lastSwap.b] : []}
-            ariaLabel={tr('Хайв после ' + safeStep + ' из ' + stepsCount + ' свапов', 'Hive after ' + safeStep + ' of ' + stepsCount + ' swaps')}
+            ariaLabel={tr(
+              "Хайв после " + safeStep + " из " + stepsCount + " свапов",
+              "Hive after " + safeStep + " of " + stepsCount + " swaps",
+            )}
           />
         </div>
         <div class="flex flex-col gap-[7px]">
-          <div class="text-center text-[12.5px] text-muted tabular-nums">
-            {#if i18n.lang === 'ru'}
-              После шага <b class="text-gold-soft">{safeStep}</b> из <b class="text-gold-soft">{stepsCount}</b>
+          <div class="text-muted text-center text-[12.5px] tabular-nums">
+            {#if i18n.lang === "ru"}
+              После шага <b class="text-gold-soft">{safeStep}</b> из
+              <b class="text-gold-soft">{stepsCount}</b>
             {:else}
-              After step <b class="text-gold-soft">{safeStep}</b> of <b class="text-gold-soft">{stepsCount}</b>
+              After step <b class="text-gold-soft">{safeStep}</b> of
+              <b class="text-gold-soft">{stepsCount}</b>
             {/if}
             {#if playerCombos.length > 0}
-              <span class="font-bold text-green-soft"> · {tr('комбо: ' + playerCombos.length, 'combos: ' + playerCombos.length)}</span>
+              <span class="text-green-soft font-bold">
+                · {tr(
+                  "комбо: " + playerCombos.length,
+                  "combos: " + playerCombos.length,
+                )}</span
+              >
             {/if}
           </div>
           <input
-            class="w-full accent-gold cursor-pointer"
+            class="accent-gold w-full cursor-pointer"
             type="range"
             min={0}
             max={stepsCount}
@@ -381,106 +608,195 @@
               playing = false;
               step = Number(e.currentTarget.value);
             }}
-            aria-label={tr('Шаг плана', 'Plan step')}
+            aria-label={tr("Шаг плана", "Plan step")}
           />
           <div class="flex flex-wrap justify-center gap-1.5">
             <button
               type="button"
-              class={btnGhostSm + ' min-h-11 md:min-h-0'}
+              class={btnGhostSm + " min-h-11 md:min-h-0"}
               onclick={() => {
                 playing = false;
                 step = 0;
               }}
               disabled={safeStep === 0}
-              aria-label={tr('В начало', 'Start')}
+              aria-label={tr("В начало", "Start")}
             >
-              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                class="size-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
                 <path d="M6 5v14M19 5l-9 7 9 7V5Z" />
               </svg>
-              {tr('В начало', 'Start')}
+              {tr("В начало", "Start")}
             </button>
             <button
               type="button"
-              class={btnGhostSm + ' min-h-11 md:min-h-0'}
+              class={btnGhostSm + " min-h-11 md:min-h-0"}
               onclick={() => {
                 playing = false;
                 step = Math.max(0, step - 1);
               }}
               disabled={safeStep === 0}
-              aria-label={tr('Назад', 'Prev')}
+              aria-label={tr("Назад", "Prev")}
             >
-              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg
+                class="size-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
                 <path d="m15 18-6-6 6-6" />
               </svg>
-              {tr('Назад', 'Prev')}
+              {tr("Назад", "Prev")}
             </button>
             <button
               type="button"
-              class={btnPrimarySm + ' min-h-11 md:min-h-0'}
+              class={btnPrimarySm + " min-h-11 md:min-h-0"}
               onclick={() => {
                 if (step >= stepsCount) step = 0;
                 playing = !playing;
               }}
               disabled={reducedMotion}
-              title={reducedMotion ? tr('Автопроигрывание отключено при уменьшенной анимации', 'Autoplay is disabled with reduced motion') : undefined}
+              title={reducedMotion
+                ? tr(
+                    "Автопроигрывание отключено при уменьшенной анимации",
+                    "Autoplay is disabled with reduced motion",
+                  )
+                : undefined}
             >
               {#if playing}
-                <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <svg
+                  class="size-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
                   <path d="M8 5v14M16 5v14" />
                 </svg>
-                {tr('Пауза', 'Pause')}
+                {tr("Пауза", "Pause")}
               {:else}
-                <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                <svg
+                  class="size-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
                   <path d="M6 4l14 8-14 8V4Z" />
                 </svg>
-                {step >= stepsCount ? tr('Повторить', 'Replay') : tr('Проиграть', 'Play')}
+                {step >= stepsCount
+                  ? tr("Повторить", "Replay")
+                  : tr("Проиграть", "Play")}
               {/if}
             </button>
             <button
               type="button"
-              class={btnGhostSm + ' min-h-11 md:min-h-0'}
+              class={btnGhostSm + " min-h-11 md:min-h-0"}
               onclick={() => {
                 playing = false;
                 step = Math.min(stepsCount, step + 1);
               }}
               disabled={safeStep >= stepsCount}
-              aria-label={tr('Шаг вперёд', 'Next step')}
+              aria-label={tr("Шаг вперёд", "Next step")}
             >
-              {tr('Шаг →', 'Step →')}
+              {tr("Шаг →", "Step →")}
             </button>
           </div>
         </div>
       </div>
 
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 class="font-display text-sm">{tr('Порядок свапов', 'Swap order')}</h3>
-        <span class="text-[12.5px] font-semibold text-muted">
-          {tr('наведите на шаг — слоты подсветятся на обоих хайвах', 'hover a step — its slots light up on both hives')}
+        <h3 class="font-display text-sm">
+          {tr("Порядок свапов", "Swap order")}
+        </h3>
+        <span class="text-muted text-[12.5px] font-semibold">
+          {tr(
+            "наведите на шаг — слоты подсветятся на обоих хайвах",
+            "hover a step — its slots light up on both hives",
+          )}
         </span>
       </div>
-      <div class="flex max-h-[318px] flex-col gap-1.5 overflow-y-auto pr-[3px] xl:max-h-[360px]" bind:this={listEl}>
+      <div
+        class="flex max-h-[318px] flex-col gap-1.5 overflow-y-auto pr-[3px] xl:max-h-[360px]"
+        bind:this={listEl}
+      >
         {#each plan.swaps as s, i}
           {const before = $derived(states[i])}
           {const ca = $derived(before?.[s.a] ?? null)}
           {const cb = $derived(before?.[s.b] ?? null)}
-          {const infoA: TokenInfo | null = $derived(ca ? { bee: ca.bee, gifted: ca.gifted, mutation: ca.mutation } : null)}
-          {const infoB: TokenInfo | null = $derived(cb ? { bee: cb.bee, gifted: cb.gifted, mutation: cb.mutation } : null)}
+          {const infoA: TokenInfo | null = $derived(
+            ca
+              ? { bee: ca.bee, gifted: ca.gifted, mutation: ca.mutation }
+              : null,
+          )}
+          {const infoB: TokenInfo | null = $derived(
+            cb
+              ? { bee: cb.bee, gifted: cb.gifted, mutation: cb.mutation }
+              : null,
+          )}
           {const active = $derived(safeStep === i + 1)}
           {const done = $derived(safeStep > i + 1)}
           {const hovered = $derived(hoverIdx === i)}
-          {const nameA = $derived(infoA ? beeName(infoA.bee, i18n.lang) : tr('пусто', 'empty'))}
-          {const nameB = $derived(infoB ? beeName(infoB.bee, i18n.lang) : tr('пусто', 'empty'))}
+          {const nameA = $derived(
+            infoA ? beeName(infoA.bee, i18n.lang) : tr("пусто", "empty"),
+          )}
+          {const nameB = $derived(
+            infoB ? beeName(infoB.bee, i18n.lang) : tr("пусто", "empty"),
+          )}
           <button
             type="button"
             data-step-index={i}
-            class="flex w-full items-center gap-2 rounded-control border border-line-2 bg-panel-2 px-2 py-1.5 text-left transition-colors duration-150 hover:border-gold/40 data-[active=true]:border-gold data-[active=true]:bg-gold/10 data-[done=true]:opacity-75 data-[hoverhint=true]:border-gold-pale"
+            class="rounded-control border-line-2 bg-panel-2 hover:border-gold/40 data-[active=true]:border-gold data-[active=true]:bg-gold/10 data-[hoverhint=true]:border-gold-pale flex w-full items-center gap-2 border px-2 py-1.5 text-left transition-colors duration-150 data-[done=true]:opacity-75"
             data-active={active}
             data-done={done}
             data-hoverhint={hovered}
-            aria-current={active ? 'step' : undefined}
+            aria-current={active ? "step" : undefined}
             aria-label={tr(
-              'Шаг ' + (i + 1) + ': поменять слот ' + (s.a + 1) + ' (' + nameA + ', ' + slotPosition(s.a, i18n.lang) + ') со слотом ' + (s.b + 1) + ' (' + nameB + ', ' + slotPosition(s.b, i18n.lang) + ')',
-              'Step ' + (i + 1) + ': swap slot ' + (s.a + 1) + ' (' + nameA + ', ' + slotPosition(s.a, i18n.lang) + ') with slot ' + (s.b + 1) + ' (' + nameB + ', ' + slotPosition(s.b, i18n.lang) + ')',
+              "Шаг " +
+                (i + 1) +
+                ": поменять слот " +
+                (s.a + 1) +
+                " (" +
+                nameA +
+                ", " +
+                slotPosition(s.a, i18n.lang) +
+                ") со слотом " +
+                (s.b + 1) +
+                " (" +
+                nameB +
+                ", " +
+                slotPosition(s.b, i18n.lang) +
+                ")",
+              "Step " +
+                (i + 1) +
+                ": swap slot " +
+                (s.a + 1) +
+                " (" +
+                nameA +
+                ", " +
+                slotPosition(s.a, i18n.lang) +
+                ") with slot " +
+                (s.b + 1) +
+                " (" +
+                nameB +
+                ", " +
+                slotPosition(s.b, i18n.lang) +
+                ")",
             )}
             onclick={() => {
               playing = false;
@@ -495,30 +811,92 @@
               if (hoverStep === i) hoverStep = null;
             }}
             title={tr(
-              'После шага ' + (i + 1) + ': слот ' + (s.a + 1) + ' (' + slotPosition(s.a, i18n.lang) + ') и слот ' + (s.b + 1) + ' (' + slotPosition(s.b, i18n.lang) + ')',
-              'After step ' + (i + 1) + ': slot ' + (s.a + 1) + ' (' + slotPosition(s.a, i18n.lang) + ') and slot ' + (s.b + 1) + ' (' + slotPosition(s.b, i18n.lang) + ')',
+              "После шага " +
+                (i + 1) +
+                ": слот " +
+                (s.a + 1) +
+                " (" +
+                slotPosition(s.a, i18n.lang) +
+                ") и слот " +
+                (s.b + 1) +
+                " (" +
+                slotPosition(s.b, i18n.lang) +
+                ")",
+              "After step " +
+                (i + 1) +
+                ": slot " +
+                (s.a + 1) +
+                " (" +
+                slotPosition(s.a, i18n.lang) +
+                ") and slot " +
+                (s.b + 1) +
+                " (" +
+                slotPosition(s.b, i18n.lang) +
+                ")",
             )}
           >
-            <span class="grid size-[25px] flex-none place-items-center rounded-lg bg-input text-xs font-extrabold tabular-nums {active || hovered ? 'bg-gold text-gold-ink' : 'text-gold-soft'}">
+            <span
+              class="bg-input grid size-[25px] flex-none place-items-center rounded-lg text-xs font-extrabold tabular-nums {active ||
+              hovered
+                ? 'bg-gold text-gold-ink'
+                : 'text-gold-soft'}"
+            >
               {i + 1}
             </span>
             <span class="flex min-w-0 flex-1 items-center gap-[5px]">
-              <span class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-[9px] bg-input px-1 py-0.5 pl-1 {hovered ? 'border border-hint-a' : ''}">
-                <span class="grid size-[17px] flex-none place-items-center rounded-full border border-gold-ink text-[10px] font-black leading-none text-gold-ink bg-hint-a" aria-hidden="true">A</span>
-                <span class="flex-none whitespace-nowrap rounded-md bg-gold px-[5px] py-px text-[10.5px] font-extrabold tabular-nums text-gold-ink">{tr('Слот ' + (s.a + 1), 'Slot ' + (s.a + 1))}</span>
+              <span
+                class="bg-input flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-[9px] px-1 py-0.5 pl-1 {hovered
+                  ? 'border-hint-a border'
+                  : ''}"
+              >
+                <span
+                  class="border-gold-ink text-gold-ink bg-hint-a grid size-[17px] flex-none place-items-center rounded-full border text-[10px] leading-none font-black"
+                  aria-hidden="true">A</span
+                >
+                <span
+                  class="bg-gold text-gold-ink flex-none rounded-md px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums"
+                  >{tr("Слот " + (s.a + 1), "Slot " + (s.a + 1))}</span
+                >
                 {#if infoA}
-                  <img class="bee-tile size-[23px] flex-none rounded-md p-0.5 object-contain" src={BEE_ICON[infoA.bee]} alt="" />
+                  <img
+                    class="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5"
+                    src={BEE_ICON[infoA.bee]}
+                    alt=""
+                  />
                 {/if}
-                <span class="truncate whitespace-nowrap text-[11.5px] font-bold max-xs:text-[10.5px]">{infoA ? beeName(infoA.bee, i18n.lang) : '—'}</span>
+                <span
+                  class="max-xs:text-[10.5px] truncate text-[11.5px] font-bold whitespace-nowrap"
+                  >{infoA ? beeName(infoA.bee, i18n.lang) : "—"}</span
+                >
               </span>
-              <span class="flex-none text-[15px] font-extrabold text-gold" aria-hidden="true">⇄</span>
-              <span class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-[9px] bg-input px-1 py-0.5 pl-1 {hovered ? 'border border-hint-b' : ''}">
-                <span class="grid size-[17px] flex-none place-items-center rounded-full border border-gold-ink text-[10px] font-black leading-none text-gold-ink bg-hint-b" aria-hidden="true">B</span>
-                <span class="flex-none whitespace-nowrap rounded-md bg-gold px-[5px] py-px text-[10.5px] font-extrabold tabular-nums text-gold-ink">{tr('Слот ' + (s.b + 1), 'Slot ' + (s.b + 1))}</span>
+              <span
+                class="text-gold flex-none text-[15px] font-extrabold"
+                aria-hidden="true">⇄</span
+              >
+              <span
+                class="bg-input flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-[9px] px-1 py-0.5 pl-1 {hovered
+                  ? 'border-hint-b border'
+                  : ''}"
+              >
+                <span
+                  class="border-gold-ink text-gold-ink bg-hint-b grid size-[17px] flex-none place-items-center rounded-full border text-[10px] leading-none font-black"
+                  aria-hidden="true">B</span
+                >
+                <span
+                  class="bg-gold text-gold-ink flex-none rounded-md px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums"
+                  >{tr("Слот " + (s.b + 1), "Slot " + (s.b + 1))}</span
+                >
                 {#if infoB}
-                  <img class="bee-tile size-[23px] flex-none rounded-md p-0.5 object-contain" src={BEE_ICON[infoB.bee]} alt="" />
+                  <img
+                    class="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5"
+                    src={BEE_ICON[infoB.bee]}
+                    alt=""
+                  />
                 {/if}
-                <span class="truncate whitespace-nowrap text-[11.5px] font-bold max-xs:text-[10.5px]">{infoB ? beeName(infoB.bee, i18n.lang) : '—'}</span>
+                <span
+                  class="max-xs:text-[10.5px] truncate text-[11.5px] font-bold whitespace-nowrap"
+                  >{infoB ? beeName(infoB.bee, i18n.lang) : "—"}</span
+                >
               </span>
             </span>
           </button>
@@ -526,67 +904,133 @@
       </div>
     {/if}
 
-    <details class="border-t border-line pt-[9px] text-[12.5px] leading-[1.5] text-muted" open={stepsCount > 0 && stepsCount <= 12 && plan.exact}>
-      <summary class="cursor-pointer select-none text-[13px] font-extrabold text-gold-soft">{t('plan.whyMinimal')}</summary>
+    <details
+      class="border-line text-muted border-t pt-[9px] text-[12.5px] leading-[1.5]"
+      open={stepsCount > 0 && stepsCount <= 12 && plan.exact}
+    >
+      <summary
+        class="text-gold-soft cursor-pointer text-[13px] font-extrabold select-none"
+        >{t("plan.whyMinimal")}</summary
+      >
       {#if plan.feasible && plan.exact}
         <p class="mt-1.5">
           {tr(
-            'Каждый перемешанный слот — это ребро «стоит пчела A → должна быть B». Так как набор пчёл одинаковый, рёбра распадаются на',
-            'Each mismatched slot is an edge “currently bee A → should be B”. Since the bee sets are equal, the edges split into',
-          )}{' '}
+            "Каждый перемешанный слот — это ребро «стоит пчела A → должна быть B». Так как набор пчёл одинаковый, рёбра распадаются на",
+            "Each mismatched slot is an edge “currently bee A → should be B”. Since the bee sets are equal, the edges split into",
+          )}{" "}
           <b class="text-text tabular-nums">
-            {plan.cycleCount} {plural(i18n.lang, plan.cycleCount, PLURAL_FORMS.cycles[i18n.lang])}
-          </b>{' '}
-          {tr('размеров', 'of sizes')} {plan.cycleSizes.length ? plan.cycleSizes.join(', ') : '—'}.
+            {plan.cycleCount}
+            {plural(i18n.lang, plan.cycleCount, PLURAL_FORMS.cycles[i18n.lang])}
+          </b>{" "}
+          {tr("размеров", "of sizes")}
+          {plan.cycleSizes.length ? plan.cycleSizes.join(", ") : "—"}.
         </p>
         <p class="mt-1.5">
           {tr(
-            'Цикл из L слотов решается за L − 1 свапов, поэтому всего ' + plan.mismatched + ' − ' + plan.cycleCount + ' = ' + stepsCount + '. Один свап увеличивает число циклов максимум на 1, значит меньше ' + stepsCount + ' свапов не хватит.',
-            'A cycle of L slots takes L − 1 swaps, so the total is ' + plan.mismatched + ' − ' + plan.cycleCount + ' = ' + stepsCount + '. One swap increases the number of cycles by at most 1, so fewer than ' + stepsCount + ' swaps cannot work.',
+            "Цикл из L слотов решается за L − 1 свапов, поэтому всего " +
+              plan.mismatched +
+              " − " +
+              plan.cycleCount +
+              " = " +
+              stepsCount +
+              ". Один свап увеличивает число циклов максимум на 1, значит меньше " +
+              stepsCount +
+              " свапов не хватит.",
+            "A cycle of L slots takes L − 1 swaps, so the total is " +
+              plan.mismatched +
+              " − " +
+              plan.cycleCount +
+              " = " +
+              stepsCount +
+              ". One swap increases the number of cycles by at most 1, so fewer than " +
+              stepsCount +
+              " swaps cannot work.",
           )}
         </p>
       {:else if plan.feasible}
-        <p class="mt-1.5 text-hazard-soft">{t('plan.budgetNote')}</p>
+        <p class="text-hazard-soft mt-1.5">{t("plan.budgetNote")}</p>
       {:else}
-        <p class="mt-1.5">{tr('У хайвов разные наборы пчёл, поэтому план свапов не строится.', 'The hives have different bee sets, so no swap plan can be built.')}</p>
+        <p class="mt-1.5">
+          {tr(
+            "У хайвов разные наборы пчёл, поэтому план свапов не строится.",
+            "The hives have different bee sets, so no swap plan can be built.",
+          )}
+        </p>
       {/if}
     </details>
   {/if}
 
   {#if !bothEmpty && !plan.feasible}
-    <div class="rounded-control border border-rose/50 bg-rose/10 px-[13px] py-[11px] text-[13px] leading-[1.45] text-text">
-      <div class="font-display text-sm font-bold text-rose-soft mb-[5px]">{t('plan.swapsAloneNo')}</div>
+    <div
+      class="rounded-control border-rose/50 bg-rose/10 text-text border px-[13px] py-[11px] text-[13px] leading-[1.45]"
+    >
+      <div class="font-display text-rose-soft mb-[5px] text-sm font-bold">
+        {t("plan.swapsAloneNo")}
+      </div>
       <p>
-        {#if i18n.lang === 'ru'}
-          Слот-Сваппер меняет пчёл <b class="text-gold-soft">местами</b> и сохраняет их уровень, подарок и мутацию. Чтобы получить цель, в хайве должен быть ровно тот же набор пчёл. Сейчас наборы различаются:
+        {#if i18n.lang === "ru"}
+          Слот-Сваппер меняет пчёл <b class="text-gold-soft">местами</b> и сохраняет
+          их уровень, подарок и мутацию. Чтобы получить цель, в хайве должен быть
+          ровно тот же набор пчёл. Сейчас наборы различаются:
         {:else}
-          Slot-Swapper swaps two bees <b class="text-gold-soft">in place</b> and keeps their level, gifted status and mutation. To reach the target, the hive must contain exactly the same set of bees. Right now the sets differ:
+          Slot-Swapper swaps two bees <b class="text-gold-soft">in place</b> and keeps
+          their level, gifted status and mutation. To reach the target, the hive must
+          contain exactly the same set of bees. Right now the sets differ:
         {/if}
       </p>
     </div>
 
     <div class="flex flex-col gap-2.5">
       {#if plan.diff.missing.length > 0}
-        <div class="flex flex-col gap-1.5 rounded-control border border-hazard/40 bg-hazard/10 p-[9px] px-2.5">
-          <div class="text-[11px] font-extrabold uppercase tracking-[0.07em] text-gold-soft">{t('plan.missingFromCurrent')}</div>
+        <div
+          class="rounded-control border-hazard/40 bg-hazard/10 flex flex-col gap-1.5 border p-[9px] px-2.5"
+        >
+          <div
+            class="text-gold-soft text-[11px] font-extrabold tracking-[0.07em] uppercase"
+          >
+            {t("plan.missingFromCurrent")}
+          </div>
           {#each plan.diff.missing as m (m.key)}
             {const info = $derived(tokenInfo(m.key))}
             {#if info}
-              <div class="flex items-center justify-between gap-2 rounded-[10px] border border-line-2 bg-input px-2 py-[5px]">
+              <div
+                class="border-line-2 bg-input flex items-center justify-between gap-2 rounded-[10px] border px-2 py-[5px]"
+              >
                 <span class="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <img class="bee-tile size-7 rounded-lg p-0.5 object-contain" src={BEE_ICON[info.bee]} alt="" />
-                  <span class="text-[13px] font-bold">{beeName(info.bee, i18n.lang)}</span>
+                  <img
+                    class="bee-tile size-7 rounded-lg object-contain p-0.5"
+                    src={BEE_ICON[info.bee]}
+                    alt=""
+                  />
+                  <span class="text-[13px] font-bold"
+                    >{beeName(info.bee, i18n.lang)}</span
+                  >
                   {#if info.gifted}
-                    <span class="rounded-full border border-gold/40 bg-gold/10 px-1.5 py-px text-[11px] font-bold text-gold-pale" title={tr('Подарочная пчела', 'Gifted bee')}>★ {tr('подарочная', 'gifted')}</span>
+                    <span
+                      class="border-gold/40 bg-gold/10 text-gold-pale rounded-full border px-1.5 py-px text-[11px] font-bold"
+                      title={tr("Подарочная пчела", "Gifted bee")}
+                      >★ {tr("подарочная", "gifted")}</span
+                    >
                   {/if}
                   {#if info.mutation}
-                    <span class="rounded-full px-1.5 py-px text-[11px] font-bold text-gold-ink" style="background: {MUTATION_COLORS[info.mutation] ?? 'var(--color-violet-2)'}" title={tr('Мутация: ' + mutationName(info.mutation, i18n.lang), 'Mutation: ' + mutationName(info.mutation, i18n.lang))}>
+                    <span
+                      class="text-gold-ink rounded-full px-1.5 py-px text-[11px] font-bold"
+                      style="background: {MUTATION_COLORS[info.mutation] ??
+                        'var(--color-violet-2)'}"
+                      title={tr(
+                        "Мутация: " + mutationName(info.mutation, i18n.lang),
+                        "Mutation: " + mutationName(info.mutation, i18n.lang),
+                      )}
+                    >
                       {MUTATION_BY_ID[info.mutation]?.short ?? info.mutation}
                     </span>
                   {/if}
                 </span>
-                <span class="whitespace-nowrap text-xs font-extrabold tabular-nums text-gold-pale">
-                  {tr('нужно +', 'need +')}{m.count} {plural(i18n.lang, m.count, PLURAL_FORMS.bees[i18n.lang])}
+                <span
+                  class="text-gold-pale text-xs font-extrabold whitespace-nowrap tabular-nums"
+                >
+                  {tr("нужно +", "need +")}{m.count}
+                  {plural(i18n.lang, m.count, PLURAL_FORMS.bees[i18n.lang])}
                 </span>
               </div>
             {/if}
@@ -594,25 +1038,54 @@
         </div>
       {/if}
       {#if plan.diff.extra.length > 0}
-        <div class="flex flex-col gap-1.5 rounded-control border border-rose/40 bg-rose/10 p-[9px] px-2.5">
-          <div class="text-[11px] font-extrabold uppercase tracking-[0.07em] text-rose-soft">{t('plan.extraInCurrent')}</div>
+        <div
+          class="rounded-control border-rose/40 bg-rose/10 flex flex-col gap-1.5 border p-[9px] px-2.5"
+        >
+          <div
+            class="text-rose-soft text-[11px] font-extrabold tracking-[0.07em] uppercase"
+          >
+            {t("plan.extraInCurrent")}
+          </div>
           {#each plan.diff.extra as m (m.key)}
             {const info = $derived(tokenInfo(m.key))}
             {#if info}
-              <div class="flex items-center justify-between gap-2 rounded-[10px] border border-line-2 bg-input px-2 py-[5px]">
+              <div
+                class="border-line-2 bg-input flex items-center justify-between gap-2 rounded-[10px] border px-2 py-[5px]"
+              >
                 <span class="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <img class="bee-tile size-7 rounded-lg p-0.5 object-contain grayscale-[0.45] brightness-[0.88]" src={BEE_ICON[info.bee]} alt="" />
-                  <span class="text-[13px] font-bold">{beeName(info.bee, i18n.lang)}</span>
+                  <img
+                    class="bee-tile size-7 rounded-lg object-contain p-0.5 brightness-[0.88] grayscale-[0.45]"
+                    src={BEE_ICON[info.bee]}
+                    alt=""
+                  />
+                  <span class="text-[13px] font-bold"
+                    >{beeName(info.bee, i18n.lang)}</span
+                  >
                   {#if info.gifted}
-                    <span class="rounded-full border border-gold/40 bg-gold/10 px-1.5 py-px text-[11px] font-bold text-gold-pale" title={tr('Подарочная пчела', 'Gifted bee')}>★ {tr('подарочная', 'gifted')}</span>
+                    <span
+                      class="border-gold/40 bg-gold/10 text-gold-pale rounded-full border px-1.5 py-px text-[11px] font-bold"
+                      title={tr("Подарочная пчела", "Gifted bee")}
+                      >★ {tr("подарочная", "gifted")}</span
+                    >
                   {/if}
                   {#if info.mutation}
-                    <span class="rounded-full px-1.5 py-px text-[11px] font-bold text-gold-ink" style="background: {MUTATION_COLORS[info.mutation] ?? 'var(--color-violet-2)'}" title={tr('Мутация: ' + mutationName(info.mutation, i18n.lang), 'Mutation: ' + mutationName(info.mutation, i18n.lang))}>
+                    <span
+                      class="text-gold-ink rounded-full px-1.5 py-px text-[11px] font-bold"
+                      style="background: {MUTATION_COLORS[info.mutation] ??
+                        'var(--color-violet-2)'}"
+                      title={tr(
+                        "Мутация: " + mutationName(info.mutation, i18n.lang),
+                        "Mutation: " + mutationName(info.mutation, i18n.lang),
+                      )}
+                    >
                       {MUTATION_BY_ID[info.mutation]?.short ?? info.mutation}
                     </span>
                   {/if}
                 </span>
-                <span class="whitespace-nowrap text-xs font-extrabold tabular-nums text-gold-pale">−{m.count}</span>
+                <span
+                  class="text-gold-pale text-xs font-extrabold whitespace-nowrap tabular-nums"
+                  >−{m.count}</span
+                >
               </div>
             {/if}
           {/each}
@@ -620,48 +1093,72 @@
       {/if}
     </div>
 
-    <p class="text-[12.5px] font-semibold text-muted">
+    <p class="text-muted text-[12.5px] font-semibold">
       {tr(
-        'Что делать: замените лишних пчёл на недостающих в игре (инкубатор / яйца) — или поправьте целевой хайв под своих пчёл. Если не хватает только подарочности или мутации, отметьте это в целевом хайве (или снимите требование), если для вас это не важно.',
-        'What to do: replace extra bees with the missing ones in game (incubator / eggs) — or adjust the target hive to your bees. If only gifted status or a mutation is missing, tick it on the target hive (or drop the requirement) when it does not matter to you.',
+        "Что делать: замените лишних пчёл на недостающих в игре (инкубатор / яйца) — или поправьте целевой хайв под своих пчёл. Если не хватает только подарочности или мутации, отметьте это в целевом хайве (или снимите требование), если для вас это не важно.",
+        "What to do: replace extra bees with the missing ones in game (incubator / eggs) — or adjust the target hive to your bees. If only gifted status or a mutation is missing, tick it on the target hive (or drop the requirement) when it does not matter to you.",
       )}
     </p>
     <div class="flex flex-wrap gap-2">
-      <a class={btnGhostSm} href="#target-hive-card">{t('action.editTarget')}</a>
-      <button type="button" class={btnGhostSm} onclick={filledCur > 0 ? onOpenBuildable : onOpenCatalog}>
+      <a class={btnGhostSm} href="#target-hive-card">{t("action.editTarget")}</a
+      >
+      <button
+        type="button"
+        class={btnGhostSm}
+        onclick={filledCur > 0 ? onOpenBuildable : onOpenCatalog}
+      >
         {filledCur > 0
-          ? tr('Подобрать комбо из моих пчёл (' + possibleCombosCount + ')', 'Pick a combo from my bees (' + possibleCombosCount + ')')
-          : t('action.openCatalog')}
+          ? tr(
+              "Подобрать комбо из моих пчёл (" + possibleCombosCount + ")",
+              "Pick a combo from my bees (" + possibleCombosCount + ")",
+            )
+          : t("action.openCatalog")}
       </button>
     </div>
   {/if}
 
   {#if filledCur > 0 && filledTgt > 0}
-    <div class="border-t border-line pt-[11px] flex flex-col gap-2">
+    <div class="border-line flex flex-col gap-2 border-t pt-[11px]">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="font-display text-sm">{t('plan.activeCombos')}</h3>
-        <span class="font-display rounded-full border border-gold/40 bg-gold/10 px-[9px] py-0.5 text-xs font-bold tabular-nums text-gold-soft">
+        <h3 class="font-display text-sm">{t("plan.activeCombos")}</h3>
+        <span
+          class="font-display border-gold/40 bg-gold/10 text-gold-soft rounded-full border px-[9px] py-0.5 text-xs font-bold tabular-nums"
+        >
           {activeCurrent.length} → {activeTarget.length}
         </span>
       </div>
       {#if activeCurrent.length === 0 && activeTarget.length === 0}
-        <p class="text-[12.5px] font-semibold text-muted">{t('plan.noCombosYet')}</p>
+        <p class="text-muted text-[12.5px] font-semibold">
+          {t("plan.noCombosYet")}
+        </p>
       {/if}
-      {#each [{ title: t('plan.gain'), combos: gained, sign: '+' }, { title: t('plan.keep'), combos: kept, sign: '=' }, { title: t('plan.lose'), combos: lost, sign: '−' }] as group}
+      {#each [{ title: t("plan.gain"), combos: gained, sign: "+" }, { title: t("plan.keep"), combos: kept, sign: "=" }, { title: t("plan.lose"), combos: lost, sign: "−" }] as group}
         {#if group.combos.length}
           <div class="flex flex-col gap-1.5">
-            <div class="text-[11px] font-extrabold uppercase tracking-[0.08em] text-eyebrow">
-              {group.title} <span class="tabular-nums text-gold-soft">{group.sign}{group.combos.length}</span>
+            <div
+              class="text-eyebrow text-[11px] font-extrabold tracking-[0.08em] uppercase"
+            >
+              {group.title}
+              <span class="text-gold-soft tabular-nums"
+                >{group.sign}{group.combos.length}</span
+              >
             </div>
             <div class="flex flex-wrap gap-1.5">
               {#each group.combos as c (c.code)}
                 <button
                   type="button"
-                  class="chip !normal-case !text-text !font-semibold"
+                  class="chip !text-text !font-semibold !normal-case"
                   onclick={() => onOpenCombo(c.code)}
-                  title={c.combo.name + ' (' + c.code + ') — ' + c.combo.effect.join('; ')}
+                  title={c.combo.name +
+                    " (" +
+                    c.code +
+                    ") — " +
+                    c.combo.effect.join("; ")}
                 >
-                  <span class="size-[9px] rounded-full" style="background: {c.color}"></span>
+                  <span
+                    class="size-[9px] rounded-full"
+                    style="background: {c.color}"
+                  ></span>
                   <span>{c.combo.name}</span>
                 </button>
               {/each}
@@ -670,7 +1167,9 @@
         {/if}
       {/each}
       {#if activeTarget.length > 0 && gained.length === 0 && lost.length === 0}
-        <p class="text-[12.5px] font-semibold text-muted">{t('plan.combosUnchanged')}</p>
+        <p class="text-muted text-[12.5px] font-semibold">
+          {t("plan.combosUnchanged")}
+        </p>
       {/if}
     </div>
   {/if}

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { Combo } from '../lib/combos';
-  import { BEE_ICON } from '../lib/beeAssets';
-  import { cellBackground } from '../lib/beeVisual';
-  import { beeLabel } from '../lib/i18n/index';
-  import { i18n, t } from '../lib/i18n.svelte';
+  import type { Combo } from "../lib/combos";
+  import { BEE_ICON } from "../lib/beeAssets";
+  import { cellBackground } from "../lib/beeVisual";
+  import { beeLabel } from "../lib/i18n/index";
+  import { i18n, t } from "../lib/i18n.svelte";
 
   interface Props {
     combo: Combo;
@@ -12,13 +12,19 @@
     frame?: string;
   }
 
-  let { combo, maxW = 124, maxH = 92, frame = 'var(--color-frame-a)' }: Props = $props();
+  let {
+    combo,
+    maxW = 124,
+    maxH = 92,
+    frame = "var(--color-frame-a)",
+  }: Props = $props();
   const uid = $props.id();
 
   const H = 44;
   const Wd = H * 1.442;
   const dx = 0.75 * Wd;
-  const W = (col1: number, row1: number) => (col1 % 2 === 0 ? row1 * 2 + 1 : row1 * 2);
+  const W = (col1: number, row1: number) =>
+    col1 % 2 === 0 ? row1 * 2 + 1 : row1 * 2;
 
   interface GradientDef {
     angle: number;
@@ -28,9 +34,9 @@
   const DEFAULT_FRAME: GradientDef = {
     angle: 150,
     stops: [
-      { offset: '0%', color: 'var(--color-frame-a)' },
-      { offset: '42%', color: 'var(--color-frame-b)' },
-      { offset: '100%', color: 'var(--color-frame-c)' },
+      { offset: "0%", color: "var(--color-frame-a)" },
+      { offset: "42%", color: "var(--color-frame-b)" },
+      { offset: "100%", color: "var(--color-frame-c)" },
     ],
   };
 
@@ -40,9 +46,9 @@
     const m = /^linear-gradient\(\s*([\d.]+)deg\s*,(.+)\)$/.exec(css.trim());
     if (!m) return DEFAULT_FRAME;
     const stops: { offset: string; color: string }[] = [];
-    for (const part of m[2].split(',')) {
+    for (const part of m[2].split(",")) {
       const s = /^(#[0-9a-f]{3,8})\s+([\d.]+)%/i.exec(part.trim());
-      if (s) stops.push({ offset: s[2] + '%', color: s[1] });
+      if (s) stops.push({ offset: s[2] + "%", color: s[1] });
     }
     return stops.length >= 2 ? { angle: Number(m[1]), stops } : DEFAULT_FRAME;
   }
@@ -55,14 +61,14 @@
   }
 
   const frameGrad = $derived<GradientDef>(
-    frame === 'var(--color-frame-a)'
+    frame === "var(--color-frame-a)"
       ? DEFAULT_FRAME
       : {
           angle: 150,
           stops: [
-            { offset: '0%', color: frame },
-            { offset: '42%', color: 'var(--color-frame-b)' },
-            { offset: '100%', color: 'var(--color-frame-c)' },
+            { offset: "0%", color: frame },
+            { offset: "42%", color: "var(--color-frame-b)" },
+            { offset: "100%", color: "var(--color-frame-c)" },
           ],
         },
   );
@@ -100,8 +106,8 @@
       [ox + w * 0.25, oy + h],
       [ox, oy + h / 2],
     ]
-      .map(([x, y]) => x.toFixed(2) + ',' + y.toFixed(2))
-      .join(' ');
+      .map(([x, y]) => x.toFixed(2) + "," + y.toFixed(2))
+      .join(" ");
   }
 
   const outerHex = hexPoints(0);
@@ -139,7 +145,11 @@
 
   {#each points as p, i}
     <g transform="translate({p.x.toFixed(2)},{p.y.toFixed(2)})">
-      <title>{beeLabel(p.slot.bee, i18n.lang)}{p.slot.gifted ? ' · ' + t('label.gifted') + ' ★' : ''}</title>
+      <title
+        >{beeLabel(p.slot.bee, i18n.lang)}{p.slot.gifted
+          ? " · " + t("label.gifted") + " ★"
+          : ""}</title
+      >
       <polygon points={outerHex} fill="url(#frame-{uid})" />
       <polygon points={innerHex} fill="url(#bg-{uid}-{i})" />
       {#if BEE_ICON[p.slot.bee]}
@@ -154,7 +164,12 @@
         />
       {/if}
       {#if p.slot.gifted}
-        <polygon points={innerHex} fill="none" stroke="var(--color-gold)" stroke-width="2" />
+        <polygon
+          points={innerHex}
+          fill="none"
+          stroke="var(--color-gold)"
+          stroke-width="2"
+        />
         <text
           x={Wd * 0.78}
           y={H * 0.3}
@@ -163,8 +178,8 @@
           font-weight="900"
           fill="var(--color-gold)"
           stroke="var(--color-gold-ink)"
-          stroke-width="0.6"
-        >★</text>
+          stroke-width="0.6">★</text
+        >
       {/if}
     </g>
   {/each}

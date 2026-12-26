@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { i18n, t, tr } from '../lib/i18n.svelte';
+  import { i18n, t, tr } from "../lib/i18n.svelte";
 
   interface Props {
     onGoPlanner: () => void;
@@ -9,210 +9,383 @@
   let { onGoPlanner, onGoCatalog }: Props = $props();
 
   const btnBase =
-    'inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-150 [@media(pointer:coarse)]:min-h-11';
-  const btnPrimary = btnBase + ' border-gold bg-gold text-gold-ink hover:brightness-105';
-  const btnGhost = btnBase + ' border-line-2 bg-panel-2 text-text hover:border-line-strong';
+    "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-150 [@media(pointer:coarse)]:min-h-11";
+  const btnPrimary =
+    btnBase + " border-gold bg-gold text-gold-ink hover:brightness-105";
+  const btnGhost =
+    btnBase + " border-line-2 bg-panel-2 text-text hover:border-line-strong";
 </script>
 
 <div class="flex flex-col gap-3">
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0 flex-1">
-      <div class="eyebrow">{t('help.eyebrow')}</div>
-      <h2 class="font-display text-section font-bold text-text-bright mt-1">{t('help.title')}</h2>
-      <p class="mt-2 max-w-[800px] text-sm leading-[1.55] text-muted">
+      <div class="eyebrow">{t("help.eyebrow")}</div>
+      <h2 class="font-display text-section text-text-bright mt-1 font-bold">
+        {t("help.title")}
+      </h2>
+      <p class="text-muted mt-2 max-w-[800px] text-sm leading-[1.55]">
         {tr(
-          'Приложение сравнивает текущий и целевой хайвы, проверяет совпадение наборов пчёл и считает минимальное число обменов двух слотов. Оно также показывает активные Hive Combo до и после свапов.',
-          'The app compares the current and target hives, checks that both contain the same bee set, and computes the minimum number of two-slot swaps. It also shows active Hive Combos before and after the swaps.',
+          "Приложение сравнивает текущий и целевой хайвы, проверяет совпадение наборов пчёл и считает минимальное число обменов двух слотов. Оно также показывает активные Hive Combo до и после свапов.",
+          "The app compares the current and target hives, checks that both contain the same bee set, and computes the minimum number of two-slot swaps. It also shows active Hive Combos before and after the swaps.",
         )}
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" class={btnPrimary} onclick={onGoPlanner}>{tr('К планировщику', 'Open planner')}</button>
-      <button type="button" class={btnGhost} onclick={onGoCatalog}>{t('tab.combos')}</button>
+      <button type="button" class={btnPrimary} onclick={onGoPlanner}
+        >{tr("К планировщику", "Open planner")}</button
+      >
+      <button type="button" class={btnGhost} onclick={onGoCatalog}
+        >{t("tab.combos")}</button
+      >
     </div>
   </div>
 
-  <div class="grid grid-cols-1 gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
+  <div
+    class="grid grid-cols-1 gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]"
+  >
     <section class="panel-card rounded-card flex flex-col gap-2 p-4">
-      <div class="grid size-[38px] place-items-center rounded-control border border-gold/40 bg-panel-2 text-gold">
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <div
+        class="rounded-control border-gold/40 bg-panel-2 text-gold grid size-[38px] place-items-center border"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <path d="M7 7h11l-3-3M17 17H6l3 3" />
         </svg>
       </div>
-      <h3 class="font-display text-[15.5px]">{t('help.whatSlotSwapper')}</h3>
-      <p class="text-[13.5px] leading-[1.55] text-muted">
+      <h3 class="font-display text-[15.5px]">{t("help.whatSlotSwapper")}</h3>
+      <p class="text-muted text-[13.5px] leading-[1.55]">
         {tr(
-          'Slot-Swapper появился в обновлении 25 декабря 2026 вместе с Hive Combo. Он меняет местами двух пчёл в хайве. Уровень, статы, подарочность, мутации и биквипы сохраняются — свапами нельзя превратить одну пчёлку в другую.',
-          'Slot-Swapper arrived in the December 25, 2026 update together with Hive Combo. It swaps two bees in the hive. Level, stats, gifted status, mutations and beequips are preserved — swaps cannot turn one bee into another.',
+          "Slot-Swapper появился в обновлении 25 декабря 2026 вместе с Hive Combo. Он меняет местами двух пчёл в хайве. Уровень, статы, подарочность, мутации и биквипы сохраняются — свапами нельзя превратить одну пчёлку в другую.",
+          "Slot-Swapper arrived in the December 25, 2026 update together with Hive Combo. It swaps two bees in the hive. Level, stats, gifted status, mutations and beequips are preserved — swaps cannot turn one bee into another.",
         )}
       </p>
-      <p class="text-[13.5px] leading-[1.55] text-muted">
+      <p class="text-muted text-[13.5px] leading-[1.55]">
         {tr(
-          'Если наборы пчёл, подарочность или мутации не совпадают, HiveSwap перечисляет недостающих и лишних пчёл и не строит невозможный план.',
-          'If bee sets, gifted status or mutations differ, HiveSwap lists the missing and extra bees instead of building an impossible plan.',
+          "Если наборы пчёл, подарочность или мутации не совпадают, HiveSwap перечисляет недостающих и лишних пчёл и не строит невозможный план.",
+          "If bee sets, gifted status or mutations differ, HiveSwap lists the missing and extra bees instead of building an impossible plan.",
         )}
       </p>
     </section>
 
     <section class="panel-card rounded-card flex flex-col gap-2 p-4">
-      <div class="grid size-[38px] place-items-center rounded-control border border-gold/40 bg-panel-2 text-gold">
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <div
+        class="rounded-control border-gold/40 bg-panel-2 text-gold grid size-[38px] place-items-center border"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <path d="M5 19h14M7 16V9m5 7V5m5 11v-5" />
         </svg>
       </div>
-      <h3 class="font-display text-[15.5px]">{t('help.whyMinimal')}</h3>
-      <p class="text-[13.5px] leading-[1.55] text-muted">
+      <h3 class="font-display text-[15.5px]">{t("help.whyMinimal")}</h3>
+      <p class="text-muted text-[13.5px] leading-[1.55]">
         {tr(
-          'Каждая перемешанная ячейка — ребро «сейчас пчела A → должна быть B». При равных наборах пчёл рёбра замыкаются в циклы. Цикл из L ячеек чинится за L − 1 обменов.',
-          'Picture every mismatched cell as an arrow “currently bee A → should be B”. With equal bee sets the arrows close into cycles. A cycle of L cells takes L − 1 swaps.',
+          "Каждая перемешанная ячейка — ребро «сейчас пчела A → должна быть B». При равных наборах пчёл рёбра замыкаются в циклы. Цикл из L ячеек чинится за L − 1 обменов.",
+          "Picture every mismatched cell as an arrow “currently bee A → should be B”. With equal bee sets the arrows close into cycles. A cycle of L cells takes L − 1 swaps.",
         )}
       </p>
-      <p class="text-[13.5px] leading-[1.55] text-muted">
+      <p class="text-muted text-[13.5px] leading-[1.55]">
         {tr(
-          'HiveSwap ищет разбиение на максимальное число циклов, различая одинаковых пчёл-дублей. Один свап увеличивает число циклов максимум на 1, поэтому меньше E − C свапов невозможно.',
-          'HiveSwap finds a decomposition with the maximum number of cycles, handling identical duplicate bees. One swap increases the cycle count by at most 1, so fewer than E − C swaps is impossible.',
+          "HiveSwap ищет разбиение на максимальное число циклов, различая одинаковых пчёл-дублей. Один свап увеличивает число циклов максимум на 1, поэтому меньше E − C свапов невозможно.",
+          "HiveSwap finds a decomposition with the maximum number of cycles, handling identical duplicate bees. One swap increases the cycle count by at most 1, so fewer than E − C swaps is impossible.",
         )}
       </p>
-      <p class="text-[13.5px] leading-[1.55] text-muted">{t('help.exactAndMotion')}</p>
+      <p class="text-muted text-[13.5px] leading-[1.55]">
+        {t("help.exactAndMotion")}
+      </p>
     </section>
 
     <section class="panel-card rounded-card flex flex-col gap-2 p-4">
-      <div class="grid size-[38px] place-items-center rounded-control border border-gold/40 bg-panel-2 text-gold">
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+      <div
+        class="rounded-control border-gold/40 bg-panel-2 text-gold grid size-[38px] place-items-center border"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" />
         </svg>
       </div>
-      <h3 class="font-display text-[15.5px]">{t('help.comboRules')}</h3>
-      <ul class="list-disc pl-[18px] flex flex-col gap-[5px] text-[13.5px] leading-[1.55] text-muted marker:text-gold">
-        <li>{tr('204 комбо; фигура занимает от 3 до 6 пчёл.', '204 combos; a shape uses 3 to 6 bees.')}</li>
-        <li>{tr('Фигуру можно только сдвигать — поворот и отражение не поддерживаются.', 'A shape can only be moved — rotation and mirroring are not supported.')}</li>
-        <li>{tr('У части комбо нужны подарочные пчёлы (★) или общая группа мутации у всех пчёл фигуры.', 'Some combos require gifted bees (★) or the same mutation group on every bee of the shape.')}</li>
-        <li>{tr('Одна пчела может входить только в одно активное комбо.', 'A bee can be part of only one active combo.')}</li>
+      <h3 class="font-display text-[15.5px]">{t("help.comboRules")}</h3>
+      <ul
+        class="text-muted marker:text-gold flex list-disc flex-col gap-[5px] pl-[18px] text-[13.5px] leading-[1.55]"
+      >
         <li>
           {tr(
-            'При пересечении фигур активные комбо выбираются по правилу BSS Tools: сначала более крупные, затем по порядку кодов.',
-            'When shapes overlap, active combos follow the BSS Tools rule: larger combos first, then by code order.',
+            "204 комбо; фигура занимает от 3 до 6 пчёл.",
+            "204 combos; a shape uses 3 to 6 bees.",
+          )}
+        </li>
+        <li>
+          {tr(
+            "Фигуру можно только сдвигать — поворот и отражение не поддерживаются.",
+            "A shape can only be moved — rotation and mirroring are not supported.",
+          )}
+        </li>
+        <li>
+          {tr(
+            "У части комбо нужны подарочные пчёлы (★) или общая группа мутации у всех пчёл фигуры.",
+            "Some combos require gifted bees (★) or the same mutation group on every bee of the shape.",
+          )}
+        </li>
+        <li>
+          {tr(
+            "Одна пчела может входить только в одно активное комбо.",
+            "A bee can be part of only one active combo.",
+          )}
+        </li>
+        <li>
+          {tr(
+            "При пересечении фигур активные комбо выбираются по правилу BSS Tools: сначала более крупные, затем по порядку кодов.",
+            "When shapes overlap, active combos follow the BSS Tools rule: larger combos first, then by code order.",
           )}
         </li>
       </ul>
     </section>
 
-    <section class="panel-card rounded-card flex flex-col gap-2 p-4 md:col-span-full">
-      <div class="grid size-[38px] place-items-center rounded-control border border-gold/40 bg-panel-2 text-gold">
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 7h3l2-2h6l2 2h3v12H4V7Z" /><circle cx="12" cy="13" r="3.5" />
+    <section
+      class="panel-card rounded-card flex flex-col gap-2 p-4 md:col-span-full"
+    >
+      <div
+        class="rounded-control border-gold/40 bg-panel-2 text-gold grid size-[38px] place-items-center border"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 7h3l2-2h6l2 2h3v12H4V7Z" /><circle
+            cx="12"
+            cy="13"
+            r="3.5"
+          />
         </svg>
       </div>
-      <h3 class="font-display text-[15.5px]">{t('help.screenshotHowTo')}</h3>
-      <ol class="grid grid-cols-1 gap-2 lg:grid-cols-3 list-none">
-        <li class="flex items-start gap-[9px] rounded-control border border-line-2 bg-panel-2 px-2.5 py-[9px] text-[12.5px] leading-[1.4]">
-          <span class="grid size-[26px] flex-none place-items-center rounded-full border border-gold/50 font-display text-[13px] font-black tabular-nums text-gold">1</span>
+      <h3 class="font-display text-[15.5px]">{t("help.screenshotHowTo")}</h3>
+      <ol class="grid list-none grid-cols-1 gap-2 lg:grid-cols-3">
+        <li
+          class="rounded-control border-line-2 bg-panel-2 flex items-start gap-[9px] border px-2.5 py-[9px] text-[12.5px] leading-[1.4]"
+        >
+          <span
+            class="border-gold/50 font-display text-gold grid size-[26px] flex-none place-items-center rounded-full border text-[13px] font-black tabular-nums"
+            >1</span
+          >
           <span>
-            <b class="block text-[13px] font-extrabold text-text-bright">{tr('Снимите все биквипы с пчёл', 'Take off all beequips from your bees')}</b>
-            <span class="mt-0.5 block text-[11.5px] text-muted">{tr('Биквипы закрывают морды пчёл и мешают распознаванию.', 'Bequips cover bee faces and make recognition guess wrong.')}</span>
+            <b class="text-text-bright block text-[13px] font-extrabold"
+              >{tr(
+                "Снимите все биквипы с пчёл",
+                "Take off all beequips from your bees",
+              )}</b
+            >
+            <span class="text-muted mt-0.5 block text-[11.5px]"
+              >{tr(
+                "Биквипы закрывают морды пчёл и мешают распознаванию.",
+                "Bequips cover bee faces and make recognition guess wrong.",
+              )}</span
+            >
           </span>
         </li>
-        <li class="flex items-start gap-[9px] rounded-control border border-line-2 bg-panel-2 px-2.5 py-[9px] text-[12.5px] leading-[1.4]">
-          <span class="grid size-[26px] flex-none place-items-center rounded-full border border-gold/50 font-display text-[13px] font-black tabular-nums text-gold">2</span>
+        <li
+          class="rounded-control border-line-2 bg-panel-2 flex items-start gap-[9px] border px-2.5 py-[9px] text-[12.5px] leading-[1.4]"
+        >
+          <span
+            class="border-gold/50 font-display text-gold grid size-[26px] flex-none place-items-center rounded-full border text-[13px] font-black tabular-nums"
+            >2</span
+          >
           <span>
-            <b class="block text-[13px] font-extrabold text-text-bright">{tr('Войдите в Hive View и снимите весь экран', 'Enter Hive View and capture the whole screen')}</b>
-            <span class="mt-0.5 block text-[11.5px] text-muted">{tr('Нужен полный экран, а не часть окна.', 'Use the full screen, not a cropped window.')}</span>
+            <b class="text-text-bright block text-[13px] font-extrabold"
+              >{tr(
+                "Войдите в Hive View и снимите весь экран",
+                "Enter Hive View and capture the whole screen",
+              )}</b
+            >
+            <span class="text-muted mt-0.5 block text-[11.5px]"
+              >{tr(
+                "Нужен полный экран, а не часть окна.",
+                "Use the full screen, not a cropped window.",
+              )}</span
+            >
           </span>
         </li>
-        <li class="flex items-start gap-[9px] rounded-control border border-line-2 bg-panel-2 px-2.5 py-[9px] text-[12.5px] leading-[1.4]">
-          <span class="grid size-[26px] flex-none place-items-center rounded-full border border-gold/50 font-display text-[13px] font-black tabular-nums text-gold">3</span>
+        <li
+          class="rounded-control border-line-2 bg-panel-2 flex items-start gap-[9px] border px-2.5 py-[9px] text-[12.5px] leading-[1.4]"
+        >
+          <span
+            class="border-gold/50 font-display text-gold grid size-[26px] flex-none place-items-center rounded-full border text-[13px] font-black tabular-nums"
+            >3</span
+          >
           <span>
-            <b class="block text-[13px] font-extrabold text-text-bright">{tr('Выберите число слотов и не обрезайте хайв', 'Pick the slot count and do not crop the hive')}</b>
-            <span class="mt-0.5 block text-[11.5px] text-muted">{tr('Число слотов (25–50) задаётся вверху планировщика.', 'Pick the slot count (25–50) at the top of the planner.')}</span>
+            <b class="text-text-bright block text-[13px] font-extrabold"
+              >{tr(
+                "Выберите число слотов и не обрезайте хайв",
+                "Pick the slot count and do not crop the hive",
+              )}</b
+            >
+            <span class="text-muted mt-0.5 block text-[11.5px]"
+              >{tr(
+                "Число слотов (25–50) задаётся вверху планировщика.",
+                "Pick the slot count (25–50) at the top of the planner.",
+              )}</span
+            >
           </span>
         </li>
       </ol>
-      <ul class="list-disc pl-[18px] flex flex-col gap-[5px] text-[13.5px] leading-[1.55] text-muted marker:text-gold">
-        <li>{tr('На шаге разметки сетку можно двигать и менять размер ползунками.', 'At the calibration step you can drag the grid and resize it with sliders.')}</li>
-        <li>{tr('На шаге проверки список слотов фильтруется по номеру или названию пчёлки; ‹ › и Alt+←/→ листают слоты, фильтр «Спорные» оставляет несогласованные. В палитре свой поиск: / переводит курсор в него, Enter ставит первую найденную пчёлку.', 'In review, the slot list filters by slot number or bee name; ‹ › and Alt+←/→ step through slots, and the Uncertain filter keeps only unresolved cells. The bee picker has its own search: / focuses it and Enter places the first match.')}</li>
-        <li>{tr('HiveSwap сравнивает цвет пчелы и цвет соты и показывает, совпадает ли выбранная пчёлка со скриншотом по цвету.', 'HiveSwap compares the bee color and its cell color and shows whether the selected bee matches the screenshot by color.')}</li>
-        <li>{t('help.giftedDetection')}</li>
+      <ul
+        class="text-muted marker:text-gold flex list-disc flex-col gap-[5px] pl-[18px] text-[13.5px] leading-[1.55]"
+      >
+        <li>
+          {tr(
+            "На шаге разметки сетку можно двигать и менять размер ползунками.",
+            "At the calibration step you can drag the grid and resize it with sliders.",
+          )}
+        </li>
+        <li>
+          {tr(
+            "На шаге проверки список слотов фильтруется по номеру или названию пчёлки; ‹ › и Alt+←/→ листают слоты, фильтр «Спорные» оставляет несогласованные. В палитре свой поиск: / переводит курсор в него, Enter ставит первую найденную пчёлку.",
+            "In review, the slot list filters by slot number or bee name; ‹ › and Alt+←/→ step through slots, and the Uncertain filter keeps only unresolved cells. The bee picker has its own search: / focuses it and Enter places the first match.",
+          )}
+        </li>
+        <li>
+          {tr(
+            "HiveSwap сравнивает цвет пчелы и цвет соты и показывает, совпадает ли выбранная пчёлка со скриншотом по цвету.",
+            "HiveSwap compares the bee color and its cell color and shows whether the selected bee matches the screenshot by color.",
+          )}
+        </li>
+        <li>{t("help.giftedDetection")}</li>
       </ul>
     </section>
 
     <section class="panel-card rounded-card flex flex-col gap-2 p-4">
-      <div class="grid size-[38px] place-items-center rounded-control border border-gold/40 bg-panel-2 text-gold">
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <div
+        class="rounded-control border-gold/40 bg-panel-2 text-gold grid size-[38px] place-items-center border"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <path d="m15 5 4 4-9 9-5 1 1-5 9-9Z" /><path d="M13 7l4 4" />
         </svg>
       </div>
-      <h3 class="font-display text-[15.5px]">{t('help.builder')}</h3>
-      <ul class="list-disc pl-[18px] flex flex-col gap-[5px] text-[13.5px] leading-[1.55] text-muted marker:text-gold">
-        <li>{t('help.touchKeyboard')}</li>
+      <h3 class="font-display text-[15.5px]">{t("help.builder")}</h3>
+      <ul
+        class="text-muted marker:text-gold flex list-disc flex-col gap-[5px] pl-[18px] text-[13.5px] leading-[1.55]"
+      >
+        <li>{t("help.touchKeyboard")}</li>
         <li>
           {tr(
-            'Кисть ставит выбранную в палитре пчёлку с параметрами «★ Подарочная» и «Мутация». Выбор открывает редактор слота: подарочность, группа мутации, очистка. Ластик или правая кнопка мыши очищают ячейку.',
-            'Brush places the palette bee with the “★ Gifted” and “Mutation” settings. Select opens the slot editor: gifted status, mutation group, clear. Eraser or right-click clears a cell.',
+            "Кисть ставит выбранную в палитре пчёлку с параметрами «★ Подарочная» и «Мутация». Выбор открывает редактор слота: подарочность, группа мутации, очистка. Ластик или правая кнопка мыши очищают ячейку.",
+            "Brush places the palette bee with the “★ Gifted” and “Mutation” settings. Select opens the slot editor: gifted status, mutation group, clear. Eraser or right-click clears a cell.",
           )}
         </li>
         <li>
           {tr(
-            'Перетаскивание: пчёлку из ячейки можно перенести на другую ячейку того же хайва (обмен) или из палитры на ячейку; из текущего хайва в целевой — копирование.',
-            'Drag and drop: move a bee between cells of the same hive to swap them, drag from the palette onto a cell, or drag from current to target to copy.',
+            "Перетаскивание: пчёлку из ячейки можно перенести на другую ячейку того же хайва (обмен) или из палитры на ячейку; из текущего хайва в целевой — копирование.",
+            "Drag and drop: move a bee between cells of the same hive to swap them, drag from the palette onto a cell, or drag from current to target to copy.",
           )}
         </li>
-        <li>{t('help.unifiedUndo')}</li>
+        <li>{t("help.unifiedUndo")}</li>
         <li>
           {tr(
-            '«★ Одарить всех» отмечает все заполненные слоты подарочными (повторное нажатие снимает отметку).',
-            '“★ Gift all” marks every filled slot as gifted (press again to remove the mark).',
+            "«★ Одарить всех» отмечает все заполненные слоты подарочными (повторное нажатие снимает отметку).",
+            "“★ Gift all” marks every filled slot as gifted (press again to remove the mark).",
           )}
         </li>
         <li>
           {tr(
-            'Кнопка Natro открывает окно импорта и экспорта списка пчёл (JSON Natro, простой JSON или строки вида «16 Vector»). Natro хранит только количество и один флаг подарочности на вид: позиции слотов, мутации и смешанные обычные/подарочные виды не сохраняются точно — окно предупреждает об этом.',
-            'The Natro button opens the bee-list import/export dialog (Natro JSON, plain JSON or lines like “16 Vector”). Natro stores only counts and one gifted flag per species: slot positions, mutations and species mixing normal and gifted bees cannot be represented exactly — the dialog warns about this.',
+            "Кнопка Natro открывает окно импорта и экспорта списка пчёл (JSON Natro, простой JSON или строки вида «16 Vector»). Natro хранит только количество и один флаг подарочности на вид: позиции слотов, мутации и смешанные обычные/подарочные виды не сохраняются точно — окно предупреждает об этом.",
+            "The Natro button opens the bee-list import/export dialog (Natro JSON, plain JSON or lines like “16 Vector”). Natro stores only counts and one gifted flag per species: slot positions, mutations and species mixing normal and gifted bees cannot be represented exactly — the dialog warns about this.",
           )}
         </li>
       </ul>
     </section>
 
     <section class="panel-card rounded-card flex flex-col gap-2 p-4">
-      <div class="grid size-[38px] place-items-center rounded-control border border-gold/40 bg-panel-2 text-gold">
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+      <div
+        class="rounded-control border-gold/40 bg-panel-2 text-gold grid size-[38px] place-items-center border"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path
+            d="M12 2v3m0 14v3M2 12h3m14 0h3"
+          />
         </svg>
       </div>
-      <h3 class="font-display text-[15.5px]">{t('help.targetAndCombos')}</h3>
-      <p class="text-[13.5px] leading-[1.55] text-muted">
+      <h3 class="font-display text-[15.5px]">{t("help.targetAndCombos")}</h3>
+      <p class="text-muted text-[13.5px] leading-[1.55]">
         {tr(
-          'Цель можно собрать вручную, загрузить скриншотом, импортировать из Natro Macro, скопировать из текущего («↑ Взять из текущего») или добавить фигуры из каталога кнопкой «+ В цель». Позицию для фигуры HiveSwap выбирает автоматически.',
-          'Build the target by hand, upload a screenshot, import from Natro Macro, copy the current hive (“↑ Take from current”), or stamp shapes from the catalog with “+ To target”. HiveSwap picks the placement automatically.',
+          "Цель можно собрать вручную, загрузить скриншотом, импортировать из Natro Macro, скопировать из текущего («↑ Взять из текущего») или добавить фигуры из каталога кнопкой «+ В цель». Позицию для фигуры HiveSwap выбирает автоматически.",
+          "Build the target by hand, upload a screenshot, import from Natro Macro, copy the current hive (“↑ Take from current”), or stamp shapes from the catalog with “+ To target”. HiveSwap picks the placement automatically.",
         )}
       </p>
-      <p class="text-[13.5px] leading-[1.55] text-muted">
+      <p class="text-muted text-[13.5px] leading-[1.55]">
         {tr(
-          'Фильтр «Собираются из моих пчёл» учитывает подарочность, мутации и размер хайва. Кнопка «Комбо из моих пчёл» открывает каталог только с фигурами из уже имеющихся пчёл. Если наборы различаются, панель плана перечисляет недостающих и лишних пчёл.',
-          'The “Buildable from my bees” filter takes gifted status, mutations and hive size into account. “Combos from my bees” opens the catalog pre-filtered to shapes built from your existing bees. If the bee sets differ, the plan panel lists what is missing and extra.',
+          "Фильтр «Собираются из моих пчёл» учитывает подарочность, мутации и размер хайва. Кнопка «Комбо из моих пчёл» открывает каталог только с фигурами из уже имеющихся пчёл. Если наборы различаются, панель плана перечисляет недостающих и лишних пчёл.",
+          "The “Buildable from my bees” filter takes gifted status, mutations and hive size into account. “Combos from my bees” opens the catalog pre-filtered to shapes built from your existing bees. If the bee sets differ, the plan panel lists what is missing and extra.",
         )}
       </p>
-      <p class="text-[13.5px] leading-[1.55] text-muted">
+      <p class="text-muted text-[13.5px] leading-[1.55]">
         {tr(
-          'Наведение или фокус на шаге плана подсвечивает два слота на обоих хайвах буквами A и B и стрелкой обмена.',
-          'Hovering or focusing a plan step highlights its two slots on both hives with letters A and B and an exchange arrow.',
+          "Наведение или фокус на шаге плана подсвечивает два слота на обоих хайвах буквами A и B и стрелкой обмена.",
+          "Hovering or focusing a plan step highlights its two slots on both hives with letters A and B and an exchange arrow.",
         )}
       </p>
     </section>
   </div>
 
-  <div class="rounded-card border border-dashed border-line bg-panel flex flex-col gap-1.5 p-4">
-    <h3 class="font-display text-sm">{t('help.slotNumbering')}</h3>
-    <p class="max-w-[1050px] text-[13px] leading-[1.55] text-muted">
+  <div
+    class="rounded-card border-line bg-panel flex flex-col gap-1.5 border border-dashed p-4"
+  >
+    <h3 class="font-display text-sm">{t("help.slotNumbering")}</h3>
+    <p class="text-muted max-w-[1050px] text-[13px] leading-[1.55]">
       {tr(
-        'Слоты нумеруются снизу вверх, слева направо: слот 1 — нижний левый, слот 5 — нижний правый, слот 50 — верхний правый (при 50 слотах). В игре номера не видны — ориентируйтесь на подсветку хайва и координаты «столбец / ряд» в подсказках к шагам.',
-        'Slots are numbered bottom-up, left to right: slot 1 is bottom-left, slot 5 is bottom-right, slot 50 is top-right (with 50 slots). The game does not show these numbers — rely on the highlighted hives and the “column / row” coordinates in step tooltips.',
+        "Слоты нумеруются снизу вверх, слева направо: слот 1 — нижний левый, слот 5 — нижний правый, слот 50 — верхний правый (при 50 слотах). В игре номера не видны — ориентируйтесь на подсветку хайва и координаты «столбец / ряд» в подсказках к шагам.",
+        "Slots are numbered bottom-up, left to right: slot 1 is bottom-left, slot 5 is bottom-right, slot 50 is top-right (with 50 slots). The game does not show these numbers — rely on the highlighted hives and the “column / row” coordinates in step tooltips.",
       )}
     </p>
-    <h3 class="font-display text-sm mt-2">{t('help.dataAndCredits')}</h3>
-    <p class="max-w-[1050px] text-[13px] leading-[1.55] text-muted">
+    <h3 class="font-display mt-2 text-sm">{t("help.dataAndCredits")}</h3>
+    <p class="text-muted max-w-[1050px] text-[13px] leading-[1.55]">
       {tr(
-        'Данные комбо и иконки пчёл — BSS Tools (обновление Hive Combos от 25 декабря 2026). Формат списка пчёл — Natro Macro (Hive Tools). Интерфейс: RU / EN, язык по умолчанию берётся из браузера. HiveSwap — неофициальный фанатский инструмент, не связан с Onett, Roblox, BSS Tools или Natro Macro. Всё считается в браузере; хайвы хранятся в localStorage, скриншоты никуда не загружаются.',
-        'Combo data and bee icons come from BSS Tools (December 25, 2026 Hive Combos update). The bee list format follows Natro Macro (Hive Tools). Interface: RU / EN, default language from browser settings. HiveSwap is an unofficial fan tool, not affiliated with Onett, Roblox, BSS Tools or Natro Macro. Everything runs in the browser; hives are stored in localStorage and screenshots are never uploaded.',
+        "Данные комбо и иконки пчёл — BSS Tools (обновление Hive Combos от 25 декабря 2026). Формат списка пчёл — Natro Macro (Hive Tools). Интерфейс: RU / EN, язык по умолчанию берётся из браузера. HiveSwap — неофициальный фанатский инструмент, не связан с Onett, Roblox, BSS Tools или Natro Macro. Всё считается в браузере; хайвы хранятся в localStorage, скриншоты никуда не загружаются.",
+        "Combo data and bee icons come from BSS Tools (December 25, 2026 Hive Combos update). The bee list format follows Natro Macro (Hive Tools). Interface: RU / EN, default language from browser settings. HiveSwap is an unofficial fan tool, not affiliated with Onett, Roblox, BSS Tools or Natro Macro. Everything runs in the browser; hives are stored in localStorage and screenshots are never uploaded.",
       )}
     </p>
   </div>
