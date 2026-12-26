@@ -656,3 +656,218 @@ for exactly this reason — no element restyles beyond §7/§3 basics.
 - [ ] All interactive controls ≥44px on touch (§6 coarse-pointer rule).
 - [ ] Modals: shared shell §5.6, 44px close, `animate-modal-in/backdrop-in`.
 - [ ] Empty states carry the three CTAs (§5.8) in priority order.
+---
+
+## 11. Anti-slop amendments (2026-12-26)
+
+Second designer pass. **Token and utility names are unchanged** — component
+lanes keep coding against '--color-*', '--font-*', '--radius-*',
+'--shadow-*', '--animate-*' and 'panel-card' / 'chip' / 'bee-tile' /
+'hex-clip' / 'eyebrow' / 'hex-texture'. Only **values and recipes** moved.
+Where this section conflicts with §§1–10 (body gradients §2, shadow table
+§3, 'panel-card' gradient §4, plan-hero gradient §5.4, radii values §3),
+**this section and the current 'app.css' values win.** The earlier text is
+kept as history; do not build new work to it.
+
+Goal: kill the generic dark-violet SaaS look of the first pass. The app now
+reads as a warm, flat, dense pro tool whose colour lives in the bees, hex
+frames and rarity data — not in the chrome.
+
+### What changed, in one paragraph
+
+Surfaces went from violet-tinted ('#1a1328' family) to warm near-black
+neutrals (brown-charcoal). Violet left the chrome entirely: it now appears
+only where data calls for it (mutation badges, lilac/mythic rarity). Honey
+gold is a restrained accent — solid fills, focus, active borders, data
+glows — never a background wash or gradient. Panels are flat colour + a
+1px line; the nine-token shadow stack collapsed to three elevation levels.
+The only texture is a faint honeycomb ('hex-texture', 3% stroke) on the
+body and empty states. Radii tightened a notch, display sizes capped
+tighter with '-0.02em' tracking.
+
+### Palette before → after
+
+| Token | Before (pass 1) | After (this pass) | Job now |
+|---|---|---|---|
+| '--color-bg' | '#0c0813' | '#12100e' | App base (warm near-black) |
+| '--color-bg-2' | '#130d1f' | '#1a1714' | Deep stop / surrounds |
+| '--color-ink' | '#05030a' | '#0a0807' | Backdrop at 80% |
+| '--color-panel' | '#1a1328' | '#1f1a16' | Default flat panel fill ('panel-card') |
+| '--color-panel-2' | '#211834' | '#28231e' | Raised/sub-panel fill |
+| '--color-panel-3' | '#2a2042' | '#332c25' | Hover/raised tint inside panels |
+| '--color-input' | '#0f0a1a' | '#171310' | Input fill (sunk vs panel) |
+| '--color-line' | 'rgba(255,220,140,.13)' | 'rgba(243,214,160,.13)' | 1px warm card borders |
+| '--color-line-2' | 'rgba(255,255,255,.08)' | 'rgba(244,238,227,.09)' | Inner borders, dividers |
+| '--color-line-strong' | 'rgba(255,210,120,.26)' | 'rgba(247,200,110,.28)' | Dock/modal borders, hover borders |
+| '--color-text' | '#f5efe2' | '#f4eee3' | Body text |
+| '--color-text-bright' | '#fff8ea' | '#fbf7ee' | Headings |
+| '--color-muted' | '#a99dbb' (lavender) | '#bcae94' (warm taupe) | Secondary text — **≥4.5:1, see ratios** |
+| '--color-faint' | '#9a8fb0' | '#ab9c83' | Tertiary hints |
+| '--color-placeholder' | '#b8acd6' | '#d0c0a2' | Placeholders — **≥7:1 on panel** |
+| '--color-gold' | '#ffc83d' | '#f7be3d' | Primary *solid* fill, focus, active border |
+| '--color-gold-2' | '#ff9f2e' | '#ee9a2c' | Deep gold stop (data/frame contexts) |
+| '--color-gold-deep' | '#f3a71f' | '#e79a1d' | Pressed/active gold |
+| '--color-gold-ink' | '#251600' | '#241500' | Text on gold fills |
+| '--color-eyebrow' | '#d9b96f' | '#d4af5e' | Eyebrow labels |
+| '--color-violet' | '#7c5cff' (chrome accent) | '#8a6fe8' | **Mythic/lilac rarity + mutation data only** |
+| '--color-violet-2' | '#8b7bff' | '#9c86f2' | Same data-only job |
+| '--color-violet-soft' | '#d6c8ff' | '#d9ceff' | Mutation badge text on dark |
+
+Unchanged on purpose (they are data/status colours, not chrome): semantic
+'green/rose/danger/hazard/cyan' families and their '*-soft' tints,
+'hint-a/hint-b', 'natro/natro-soft', hex-frame golds ('frame-*',
+'frame-empty-*'), 'bee-tile-a/b', 'gold-soft', 'gold-pale'. Rarity colours
+(bronze/white/yellow/aqua/lilac/green, bee blue/red) stay inline data
+colours (§2) — they belong to hex cells and badges, never to surfaces.
+
+Rules that follow from the table:
+
+- **No violet chrome.** No violet panels, borders, gradients, active-tab
+  tints or "current hive" accents. Current/target hive (or any selection
+  state) is told apart by the 1px gold line / 'gold' fill and text labels.
+  The old "combos from my bees" violet banner recipe (§5.5) becomes a
+  flat 'panel-2' surface with a 'line-strong' border and a lilac
+  (violet-soft) *text* accent only.
+- **No gold washes.** No radial/linear gold (or violet, or ember)
+  background blobs anywhere — body included. Gold appears as solid fills,
+  1px borders, small text, dots and data glows. The §2 gradient recipes
+  (primary-button gradient, active-tab gradient, plan-hero/plan-number
+  gradient text, drag-strip gradient) are **superseded**: buttons and tabs
+  are flat solids (recipes below); the plan hero number is solid
+  'text-gold-soft' (or 'text-gold'), no 'bg-clip-text' gradient. Hex-frame
+  and bee-cell gradients in SVG/cell data are data rendering, not chrome,
+  and stay.
+- **Flat + 1px lines.** 'panel-card' is now 'background-color: panel' +
+  'border: 1px solid line' + 'shadow-panel' (= none). Depth comes from
+  fill steps ('panel' → 'panel-2' → 'panel-3', 'input' sunk darker) and
+  lines, not from inset highlights or shadow stacks.
+
+### Shadows: nine tokens → three elevation levels
+
+All names kept; values remapped. L1 *flat* = 'none'; L2 *raised* =
+'0 8px 24px rgba(0,0,0,.38)'; L3 *modal* = '0 16px 48px rgba(0,0,0,.52)'.
+
+| Token | Before | After | Level |
+|---|---|---|---|
+| '--shadow-panel' | '0 20px 55px …, inset …' | 'none' | L1 |
+| '--shadow-panel-raised' | '0 20px 55px …' at .42 | '0 8px 24px rgba(0,0,0,.38)' | L2 |
+| '--shadow-pop' | '0 30px 90px rgba(0,0,0,.62)' | '0 16px 48px rgba(0,0,0,.52)' | L3 |
+| '--shadow-toast' | '0 14px 40px rgba(0,0,0,.5)' | '0 8px 24px rgba(0,0,0,.38)' | L2 |
+| '--shadow-dock' | '0 -16px 44px rgba(0,0,0,.5)' | '0 -8px 24px rgba(0,0,0,.38)' | L2 reversed |
+| '--shadow-gold' | gold glow + inset highlight | 'none' | L1 (cut) |
+| '--shadow-gold-sm' | gold glow | 'none' | L1 (cut) |
+| '--shadow-gold-glow' | ring + '0 16px 40px …' stack | '0 0 0 1px rgba(247,190,61,.30)' | ring only* |
+| '--shadow-hex-gifted' | '0 0 6px rgba(255,200,60,.55)' | '0 0 6px rgba(247,190,61,.45)' | data glow* |
+
+Cut list: both panel inset highlights, both gold button/tab glows, the
+'gold-glow' drop stack, and the oversized pop/dock/toast blurs. *'gold-glow'
+(surviving as a 1px selection ring for highlighted cards) and 'hex-gifted'
+(a data glow on gifted cells) are not elevation levels and don't count
+toward the three.
+
+### Honeycomb texture ('hex-texture' utility)
+
+New '@utility hex-texture' in 'app.css': a pointy-top honeycomb SVG
+data-URI (tile 31.177×54px, 1px honey stroke at **3% opacity**, no fill).
+It must be '@utility' — not a plain class — to survive as a composable
+Tailwind v4 utility in markup. The 'body' base rule carries the same
+pattern inline (keep the two in sync). Use ONLY on: the page body (already)
+and empty-state surfaces (e.g. an empty plan panel / no-results block,
+applied to the empty container, not to cards with text density). Never on
+content panels, modals, the dock, or anywhere text sits directly on it —
+at 3% it is atmosphere, and it must stay boring enough to ignore.
+
+### Typography tightening
+
+- Tokens: hero 'clamp(23px,2.4vw,33px)'/1.08/'-0.02em'; section
+  'clamp(21px,2.2vw,28px)'/1.12/'-0.015em'; plan number 44px
+  (was 46px). Base 'h1–h4' letter-spacing is now '-0.02em'.
+- Unbounded stays display-only (headings, brand, plan number, stat
+  numbers). Never set body/UI text in Unbounded, and never letterspace it
+  positively — tight or normal only.
+- Manrope base stays **14px / 1.45**; density comes from the 4px rhythm
+  below, not from shrinking text.
+- **Tabular numbers:** apply 'tabular-nums' wherever digits align or tick:
+  slot numbers, step numbers, scores/counts, plan hero/stat numbers,
+  palette counts, review positions. It costs nothing and stops jitter.
+
+### Density (4px rhythm, tightened padding)
+
+- Spacing stays on the Tailwind 4px scale; no new spacing tokens.
+- Panel padding scale tightens: **12px default** ('p-3') for panels/cards,
+  **16px** ('p-4') only for the big spacious surfaces (plan panel, modal
+  body at desktop). This supersedes the §3/§5 'p-[15px]' / 'px-5' card
+  defaults — don't reintroduce 15px/22px one-off paddings. Page gutter
+  'px-4' (12px <md), page 'py-4'. Internal gaps: 4/8/12px steps.
+- Radii tightened (names unchanged): panel/modal 22→**18px**, card
+  18→**14px**, control 12→**10px**, chip stays pill. 'rounded-panel' etc.
+  in existing markup pick the new values up automatically.
+
+### Button & chip recipes (flat, no gradients)
+
+Supersede the §5.1 gradient recipes. Hover = border and/or brightness
+shift only — no shadow, no translate lift, no gradient swap. Active
+(pressed/selected) state must read at a glance without motion.
+
+| Recipe | Fill / border / text | Hover | Active / selected | Disabled |
+|---|---|---|---|---|
+| Primary | 'bg-gold border-gold text-gold-ink font-extrabold' | 'hover:brightness-105' | 'active:brightness-95' | 'disabled:opacity-45' (keep fill) |
+| Ghost / secondary | 'border-line-2 text-text' on transparent/'bg-panel-2' | 'hover:border-line-strong hover:text-text-bright' | 'active:bg-panel-3' | 'disabled:opacity-45' |
+| Danger ghost | 'border-rose/40 text-rose-soft' flat | 'hover:border-rose' | 'active:bg-rose/10' | 'disabled:opacity-45' |
+| Natro | 'border-natro/50 text-natro-soft' flat (data hue, hint family) | 'hover:border-natro hover:brightness-110' | 'active:bg-natro/15' | 'disabled:opacity-45' |
+| Chip (utility + markup) | chip base in 'app.css' | 'hover:border-line-strong hover:text-text' (in utility) | 'data-[active=true]:border-gold/60 data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft' | 'disabled:opacity-45' (in utility) |
+| Toggle/segmented option | ghost fill + 'line-2' border | 'hover:border-line-strong' | selected = **solid** 'bg-gold text-gold-ink border-gold' (not a pale tint wash) | 'disabled:opacity-45' |
+
+Keep 1px borders on every button/chip (flat fill alone reads as a blob on
+'panel-2'); keep 'focus-visible' gold outline from base. Small sizes
+('-sm') change padding/font only — never add a shadow or gradient to make
+them feel "primary".
+
+### Iconography
+
+- Icons are **inline stroke SVG only**: stroke='currentColor',
+  stroke-width 1.5–2, 24×24 viewBox, fill='none' (except tiny solid
+  dots/stars that are data marks). Sizing via 'size-*' classes in markup.
+- **No emoji as icons** anywhere. Bee faces are bee artwork ('bee-tile'
+  imgs), not emoji.
+- The typographic state marks already in the spec — ✓ / ! / ✕ status,
+  ★ gifted, hint A/B letters — are text glyphs paired with colour +
+  label (§1 "state is never colour alone"), not icons; they stay. Anything
+  new that needs a pictogram gets an inline SVG.
+
+### Motion
+
+Tokens kept, easing calmed. There is **no bouncy/overshoot easing**
+anywhere: entrances are 'ease-out' with short travel (toast −4px, modal
+6px, sheet 12px — no scale bounce). Pulses are **subtle opacity only**:
+'hint-pulse' (1.2s alternate, .72→1), 'hl-pulse' (.78→1), 'pulse-dot'
+(1→.45 alternate) — the old glow-breathing drop-shadows and the expanding
+dot ring are gone. Hint/highlight state must still read with animation
+fully off (reduced-motion base layer, §7): opacity pulsing is decoration;
+the ring/badge/letter carries the state. Hover lifts ('hover:-translate-y')
+are dropped — hover is border/brightness only (above).
+
+### Contrast (recomputed for changed text colours)
+
+WCAG relative-luminance ratios on the new warm panels. Floors: normal
+text ≥4.5:1 (checked on the darkest panel a colour sits on, 'panel-2'),
+placeholders ≥7:1 on 'panel'. All changed text colours pass with margin.
+
+| Pair | On 'panel #1f1a16' | On 'panel-2 #28231e' |
+|---|---|---|
+| 'text #f4eee3' | 14.94:1 | 13.48:1 |
+| 'text-bright #fbf7ee' | 16.13:1 | 14.56:1 |
+| 'muted #bcae94' | 7.90:1 | 7.13:1 |
+| 'faint #ab9c83' | 6.42:1 | 5.79:1 |
+| 'placeholder #d0c0a2' | **9.64:1** | 8.70:1 |
+| 'eyebrow #d4af5e' | 8.29:1 | 7.48:1 |
+| 'gold #f7be3d' (as text) | 10.17:1 | 9.18:1 |
+| 'gold-soft #ffe6a6' | 14.06:1 | 12.69:1 |
+| 'gold-pale #ffd970' | 12.66:1 | 11.42:1 |
+| 'violet-soft #d9ceff' | 11.68:1 | 10.54:1 |
+| 'gold-ink #241500' on solid 'gold #f7be3d' | 10.48:1 | — |
+
+Placeholder sits on 'input #171310' (darker than panel), so its effective
+ratio is higher than the panel figure. Unchanged '*-soft' status tints all
+remain ≥9:1 on the new panels. Rule unchanged from §7: if a new text
+colour fails 4.5:1 on 'panel-2', lighten it — don't shrink it.
