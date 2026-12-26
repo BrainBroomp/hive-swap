@@ -89,14 +89,18 @@ export function computeHiveStats(cells: readonly Cell[]): HiveStats {
   };
 }
 
+/** Same dominant-color rule as server/server.ts hiveColor (keeps local/remote results consistent). */
 function matchesColor(h: PublicHive, color: NonNullable<HiveFilter['color']>): boolean {
-  const { redCount, blueCount } = h.stats;
-  if (color === 'colorless') return redCount === 0 && blueCount === 0;
-  if (color === 'mixed') {
-    const balance = Math.max(2, Math.floor(h.size * 0.15));
-    return redCount > 0 && blueCount > 0 && Math.abs(redCount - blueCount) <= balance;
-  }
-  return color === 'red' ? redCount > blueCount : blueCount > redCount;
+  const ranked = Object.entries({
+    red: h.stats.redCount,
+    blue: h.stats.blueCount,
+    colorless: h.stats.colorlessCount,
+  }).sort((a, b) => b[1] - a[1]);
+  const [top, second] = ranked;
+  const derived = !top || top[1] === 0 || second[1] >= top[1] * 0.8
+    ? 'mixed'
+    : top[0];
+  return derived === color;
 }
 
 /** Pure filter + sort; also used defensively on HttpApi responses. */

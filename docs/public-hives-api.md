@@ -60,9 +60,9 @@ Errors return `{ error: string }` with HTTP 400 / 404 / 429.
 ### Filter semantics
 
 - `size` may be repeated for multiple sizes (client sends one `size` per selected chip).
-- `color`: `red` = more red than blue bees; `blue` = more blue than red;
-  `colorless` = no red or blue bees; `mixed` = both red and blue present and
-  balanced within `max(2, floor(size * 0.15))`.
+- `color`: dominant color among red/blue/colorless bees when the top count
+  exceeds the runner-up by more than 20% (`second < top * 0.8`); otherwise
+  `mixed` (same rule as `server/server.ts` `hiveColor`).
 - `bee`: exact species id present in `cells` (the UI offers a contains-search select).
 - `giftedOnly=1`: `stats.giftedCount > 0`.
 - `mutation`: exact mutation group present in `stats.mutationGroups`.

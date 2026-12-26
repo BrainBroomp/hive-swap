@@ -79,7 +79,7 @@ describe('applyHiveFilter', () => {
   const c = hive({
     id: 'c', name: 'Mixed colorless', likes: 10, dislikes: 9,
     createdAt: '2026-12-02T00:00:00.000Z',
-    cells: [bee('Rad'), bee('Cool'), bee('Basic'), bee('Hasty')],
+    cells: [bee('Rad'), bee('Cool'), bee('Rad'), bee('Cool')],
   });
   const d = hive({
     id: 'd', name: 'Colorless worker hive', likes: 0, dislikes: 0,
