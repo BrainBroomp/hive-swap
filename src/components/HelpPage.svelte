@@ -205,7 +205,7 @@
             <span class="text-muted mt-0.5 block text-[11.5px]"
               >{tr(
                 "Биквипы закрывают морды пчёл и мешают распознаванию.",
-                "Bequips cover bee faces and make recognition guess wrong.",
+                "Beequips cover bee faces and make recognition guess wrong.",
               )}</span
             >
           </span>

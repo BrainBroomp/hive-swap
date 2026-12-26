@@ -587,14 +587,17 @@
 
   const btnBase =
     "inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-150 hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3]";
+  const btnPrimary =
+    btnBase + " border-gold bg-gold text-gold-ink hover:not-disabled:brightness-105";
   const btnGhost =
     btnBase +
-    " border-line-2 bg-white/[0.045] text-[#e8ddf2] hover:not-disabled:bg-white/10 hover:not-disabled:border-gold/30";
+    " border-line-2 bg-panel-2 text-text hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright";
   const btnDangerGhost =
-    btnGhost + " text-rose-soft hover:not-disabled:border-rose/50";
-  const btnSm = " px-[11px] py-1.5 text-[12.5px] rounded-[10px]";
+    btnBase +
+    " border-rose/40 text-rose-soft hover:not-disabled:border-rose";
+  const btnSm = " px-[11px] py-1.5 text-[12.5px] rounded-[10px] [@media(pointer:coarse)]:min-h-11";
   const iconBtn =
-    "grid place-items-center size-8 rounded-[10px] border border-line-2 bg-white/[0.04] text-[#e8ddf2] hover:not-disabled:bg-white/10 hover:not-disabled:border-gold/35 disabled:opacity-35";
+    "grid place-items-center size-11 md:size-8 rounded-[10px] border border-line-2 bg-panel-2 text-muted hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright disabled:opacity-35";
   const toastDot: Record<"info" | "warn" | "error", string> = {
     info: "bg-cyan text-cyan",
     warn: "bg-hazard text-hazard",
@@ -604,10 +607,10 @@
 
 <div class="font-body text-text min-h-screen">
   <header
-    class="border-line sticky top-0 z-[300] border-b bg-[#0c0814]/82 backdrop-blur-[18px] backdrop-saturate-[1.4]"
+    class="border-line sticky top-0 z-[300] border-b bg-bg"
   >
     <div
-      class="max-xs:flex-wrap mx-auto flex min-h-[66px] max-w-[1600px] flex-wrap items-center gap-x-[22px] gap-y-2 px-[22px] py-2 max-md:flex-nowrap max-md:gap-x-3.5 max-md:px-3.5"
+      class="max-xs:flex-wrap mx-auto flex min-h-[66px] max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 max-md:flex-nowrap max-md:gap-x-3.5 max-md:px-3"
     >
       <button
         type="button"
@@ -616,16 +619,16 @@
         title={t("app.home")}
       >
         <span
-          class="grid place-items-center [filter:drop-shadow(0_4px_10px_rgba(255,180,40,.35))]"
+          class="grid place-items-center"
           aria-hidden="true"
         >
           <svg viewBox="0 0 64 64" width="38" height="38">
-            <path d="M16 6h32l14 26-14 26H16L2 32z" fill="#ffc83d" />
-            <path d="M16 11h32l11.5 21L48 53H16L4.5 32z" fill="#17100a" />
+            <path d="M16 6h32l14 26-14 26H16L2 32z" fill="var(--color-gold)" />
+            <path d="M16 11h32l11.5 21L48 53H16L4.5 32z" fill="var(--color-bg)" />
             <path
               d="M22 25h16l-5-5m9 19H26l5 5"
               fill="none"
-              stroke="#ffc83d"
+              stroke="var(--color-gold)"
               stroke-width="5"
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -645,7 +648,7 @@
       </button>
 
       <div
-        class="border-line-2 max-xs:order-3 max-xs:w-full inline-flex gap-1 rounded-[14px] border bg-white/[0.04] p-1"
+        class="border-line-2 max-xs:order-3 max-xs:w-full inline-flex gap-1 rounded-[14px] border bg-panel-2 p-1"
         aria-label={t("app.sections")}
         role="tablist"
       >
@@ -656,7 +659,7 @@
             role="tab"
             aria-selected={tab === tb}
             data-active={tab === tb}
-            class="text-muted hover:text-text data-[active=true]:text-gold-ink data-[active=true]:shadow-gold-sm max-xs:flex-1 max-xs:justify-center inline-flex items-center gap-1.5 rounded-[10px] border-0 bg-transparent px-[15px] py-2 text-[13.5px] font-bold transition hover:bg-white/5 data-[active=true]:bg-[linear-gradient(180deg,#ffd65a,#f3a71f)]"
+            class="text-muted hover:text-text data-[active=true]:text-gold-ink max-xs:flex-1 max-xs:justify-center inline-flex items-center gap-1.5 rounded-[10px] border-0 bg-transparent px-[15px] py-2 text-[13.5px] font-bold transition hover:bg-white/5 max-md:min-h-11 data-[active=true]:bg-gold"
             onclick={() => (tb === "combos" ? openCatalog() : switchTab(tb))}
             onkeydown={(e) => onTabKeydown(e, i)}
           >
@@ -679,7 +682,7 @@
       >
         <button
           type="button"
-          class="text-muted data-[active=true]:text-gold-ink rounded-lg px-[9px] py-[5px] text-xs font-bold data-[active=true]:bg-[linear-gradient(180deg,#ffd65a,#f3a71f)]"
+          class="text-muted data-[active=true]:text-gold-ink rounded-lg px-[9px] py-[5px] text-xs font-bold max-md:min-h-11 data-[active=true]:bg-gold"
           data-active={i18n.lang === "en"}
           aria-pressed={i18n.lang === "en"}
           onclick={() => setLang("en")}
@@ -689,7 +692,7 @@
         </button>
         <button
           type="button"
-          class="text-muted data-[active=true]:text-gold-ink rounded-lg px-[9px] py-[5px] text-xs font-bold data-[active=true]:bg-[linear-gradient(180deg,#ffd65a,#f3a71f)]"
+          class="text-muted data-[active=true]:text-gold-ink rounded-lg px-[9px] py-[5px] text-xs font-bold max-md:min-h-11 data-[active=true]:bg-gold"
           data-active={i18n.lang === "ru"}
           aria-pressed={i18n.lang === "ru"}
           onclick={() => setLang("ru")}
@@ -717,7 +720,7 @@
 
   <main class="pb-[var(--dock-h)]">
     {#if tab === "planner"}
-      <div class="mx-auto max-w-[1560px] px-[22px] pt-5 pb-6 max-md:px-3">
+      <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0 flex-1">
             <div class="eyebrow">{t("app.eyebrow")}</div>
@@ -726,17 +729,17 @@
             >
               {#if i18n.lang === "ru"}
                 Минимум свапов до <span
-                  class="bg-[linear-gradient(95deg,#ffe68f,#ffbe36_45%,#ff8e3c)] bg-clip-text text-transparent"
+                  class="text-gold"
                   >нужного хайва</span
                 >
               {:else}
                 Minimum swaps to <span
-                  class="bg-[linear-gradient(95deg,#ffe68f,#ffbe36_45%,#ff8e3c)] bg-clip-text text-transparent"
+                  class="text-gold"
                   >your target hive</span
                 >
               {/if}
             </h1>
-            <p class="mt-2 max-w-[690px] text-sm leading-[1.55] text-[#c9bdd9]">
+            <p class="mt-2 max-w-[690px] text-sm leading-[1.55] text-muted">
               {tr(
                 "Слева — ваш хайв, справа — цель. Загрузите скриншоты или соберите вручную: HiveSwap покажет, какие слоты поменять местами, сколько использований Слот-Сваппера нужно и какие Hive Combo загорятся.",
                 "Left is your hive, right is the target. Upload screenshots or build them by hand: HiveSwap shows which slots to swap, how many Slot-Swapper uses you need and which Hive Combos will light up.",
@@ -759,7 +762,7 @@
                 {#each HIVE_SIZES as s (s)}
                   <button
                     type="button"
-                    class="text-muted hover:text-text data-[active=true]:text-gold-ink data-[active=true]:shadow-gold-sm rounded-lg px-[11px] py-[5px] text-[12.5px] font-bold transition data-[active=true]:bg-[linear-gradient(180deg,#ffd45a,#f2a51f)]"
+                    class="text-muted hover:text-text data-[active=true]:text-gold-ink data-[active=true]:shadow-gold-sm rounded-lg px-[11px] py-[5px] text-[12.5px] font-bold transition max-md:min-h-11 data-[active=true]:bg-gold"
                     data-active={size === s}
                     aria-pressed={size === s}
                     onclick={() => changeSize(s)}
@@ -781,7 +784,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                class={btnGhost + btnSm}
+                class={btnPrimary + btnSm}
                 onclick={loadDemo}
                 title={tr(
                   "Загрузить готовый пример с комбо в цели",
@@ -807,7 +810,7 @@
 
               {#if confirmReset}
                 <div
-                  class="border-rose/50 bg-rose/10 inline-flex flex-wrap items-center gap-1.5 rounded-[10px] border px-2 py-1"
+                  class="border-rose/50 bg-panel-2 inline-flex flex-wrap items-center gap-1.5 rounded-[10px] border px-2 py-1"
                 >
                   <span class="text-rose-soft text-[12px] font-bold"
                     >{t("app.resetAll")}?</span
@@ -973,18 +976,16 @@
         </div>
 
         <div
-          class="border-line mt-3.5 rounded-2xl border border-dashed bg-white/[0.035] px-4 py-[11px] text-[13px] leading-[1.5] text-[#cdc1dc]"
+          class="border-line mt-3.5 rounded-card border border-dashed bg-panel px-4 py-[11px] text-[13px] leading-[1.5] text-muted"
         >
           {#if i18n.lang === "ru"}
-            💡 Целевой хайв можно собрать из комбо: откройте вкладку <b
+            Целевой хайв можно собрать из комбо: откройте вкладку <b
               class="text-gold-soft">«Комбо»</b
-            > и нажмите «+ В цель» у нужной фигуры — HiveSwap поставит её в лучшее
-            место. Или нажмите «↑ Взять из текущего» и переставьте пчёл.
+            > и нажмите «+ В цель» у нужной фигуры — HiveSwap поставит её в целевой хайв. Или нажмите «↑ Взять из текущего» и переставьте пчёл.
           {:else}
-            💡 You can build the target from combos: open the <b
+            You can build the target from combos: open the <b
               class="text-gold-soft">Combos</b
-            > tab and press “+ To target” on a shape — HiveSwap stamps it in the best
-            spot. Or press “↑ Take from current” and rearrange the bees.
+            > tab and press “+ To target” on a shape — HiveSwap stamps it into the target hive. Or press “↑ Take from current” and rearrange the bees.
           {/if}
         </div>
       </div>
@@ -1006,7 +1007,7 @@
         onDeselect={() => setSelected(null)}
       />
     {:else if tab === "combos"}
-      <div class="mx-auto max-w-[1560px] px-[22px] pt-5 pb-6 max-md:px-3">
+      <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
         <ComboCatalog
           {current}
           {target}
@@ -1023,7 +1024,7 @@
         />
       </div>
     {:else}
-      <div class="mx-auto max-w-[1560px] px-[22px] pt-5 pb-6 max-md:px-3">
+      <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
         <HelpPage
           onGoPlanner={() => switchTab("planner")}
           onGoCatalog={openCatalog}
@@ -1060,19 +1061,19 @@
   >
     {#each toasts as tm (tm.id)}
       <div
-        class="border-gold/30 text-text shadow-toast animate-toast-in pointer-events-auto flex items-start gap-2 rounded-[13px] border bg-[#160f24]/97 px-[13px] py-2.5 text-[13px] leading-[1.4]"
+        class="text-text shadow-toast animate-toast-in pointer-events-auto flex items-start gap-2 rounded-[13px] border bg-panel-2 px-[13px] py-2.5 text-[13px] leading-[1.4] {tm.kind === 'error' ? 'border-danger/50' : 'border-line'}"
         role={tm.kind === "error" ? "alert" : "status"}
       >
         <span
           class="mt-[5px] size-2 flex-none rounded-full {toastDot[
             tm.kind
-          ]} shadow-[0_0_8px_currentColor]"
+          ]} "
           aria-hidden="true"
         ></span>
         <span class="min-w-0 flex-1">{tm.msg}</span>
         <button
           type="button"
-          class="text-muted hover:text-text grid size-5 flex-none place-items-center rounded"
+          class="text-muted hover:text-text grid size-8 flex-none place-items-center rounded [@media(pointer:coarse)]:size-11"
           onclick={() => dismissToast(tm.id)}
           aria-label={t("action.clear")}
         >
