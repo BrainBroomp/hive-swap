@@ -41,7 +41,7 @@
 
   let {
     current,
-    target,
+    target: _target,
     size,
     activeCurrentCodes,
     activeTargetCodes,

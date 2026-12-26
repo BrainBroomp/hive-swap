@@ -58,7 +58,7 @@ describe("cloneCell / cloneCells", () => {
     expect(copy).toEqual(original);
     expect(copy).not.toBe(original);
     if (copy) copy.bee = "Basic";
-    expect(original.bee).toBe("Vector");
+    expect(original?.bee).toBe("Vector");
   });
 
   test("cloneCells pads short arrays to MAX_SIZE with nulls", () => {

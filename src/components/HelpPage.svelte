@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { i18n, t, tr } from "../lib/i18n.svelte";
+  import { t, tr } from "../lib/i18n.svelte";
 
   interface Props {
     onGoPlanner: () => void;

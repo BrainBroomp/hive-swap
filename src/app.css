@@ -41,8 +41,6 @@
   2026-12-26 anti-slop pass (see docs/redesign.md "Anti-slop amendments").
   Component lanes consume `--color-*` / `rounded-*` / `shadow-*` /
   `animate-*` utilities; nothing here uses legacy `--bg` etc.
-  Interim note: main.tsx imports styles.css (unlayered) before this file,
-  so unlayered legacy rules win over the layered base below until cutover.
 */
 @theme {
   /* Surfaces — warm near-black neutrals; violet is out of the chrome. */
@@ -128,7 +126,7 @@
 
   /*
     Project breakpoints replace Tailwind defaults on purpose — they are the
-    legacy styles.css thresholds, mobile-first (>=). Below `md` (861px) is
+    original theme thresholds, mobile-first (>=). Below `md` (861px) is
     the stacked/phone layout; below `sm` (700px) is compact phone.
     Legacy mapping: 1280px -> xl, 980px -> lg, 860px -> md, 520px -> xs.
   */
@@ -162,7 +160,7 @@
   --shadow-gold-glow: 0 0 0 1px rgba(247, 190, 61, 0.3);
   --shadow-hex-gifted: 0 0 6px rgba(247, 190, 61, 0.45);
 
-  /* Animations (hs- prefix avoids clashing with legacy styles.css keyframes). */
+  /* Animations (hs- prefix avoids clashing with utility keyframes). */
   --animate-hint-pulse: hs-hint-pulse 1.2s ease-in-out infinite alternate;
   --animate-hl-pulse: hs-hl-pulse 1.1s ease-in-out infinite alternate;
   --animate-toast-in: hs-toast-in 0.22s ease-out both;

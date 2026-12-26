@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from "svelte";
   import { MAX_SIZE } from "../lib/hive";
   import type { Cell } from "../lib/hive";
   import {
@@ -47,10 +46,6 @@
   const btnGhost =
     btnBase + " border-line-2 bg-panel-2 text-text hover:border-line-strong";
   const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-[10px]";
-  const btnNatro =
-    btnBase + " border-natro/50 text-natro-soft hover:border-natro";
-  const inputCls =
-    "rounded-control border border-line-2 bg-input px-3 py-2 text-[13px] text-text placeholder:text-placeholder outline-none focus:border-gold";
 
   type NatroTab = "import" | "export";
 

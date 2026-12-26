@@ -180,7 +180,7 @@
     return parts.join(', ');
   }
 
-  function cellTitle(idx: number, cell: Cell, lang: Lang): string {
+  function cellTitle(idx: number, cell: Cell, _lang: Lang): string {
     if (!cell) return tr(`Слот ${idx + 1} — пусто`, `Slot ${idx + 1} — empty`);
     const bee = BEE_BY_ID[cell.bee];
     const mut = cell.mutation ? MUTATION_BY_ID[cell.mutation] : undefined;

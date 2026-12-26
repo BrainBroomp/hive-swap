@@ -45,7 +45,6 @@
   let brush = $state<Brush>({ bee: null, gifted: false, mutation: null });
   let brushGifted = $state(false);
   let brushMutation = $state<string | null>(null);
-  let cellMutation = $state<string | null>(null);
   let selectedByHive = $state<{
     current: number | null;
     target: number | null;
@@ -114,7 +113,6 @@
       current: next?.hive === "current" ? next.idx : null,
       target: next?.hive === "target" ? next.idx : null,
     };
-    cellMutation = selectedCell?.mutation ?? null;
   }
 
   // ------------------------------------------------------------- navigation
@@ -291,7 +289,6 @@
     const { hive, idx } = selected;
     const cell = (hive === "current" ? current : target)[idx] ?? null;
     const next = updater(cell);
-    cellMutation = next?.mutation ?? null;
     hivesStore.dispatch({ type: "edit", hive, idx, cell: next });
   }
 
@@ -595,9 +592,6 @@
     " border-line-2 bg-white/[0.045] text-[#e8ddf2] hover:not-disabled:bg-white/10 hover:not-disabled:border-gold/30";
   const btnDangerGhost =
     btnGhost + " text-rose-soft hover:not-disabled:border-rose/50";
-  const btnPrimary =
-    btnBase +
-    " bg-[linear-gradient(180deg,#ffd65a,#f6aa22)] text-gold-ink shadow-gold hover:not-disabled:-translate-y-px";
   const btnSm = " px-[11px] py-1.5 text-[12.5px] rounded-[10px]";
   const iconBtn =
     "grid place-items-center size-8 rounded-[10px] border border-line-2 bg-white/[0.04] text-[#e8ddf2] hover:not-disabled:bg-white/10 hover:not-disabled:border-gold/35 disabled:opacity-35";

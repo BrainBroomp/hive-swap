@@ -1,11 +1,10 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
 export default defineConfig({
-  plugins: [svelte(), tailwindcss(), react(), viteSingleFile()],
+  plugins: [svelte(), tailwindcss(), viteSingleFile()],
   base: './',
   build: {
     target: 'es2022',

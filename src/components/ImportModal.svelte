@@ -28,7 +28,7 @@
     size: number;
     onClose: () => void;
     onApply: (cells: Cell[]) => void;
-    /** Kept for compatibility with the React caller; defaults to the toast store. */
+    /** Optional toast callback; defaults to the toast store. */
     onToast?: (text: string, kind?: ToastKind) => void;
   }
 
@@ -77,7 +77,6 @@
   let step = $state<Step>("upload");
   let img = $state.raw<HTMLImageElement | null>(null);
   let imgUrl = $state<string | null>(null);
-  let fileName = $state("");
   let grid = $state<GridParams | null>(null);
   let recs = $state<(CellRecognition | null)[]>(new Array(50).fill(null));
   let edited = $state<Cell[]>(emptyCells());
@@ -125,7 +124,6 @@
     step = "upload";
     img = null;
     imgUrl = null;
-    fileName = "";
     grid = null;
     recs = new Array(50).fill(null);
     edited = emptyCells();
@@ -208,7 +206,6 @@
       }
       img = image;
       imgUrl = url;
-      fileName = file.name || tr("скриншот из буфера", "clipboard screenshot");
       grid = autoDetectGrid(image, rows);
       recs = new Array(50).fill(null);
       edited = emptyCells();

@@ -26,7 +26,7 @@ export interface DemoCells {
  *
  * `swap` uses global slot indices: 0..49 = current hive, 50..99 = target hive
  * (see cellSlot / slotHive / slotIndex). This encodes the exact drag semantics
- * of the React app: same-hive drag swaps the two cells; cross-hive drag copies
+ * of the app: same-hive drag swaps the two cells; cross-hive drag copies
  * the source cell (a) into the destination slot (b) without touching the source.
  */
 export type HivesAction =
