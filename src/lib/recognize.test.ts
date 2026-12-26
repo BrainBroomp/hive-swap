@@ -2,8 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { cellCenter, hexPoints } from './hive';
 import fixturesJson from './recognize.fixtures.json';
 import {
+  BEE_IDS,
   COLOR_MID,
   COLOR_OK,
+  EM_MAX_DELTA,
+  EM_OK_SCORE,
+  OK_MARGIN,
+  OK_SCORE,
   EMPTY_COLOR_DEV_MAX,
   EMPTY_DARK_FRAC_MAX,
   EMPTY_EDGE_MAX,
@@ -457,6 +462,7 @@ function pastePatch(
   cy: number,
   ch: number,
   rowsRange?: [number, number],
+  alpha = 1,
 ): void {
   const srcSize = 0.72 * ch;
   const x0 = cx - srcSize / 2;
@@ -470,9 +476,9 @@ function pastePatch(
       if (tx < 0 || tx >= img.width || ty < 0 || ty >= img.height) continue;
       const o = (ty * img.width + tx) * 4;
       const s = (py * 32 + px) * 4;
-      img.data[o] = patch[s];
-      img.data[o + 1] = patch[s + 1];
-      img.data[o + 2] = patch[s + 2];
+      img.data[o] = img.data[o] * (1 - alpha) + patch[s] * alpha;
+      img.data[o + 1] = img.data[o + 1] * (1 - alpha) + patch[s + 1] * alpha;
+      img.data[o + 2] = img.data[o + 2] * (1 - alpha) + patch[s + 2] * alpha;
       img.data[o + 3] = 255;
     }
   }
@@ -749,6 +755,114 @@ function drawHexRing(
     }
   }
 }
+
+describe('hive-wide EM gating and pruned-score floor', () => {
+  test('pruned bees carry a floor below the lowest evaluated full score and never win argmax', () => {
+    const ch = 64;
+    const rows = 5;
+    const { img, grid } = hiveImage(rows, ch);
+    const p = patches.find((x) => x.bee === 'Honey' && x.src < 1000)!;
+    const { x, y } = cellCenter(7, rows, grid);
+    pastePatch(img, p.rgba, x, y, ch);
+    const r = recognizePatchCore(img, x, y, ch, templates);
+    const sc = r.scores!;
+    const evaluated = new Set(r.top.map((s) => s.bee));
+    const minEval = Math.min(...Array.from(evaluated).map((bee) => sc[BEE_IDS.indexOf(bee)]));
+    for (let b = 0; b < BEE_IDS.length; b++) {
+      if (!evaluated.has(BEE_IDS[b])) expect(sc[b]).toBeLessThanOrEqual(minEval - 0.0005);
+    }
+    const argmax = Array.from(sc).indexOf(Math.max(...sc));
+    expect(evaluated.has(BEE_IDS[argmax])).toBe(true);
+  });
+
+  test('patch-ok cells are frozen against a strongly skewed hive-wide prior', () => {
+    const ch = 64;
+    const rows = 5;
+    const size = rows * 5;
+    const { img, grid } = hiveImage(rows, ch);
+    const dominant = patches.find((x) => x.bee === 'Vector' && x.src < 1000)!;
+    const target = patches.find((x) => x.bee === 'Honey' && x.src < 1000)!;
+    const frozenIdx = 12;
+    for (let i = 0; i < size; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      pastePatch(img, (i === frozenIdx ? target : dominant).rgba, x, y, ch);
+    }
+    const { x, y } = cellCenter(frozenIdx, rows, grid);
+    const patch = recognizePatchCore(img, x, y, ch, templates);
+    expect(patch.status).toBe('ok');
+    expect(patch.score).toBeGreaterThanOrEqual(OK_SCORE);
+    const recs = recognizeCellsCore(img, grid, size, templates);
+    expect(recs[frozenIdx].bee).toBe(patch.bee);
+    expect(recs[frozenIdx].status).toBe('ok');
+    expect(recs[frozenIdx].score).toBeCloseTo(patch.score, 6);
+  });
+
+  test('pairwise EM prior swing is capped at EM_MAX_DELTA', () => {
+    const ch = 64;
+    const rows = 5;
+    const size = rows * 5;
+    const { img, grid } = hiveImage(rows, ch);
+    const dominant = patches.find((x) => x.bee === 'Vector' && x.src < 1000)!;
+    const rare = patches.find((x) => x.bee === 'Hasty' && x.src < 1000)!;
+    const clearIdx = 17;
+    for (let i = 0; i < size; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      pastePatch(img, (i === clearIdx ? rare : dominant).rgba, x, y, ch);
+    }
+    const { x, y } = cellCenter(clearIdx, rows, grid);
+    const patch = recognizePatchCore(img, x, y, ch, templates);
+    expect((patch.top[0]?.score ?? 0) - (patch.top[1]?.score ?? 0)).toBeGreaterThan(0.10);
+    const recs = recognizeCellsCore(img, grid, size, templates);
+    const adj = recs[clearIdx].scores!;
+    const raw = patch.scores!;
+    let minSwing = Infinity;
+    let maxSwing = -Infinity;
+    for (let b = 0; b < BEE_IDS.length; b++) {
+      const swing = adj[b] - raw[b];
+      if (swing < minSwing) minSwing = swing;
+      if (swing > maxSwing) maxSwing = swing;
+    }
+    expect(maxSwing - minSwing).toBeLessThanOrEqual(EM_MAX_DELTA + 1e-6);
+    expect(EM_OK_SCORE).toBeCloseTo(OK_SCORE - EM_MAX_DELTA, 6);
+  });
+
+  test('EM-changed winners are capped at check (no EM-only ok promotions)', () => {
+    const ch = 64;
+    const rows = 5;
+    const size = rows * 5;
+    const { img, grid } = hiveImage(rows, ch);
+    const dominant = patches.find((x) => x.bee === 'Vector' && x.src < 1000)!;
+    const rare = patches.find((x) => x.bee === 'Hasty' && x.src < 1000)!;
+    for (let i = 0; i < size; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      pastePatch(img, dominant.rgba, x, y, ch);
+    }
+    // Ambiguous cell: Hasty upper face + Vector lower face, so the patch
+    // winner is a weak 'check' and the hive-wide prior promotes Vector.
+    const idx = 23;
+    const { x, y } = cellCenter(idx, rows, grid);
+    solidFill(img, x - grid.cw * 0.5, y - grid.ch * 0.5, x + grid.cw * 0.5, y + grid.ch * 0.5, [205, 205, 195]);
+    pastePatch(img, rare.rgba, x, y, ch);
+    pastePatch(img, dominant.rgba, x, y, ch, [12, 32]);
+    const patchAmbiguous = recognizePatchCore(img, x, y, ch, templates);
+    expect(patchAmbiguous.status).toBe('check');
+    const recs = recognizeCellsCore(img, grid, size, templates);
+    expect(recs[idx].bee).not.toBe(patchAmbiguous.bee);
+    expect(recs[idx].status).not.toBe('ok');
+    let changed = 0;
+    for (let i = 0; i < size; i++) {
+      const { x: px, y: py } = cellCenter(i, rows, grid);
+      const patch = recognizePatchCore(img, px, py, ch, templates);
+      const margin = (patch.top[0]?.score ?? 0) - (patch.top[1]?.score ?? 0);
+      const frozen = patch.status === 'ok' && patch.score >= OK_SCORE && margin >= OK_MARGIN;
+      if (!frozen && recs[i].bee !== patch.bee) {
+        changed++;
+        expect(recs[i].status).not.toBe('ok');
+      }
+    }
+    expect(changed).toBeGreaterThan(0);
+  });
+});
 
 describe('gifted ring classifier', () => {
   test('full gold ring > 0.85 > partial ring > no ring', () => {

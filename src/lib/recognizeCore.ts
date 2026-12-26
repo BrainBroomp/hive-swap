@@ -73,8 +73,8 @@ export interface CellRecognition {
   /**
    * Score vector aligned to BEE_IDS (BEES order, 46 entries).
    * Evaluated (top-PRUNE_TOP_K bees, all their templates) carry the full
-   * shift-searched score; pruned bees carry a conservative cheap score
-   * (cheap - 0.05, mapped onto the full-score scale).
+   * shift-searched score; pruned bees carry min(full scores) - PRUNED_EPS so
+   * an unevaluated bee can never win the hive-wide argmax or EM prior.
    */
   scores?: Float64Array;
   /** Probability of a gifted gold hex ring, 0..1 (hive-wide inference). */
@@ -410,13 +410,18 @@ const MIN_SCORE = 0.4;
  *  hundredths (small relative to the 0..1 score scale, enough to break ties
  *  toward frequent bees without overriding a clear visual match). */
 export const LAMBDA_EM = 0.06;
+/** Maximum pairwise EM prior swing (log-pi ratio clamp), ~1.7x OK_MARGIN.
+ *  No bee may gain more than EM_MAX_DELTA over another from the prior alone. */
+export const EM_MAX_DELTA = 0.06;
 /** Final hive-wide status thresholds, applied to the EM-adjusted top-1 score.
- *  A uniform prior contributes LAMBDA_EM*log(1/46) ~= -0.23 to every bee, so
- *  the raw OK_SCORE / MIN_SCORE thresholds are offset by that same constant to
- *  preserve the original confidence semantics. */
-export const EM_OK_SCORE = OK_SCORE + LAMBDA_EM * Math.log(1 / 46);
+ *  With the log-pi ratio clamped, the worst-case prior penalty is -EM_MAX_DELTA,
+ *  so raw OK_SCORE / MIN_SCORE are offset by that constant to preserve the
+ *  original confidence semantics. */
+export const EM_OK_SCORE = OK_SCORE - EM_MAX_DELTA;
 export const EM_OK_MARGIN = OK_MARGIN;
-const EM_MIN_SCORE = MIN_SCORE + LAMBDA_EM * Math.log(1 / 46);
+const EM_MIN_SCORE = MIN_SCORE - EM_MAX_DELTA;
+/** Small epsilon below the minimum evaluated full score for pruned bees. */
+const PRUNED_EPS = 0.001;
 const EM_ALPHA = 0.5;
 const EM_ROUNDS = 3;
 const EM_TEMP = 0.04;
@@ -424,6 +429,9 @@ const EM_TEMP = 0.04;
 export const CLUSTER_COS_MIN = 0.92;
 /** Masked rescoring: weight of the full score vs the outlier-masked NCC. */
 const MASKED_FULL_W = 0.7;
+/** Only ambiguous patch-only cells get outlier-masked rescoring; clear wins
+ *  (margin > 0.10) are left untouched to avoid scale-distortion flips. */
+const MASKED_MARGIN_MAX = 0.10;
 const MASKED_WORST_FRAC = 0.3;
 const MASKED_MAX_FRAC = 0.45;
 
@@ -607,10 +615,6 @@ export function recognizePatchCore(
   const ranked = templates.filter((tpl) => keptBees.has(BEE_INDEX.get(tpl.bee) ?? -1));
 
   const scores = new Float64Array(BEE_IDS.length);
-  // cheap - 0.05 maps the 0..1 cheap score onto the full-score scale and keeps
-  // pruned bees conservative (below a real match).
-  for (let b = 0; b < BEE_IDS.length; b++) scores[b] = cheap[b] - 0.05;
-
   const gameScores = new Map<string, number>();
   const gameColor = new Map<string, number>();
   const record = (bee: string, score: number, color: number): void => {
@@ -653,6 +657,13 @@ export function recognizePatchCore(
     }
   }
 
+  // Pruned bees get a floor below the lowest evaluated full score: cheap
+  // scores are on a different scale (cheap - 0.05 could exceed 0.95 and beat
+  // every real full score in the hive-wide EM matrix).
+  let minFull = Infinity;
+  for (const g of gameScores.values()) if (g < minFull) minFull = g;
+  const prunedScore = Number.isFinite(minFull) ? minFull - PRUNED_EPS : 0;
+  scores.fill(prunedScore);
   const all: Suggestion[] = [];
   for (const [bee, g] of gameScores) {
     const bi = BEE_INDEX.get(bee);
@@ -1163,23 +1174,36 @@ function clusterVector(d: PatchDesc): Float32Array {
  *     full shift-searched score for evaluated bees);
  *  2. outlier-masked RGB+edge rescoring of each cell's top-3 bees;
  *  3. 3 rounds of EM with a smoothed frequency prior pi (alpha=0.5) and
- *     adjusted = score + LAMBDA_EM * log(pi[b]);
+ *     adjusted = score + clamp(LAMBDA_EM * (log(pi[b]) - maxLogPi), -EM_MAX_DELTA, 0);
+ *     patch-only ok cells are frozen (no masked rescoring or EM change), and
+ *     EM-changed winners are capped at 'check' (no EM-only ok promotions);
  *  4. conservative visual cluster tying: cells with descriptor cosine > 0.92
- *     are unioned; a 'check' cell in a cluster with an 'ok' anchor adopts the
- *     anchor bee if it is already in the cell's top-3 (status stays 'check').
+ *     are unioned; a 'check' cell in a cluster with a patch-ok anchor adopts
+ *     the anchor bee if it is already in the cell's top-3 (status stays 'check').
  * Fully deterministic (no RNG).
  */
+export interface CellStageTrace {
+  patch: string | null;
+  masked: string | null;
+  em: string | null;
+  final: string | null;
+  frozen: boolean;
+}
+
 export function recognizeCellsCore(
   img: RgbaImage,
   grid: GridParams,
   size: number,
   templates: GameTemplate[],
+  trace?: CellStageTrace[],
 ): CellRecognition[] {
   const rows = Math.round(size / 5);
   const recs: CellRecognition[] = new Array(size);
   const scores: Float64Array[] = new Array(size);
   const centers: { x: number; y: number }[] = new Array(size);
   const vectors: (Float32Array | null)[] = new Array(size).fill(null);
+  const frozen: boolean[] = new Array(size).fill(false);
+  const patchBee: (string | null)[] = new Array(size).fill(null);
 
   for (let i = 0; i < size; i++) {
     const { x, y } = cellCenter(i, rows, grid);
@@ -1188,9 +1212,22 @@ export function recognizeCellsCore(
     const sc = r.scores ? Float64Array.from(r.scores) : new Float64Array(BEE_IDS.length).fill(-1);
     scores[i] = sc;
     recs[i] = r;
+    patchBee[i] = r.bee;
+    const margin = (r.top[0]?.score ?? 0) - (r.top[1]?.score ?? 0);
+    // High-confidence patch-only ok cells are frozen: hive-wide inference may
+    // not change their bee, and they are the only valid cluster-tie anchors.
+    frozen[i] = r.status === 'ok' && r.score >= OK_SCORE && margin >= OK_MARGIN;
     if (r.status !== 'empty' && !r.empty) {
-      maskedRescoreTop3(r, sc, img, x, y, grid.ch, templates);
+      const pMargin = (r.top[0]?.score ?? 0) - (r.top[1]?.score ?? 0);
+      if (!frozen[i] && pMargin <= MASKED_MARGIN_MAX) maskedRescoreTop3(r, sc, img, x, y, grid.ch, templates);
       vectors[i] = clusterVector(descriptorFromRgba(samplePatch(img, x, y, grid.ch, 0, 0)));
+    }
+    if (trace) {
+      let mb = -1;
+      if (r.status !== 'empty' && !r.empty) {
+        for (let b = 0; b < BEE_IDS.length; b++) if (mb < 0 || sc[b] > sc[mb]) mb = b;
+      }
+      trace[i] = { patch: patchBee[i], masked: mb >= 0 ? BEE_IDS[mb] : null, em: null, final: null, frozen: frozen[i] };
     }
   }
 
@@ -1214,13 +1251,23 @@ export function recognizeCellsCore(
     const soft = new Float64Array(nb);
     for (let i = 0; i < size; i++) {
       const adj = new Float64Array(nb);
-      if (recs[i].status === 'empty' || recs[i].empty) {
-        adjusted[i] = adj;
+      if (recs[i].status === 'empty' || recs[i].empty || frozen[i]) {
+        adjusted[i] = frozen[i] ? Float64Array.from(scores[i]) : adj;
         continue;
+      }
+      // Clamp the log-pi ratio relative to the cell's patch winner so no
+      // pairwise prior swing exceeds EM_MAX_DELTA (~1.7x OK_MARGIN): the prior
+      // may challenge the visual winner, never boost it above its patch score.
+      const topBeeIdx = BEE_INDEX.get(patchBee[i] ?? '') ?? -1;
+      let center = topBeeIdx >= 0 ? Math.log(pi[topBeeIdx]) : -Infinity;
+      if (!Number.isFinite(center)) {
+        center = -Infinity;
+        for (let b = 0; b < nb; b++) if (pi[b] > 0 && Math.log(pi[b]) > center) center = Math.log(pi[b]);
       }
       let max = -Infinity;
       for (let b = 0; b < nb; b++) {
-        adj[b] = scores[i][b] + LAMBDA_EM * Math.log(pi[b]);
+        const swing = Math.max(-EM_MAX_DELTA, LAMBDA_EM * (Math.log(pi[b]) - center));
+        adj[b] = scores[i][b] + swing;
         if (adj[b] > max) max = adj[b];
       }
       adjusted[i] = adj;
@@ -1235,7 +1282,10 @@ export function recognizeCellsCore(
   // Final adjusted top-1 / status, preserving colourSim from the raw match.
   for (let i = 0; i < size; i++) {
     const r = recs[i];
-    if (r.status === 'empty' || r.empty) continue;
+    if (r.status === 'empty' || r.empty || frozen[i]) {
+      if (trace) trace[i].em = r.bee;
+      continue;
+    }
     const adj = adjusted[i];
     let b1 = -1, b2 = -1;
     for (let b = 0; b < nb; b++) {
@@ -1255,10 +1305,13 @@ export function recognizeCellsCore(
     }));
     r.score = s1;
     r.bee = s1 >= EM_MIN_SCORE && b1 >= 0 ? BEE_IDS[b1] : null;
-    r.status = s1 < EM_MIN_SCORE ? 'none' : (s1 >= EM_OK_SCORE && s1 - s2 >= EM_OK_MARGIN ? 'ok' : 'check');
+    const emChanged = r.bee !== patchBee[i];
+    r.status = s1 < EM_MIN_SCORE ? 'none'
+      : (s1 >= EM_OK_SCORE && s1 - s2 >= EM_OK_MARGIN && !emChanged ? 'ok' : 'check');
     r.colorSim = r.bee ? colorByBee.get(r.bee) : undefined;
     r.empty = false;
     r.scores = adj;
+    if (trace) trace[i].em = r.bee;
   }
 
   // --- Visual cluster tying (union-find) ----------------------------------
@@ -1285,7 +1338,7 @@ export function recognizeCellsCore(
     if (list) list.push(i); else clusters.set(root, [i]);
   }
   for (const list of clusters.values()) {
-    const anchors = list.filter((i) => recs[i].status === 'ok' && recs[i].bee);
+    const anchors = list.filter((i) => frozen[i] && recs[i].status === 'ok' && recs[i].bee);
     if (!anchors.length) continue;
     const tally = new Map<string, number>();
     for (const i of anchors) tally.set(recs[i].bee!, (tally.get(recs[i].bee!) ?? 0) + 1);
@@ -1319,6 +1372,7 @@ export function recognizeCellsCore(
     r.mutationHint = mutationHintFromFeatures(mf, r.mutationProb) ?? undefined;
   }
 
+  if (trace) for (let i = 0; i < size; i++) trace[i].final = recs[i].bee;
   return recs;
 }
 

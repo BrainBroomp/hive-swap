@@ -250,6 +250,7 @@ async function main(): Promise<void> {
   const meta = await ensureFixtures();
   const imageLogs: ImageLog[] = [];
   const allCells: CellLog[] = [];
+  const allTraces: C.CellStageTrace[] = [];
   const confusions = new Map<string, number>();
 
   for (const m of meta) {
@@ -278,7 +279,8 @@ async function main(): Promise<void> {
       const { x, y } = cellCenter(i, rows, grid);
       patchRecs[i] = C.recognizePatchCore(img, x, y, grid.ch, templates);
     }
-    const finalRecs = C.recognizeCellsCore(img, grid, rows * 5, templates);
+    const trace: C.CellStageTrace[] = [];
+    const finalRecs = C.recognizeCellsCore(img, grid, rows * 5, templates, trace);
     const imageLabels = L.labels?.[m.image] ?? {};
     const cells: CellLog[] = [];
     let labeled = 0, top1Correct = 0, okNum = 0, okDen = 0;
@@ -331,6 +333,7 @@ async function main(): Promise<void> {
       };
       cells.push(cell);
       allCells.push(cell);
+      allTraces.push(trace[i]);
     }
     imageLogs.push({
       image: m.image, width: m.width, height: m.height,
@@ -344,6 +347,17 @@ async function main(): Promise<void> {
   const totalCorrect = allCells.filter((c) => c.correct === true).length;
   const okDenAll = allCells.filter((c) => c.label && c.status === 'ok').length;
   const okNumAll = allCells.filter((c) => c.label && c.status === 'ok' && c.correct).length;
+  const patchLabeled = allCells.filter((c) => c.label && c.patchOnly.bee);
+  const patchTop1 = patchLabeled.filter((c) => c.patchOnly.bee === c.label).length;
+  const patchOkDen = allCells.filter((c) => c.label && c.patchOnly.status === 'ok').length;
+  const patchOkNum = allCells.filter((c) => c.label && c.patchOnly.status === 'ok' && c.patchOnly.bee === c.label).length;
+  const stageFlips = { masked: 0, em: 0, cluster: 0, frozen: 0 };
+  for (const t of allTraces) {
+    if (t.frozen) stageFlips.frozen++;
+    if (t.patch !== t.masked) stageFlips.masked++;
+    if (t.masked !== t.em) stageFlips.em++;
+    if (t.em !== t.final) stageFlips.cluster++;
+  }
   const byType = new Map<string, { labeled: number; correct: number; okDen: number; okNum: number }>();
   for (const il of imageLogs) {
     const t = byType.get(il.shotType) ?? { labeled: 0, correct: 0, okDen: 0, okNum: 0 };
@@ -362,6 +376,12 @@ async function main(): Promise<void> {
     gridManual: imageLogs.filter((i) => i.gridSource === 'manual').length,
     gridFallback: imageLogs.filter((i) => i.gridSource === 'fallback').length,
     hiveWideFlips: allCells.filter((c) => c.hiveWideFlip).length,
+    patchTop1,
+    patchTop1Accuracy: patchLabeled.length ? patchTop1 / patchLabeled.length : 0,
+    patchOkDen,
+    patchOkNum,
+    patchOkPrecision: patchOkDen ? patchOkNum / patchOkDen : 0,
+    stageFlips,
     byShotType: Object.fromEntries([...byType].map(([k, v]) => [k, {
       labeled: v.labeled, top1Correct: v.correct,
       top1Accuracy: v.labeled ? v.correct / v.labeled : 0,
@@ -386,6 +406,7 @@ async function main(): Promise<void> {
   lines.push(`- Labeled ok-precision: **${okNumAll}/${okDenAll} (${fmt(100 * stats.okPrecision, 1)}%)**`);
   lines.push(`- Grid source: auto ${stats.gridAuto}, manual ${stats.gridManual}, fallback ${stats.gridFallback}`);
   lines.push(`- Patch-only → cells-final flips: **${stats.hiveWideFlips}**`);
+  lines.push(`- Patch-only labeled top-1: **${patchTop1}/${patchLabeled.length} (${fmt(100 * stats.patchTop1Accuracy, 1)}%)**; patch-only ok-precision: **${patchOkNum}/${patchOkDen} (${fmt(100 * stats.patchOkPrecision, 1)}%)**`);
   lines.push('');
   lines.push('| Shot type | Labeled | Top-1 | Accuracy | ok-precision |');
   lines.push('|---|---:|---:|---:|---:|');
@@ -437,8 +458,20 @@ async function main(): Promise<void> {
   lines.push('- Mutation = level-digit colour (`GAME_MUTATION_COLORS` in `src/lib/beeVisual.ts`), digits upper-left ~25-30% cell height; `mutationHint` is the nearest hue group.');
   lines.push('- Orange ☢ badge (right side + green glow) is a temporary radioactive status, orthogonal to mutation; it is not a mutation label.');
   lines.push('');
+  lines.push('## Perspective-board images (logged separately — not in flat Hive View stats)');
+  lines.push('');
+  lines.push('`16-reddit-vfreobi8bz5g1.jpeg` (angled 3D board photo, tilted grid, Blessing');
+  lines.push('balloon occlusion, levels 14/15): flat-grid approximation rows=10,');
+  lines.push('cx=769 cy=665 cw=210 ch=195 → **0/50 `ok`**, 43 `check`, 7 `none`,');
+  lines.push('mean score 0.283. **Labeled per-row accuracy: N/A** (0 confident visual labels;');
+  lines.push('bottom-row bees are foreshortened/tilted away from camera, not front-facing');
+  lines.push('like template crops). Detector status split: top half (rows 6–10) 1/25 `ok`,');
+  lines.push('mean 0.266; bottom half (rows 1–5) 0/25 `ok`, mean 0.300. Full per-row table');
+  lines.push('and taxonomy entry in `docs/corpus/failure-analysis.md`.');
+  lines.push('');
   await Bun.write(OUT_MD, lines.join('\n'));
-  console.log(`images=${stats.images} labeled=${stats.labeledCells} top1=${totalCorrect}/${totalLabeled} (${fmt(100 * stats.top1Accuracy, 1)}%) okPrec=${okNumAll}/${okDenAll} grid(auto/manual/fallback)=${stats.gridAuto}/${stats.gridManual}/${stats.gridFallback} flips=${stats.hiveWideFlips}`);
+  console.log('stageFlips:', JSON.stringify(stageFlips));
+  console.log(`images=${stats.images} labeled=${stats.labeledCells} top1=${totalCorrect}/${totalLabeled} (${fmt(100 * stats.top1Accuracy, 1)}%) okPrec=${okNumAll}/${okDenAll} grid(auto/manual/fallback)=${stats.gridAuto}/${stats.gridManual}/${stats.gridFallback} flips=${stats.hiveWideFlips} patchTop1=${patchTop1}/${patchLabeled.length} patchOkPrec=${patchOkNum}/${patchOkDen}`);
   console.log('top confusions:', stats.confusions.slice(0, 10).map((c) => `${c.pair} x${c.count}`).join(', '));
 }
 
