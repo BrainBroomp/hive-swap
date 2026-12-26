@@ -45,11 +45,6 @@ export interface GameTemplate extends PatchDesc {
   src: number;
 }
 
-export interface ShapeTemplate {
-  bee: string;
-  edge: Float32Array;
-}
-
 export interface Suggestion {
   bee: string;
   score: number;
@@ -61,10 +56,12 @@ export interface Suggestion {
 export interface CellRecognition {
   bee: string | null;
   score: number;
-  status: 'ok' | 'check' | 'none';
+  status: 'ok' | 'check' | 'none' | 'empty';
   top: Suggestion[];
   /** Best colour similarity (histogram + box colour) for the winning bee, 0..1. */
   colorSim?: number;
+  /** True when the cell looks like an empty (solid-fill) hive slot. */
+  empty?: boolean;
 }
 
 /** Colour-check thresholds: >= OK means matching, < MID means clearly different. */
@@ -105,6 +102,8 @@ export interface RecognitionSummary {
   ok: number;
   check: number;
   none: number;
+  /** Subset of none: cells detected as empty slots. */
+  empty: number;
 }
 
 // --------------------------------------------------------------- descriptors
@@ -316,16 +315,6 @@ export function buildTemplatesFromPatches(patches: TemplatePatch[]): GameTemplat
   return patches.map((p) => ({ bee: p.bee, src: p.src, ...descriptorFromRgba(p.rgba) }));
 }
 
-export function buildShapeTemplatesFromPatches(
-  patches: { bee: string; rgba: Uint8ClampedArray }[],
-): ShapeTemplate[] {
-  return patches.map((p) => {
-    const alpha = new Float32Array(NPIX);
-    for (let i = 0; i < NPIX; i++) alpha[i] = p.rgba[i * 4 + 3] / 255;
-    return { bee: p.bee, edge: edgeVectorFromGray(alpha) };
-  });
-}
-
 // --------------------------------------------------------------- scoring
 /** Weights of the three similarity components. */
 const W_RGB = 0.6;
@@ -337,6 +326,16 @@ const OK_MARGIN = 0.035;
 const MIN_SCORE = 0.4;
 
 function histIntersection(a: Float32Array, b: Float32Array): number {
+  let hue = 0;
+  let sat = 0;
+  let val = 0;
+  for (let i = 0; i < HUE_BINS; i++) hue += Math.min(a[i], b[i]);
+  for (let i = 0; i < SAT_BINS; i++) sat += Math.min(a[HUE_BINS + i], b[HUE_BINS + i]);
+  for (let i = 0; i < VAL_BINS; i++) val += Math.min(a[HUE_BINS + SAT_BINS + i], b[HUE_BINS + SAT_BINS + i]);
+  return (hue + sat + val) / 3;
+}
+
+function innerHistIntersection(a: Float32Array, b: Float32Array): number {
   let hue = 0;
   let sat = 0;
   let val = 0;
@@ -388,18 +387,80 @@ function dot(a: Float32Array, b: Float32Array, len: number): number {
   return s;
 }
 
-/** Offset search grid (fractions of cell height). */
-const SHIFT_FRACTIONS = [-0.12, -0.08, -0.04, 0, 0.04, 0.08, 0.12];
-/** Edge-only search grid used for the shape fallback (cheaper). */
+/** Coarse offset search grid (fractions of cell height): 5x5, step 0.06 over [-0.12, 0.12]. */
+const COARSE_SHIFTS = [-0.12, -0.06, 0, 0.06, 0.12];
+/** Fine refinement around the coarse winner: 3x3 at +/-0.03. */
+const FINE_OFFSETS = [-0.03, 0, 0.03];
+/** Colour-only shifts for colorCheckForBeeCore (3x3). */
 const EDGE_SHIFTS = [-0.042, 0, 0.042];
+/** Templates kept after cheap box-colour + inner-histogram pruning. */
+const PRUNE_TOP_K = 14;
+/** Empty-cell thresholds, calibrated on solid-fill patches vs all 56 templates. */
+export const EMPTY_EDGE_MAX = 0.06;
+export const EMPTY_COLOR_DEV_MAX = 0.02;
+export const EMPTY_DARK_FRAC_MAX = 0.06;
+/** A pale bee on an empty-looking background can still be a real bee. */
+const PALE_BEE_SCORE_MIN = 0.85;
+
+export interface EmptyMetrics {
+  /** Mean raw Sobel magnitude in the central 20x20 (before normalization). */
+  edgeInner: number;
+  /** Euclidean distance between inner mean colour and box colour (0..1 RGB). */
+  colorDev: number;
+  /** Fraction of inner pixels with luminance < 0.35. */
+  darkFrac: number;
+}
+
+/** Raw (un-normalized) edge/colour statistics of a 32x32 patch for empty-slot detection. */
+export function emptyMetricsFromRgba(patch32: Uint8ClampedArray | Uint8Array, desc?: PatchDesc): EmptyMetrics {
+  const d = desc ?? descriptorFromRgba(patch32);
+  const gray = new Float32Array(NPIX);
+  let dark = 0;
+  let innerCount = 0;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const o = (y * N + x) * 4;
+      const lum = (0.299 * patch32[o] + 0.587 * patch32[o + 1] + 0.114 * patch32[o + 2]) / 255;
+      gray[y * N + x] = lum;
+      if (x >= 6 && x < N - 6 && y >= 6 && y < N - 6) {
+        innerCount++;
+        if (lum < 0.35) dark++;
+      }
+    }
+  }
+  let sum = 0;
+  let count = 0;
+  for (let y = 6; y < N - 6; y++) {
+    for (let x = 6; x < N - 6; x++) {
+      const i = y * N + x;
+      const gx =
+        -gray[i - N - 1] - 2 * gray[i - 1] - gray[i + N - 1] + gray[i - N + 1] + 2 * gray[i + 1] + gray[i + N + 1];
+      const gy =
+        -gray[i - N - 1] - 2 * gray[i - N] - gray[i - N + 1] + gray[i + N - 1] + 2 * gray[i + N] + gray[i + N + 1];
+      sum += Math.hypot(gx, gy);
+      count++;
+    }
+  }
+  return {
+    edgeInner: sum / count,
+    colorDev: Math.hypot(d.innerMean[0] - d.box[0], d.innerMean[1] - d.box[1], d.innerMean[2] - d.box[2]),
+    darkFrac: dark / innerCount,
+  };
+}
+
+export function isPatchEmpty(m: EmptyMetrics): boolean {
+  return m.edgeInner < EMPTY_EDGE_MAX && m.colorDev < EMPTY_COLOR_DEV_MAX && m.darkFrac < EMPTY_DARK_FRAC_MAX;
+}
 
 /**
  * Recognizes the bee in one hive cell of an RGBA screenshot.
- * Stage 1 compares the crop with real in-game icon templates across small
- * shifts using three complementary signals: pixel structure (RGB NCC), edge
- * structure (Sobel NCC) and colour (hue/saturation/value histogram + box and
- * mean colour). Stage 2 uses edge-shape similarity against BSS Tools glyphs
- * for bees that have no in-game template yet (always low confidence).
+ * Uses a cheap centre-crop box/inner-histogram pre-filter to keep the top
+ * PRUNE_TOP_K templates, a 5x5 coarse shift search, and a 3x3 fine refinement
+ * around the winning (template, shift). Three complementary signals are
+ * combined: pixel structure (RGB NCC), edge structure (Sobel NCC) and colour
+ * (hue/saturation/value histogram + box and mean colour).
+ * Flat solid-fill crops are reported as empty unless a bee matches very strongly
+ * (pale-bee safety).
  */
 export function recognizePatchCore(
   img: RgbaImage,
@@ -407,77 +468,84 @@ export function recognizePatchCore(
   cy: number,
   ch: number,
   templates: GameTemplate[],
-  shapeTemplates: ShapeTemplate[] = [],
 ): CellRecognition {
-  const patches: PatchDesc[] = [];
-  for (const fy of SHIFT_FRACTIONS) {
-    for (const fx of SHIFT_FRACTIONS) {
-      patches.push(descriptorFromRgba(samplePatch(img, cx, cy, ch, fx, fy)));
-    }
-  }
+  // Centre crop drives both empty detection and cheap template pruning.
+  const centerRgba = samplePatch(img, cx, cy, ch, 0, 0);
+  const center = descriptorFromRgba(centerRgba);
+  const empty = isPatchEmpty(emptyMetricsFromRgba(centerRgba, center));
+
+  // Cheap pre-filter: box colour + inner icon histogram from the centre crop.
+  const ranked = templates
+    .map((tpl) => ({
+      tpl,
+      cheap: boxColorSimilarity(center, tpl) + innerHistIntersection(center.innerHist, tpl.innerHist),
+    }))
+    .sort((a, b) => b.cheap - a.cheap)
+    .slice(0, PRUNE_TOP_K)
+    .map((x) => x.tpl);
 
   const gameScores = new Map<string, number>();
   const gameColor = new Map<string, number>();
-  for (const tpl of templates) {
-    let best = -1;
-    let bestColor = 0;
-    for (const p of patches) {
-      const rgb = dot(p.rgb, tpl.rgb, NPIX * 3);
-      const edge = dot(p.edge, tpl.edge, NPIX);
-      const col = colorSimilarity(p, tpl);
-      const s = W_RGB * rgb + W_EDGE * edge + W_COLOR * col;
-      if (s > best) {
-        best = s;
-        bestColor = col;
-      }
+  const record = (bee: string, score: number, color: number): void => {
+    const prev = gameScores.get(bee);
+    if (prev === undefined || score > prev) {
+      gameScores.set(bee, score);
+      gameColor.set(bee, color);
     }
-    const prev = gameScores.get(tpl.bee);
-    if (prev === undefined || best > prev) {
-      gameScores.set(tpl.bee, best);
-      gameColor.set(tpl.bee, bestColor);
+  };
+
+  let winner: { tpl: GameTemplate; fx: number; fy: number; score: number; color: number } | null = null;
+  for (const fy of COARSE_SHIFTS) {
+    for (const fx of COARSE_SHIFTS) {
+      const p = descriptorFromRgba(samplePatch(img, cx, cy, ch, fx, fy));
+      for (const tpl of ranked) {
+        const rgb = dot(p.rgb, tpl.rgb, NPIX * 3);
+        const edge = dot(p.edge, tpl.edge, NPIX);
+        const col = colorSimilarity(p, tpl);
+        const s = W_RGB * rgb + W_EDGE * edge + W_COLOR * col;
+        record(tpl.bee, s, col);
+        if (!winner || s > winner.score) winner = { tpl, fx, fy, score: s, color: col };
+      }
     }
   }
 
-  // Shape fallback (only for bees without real in-game templates).
-  const edgePatches: PatchDesc[] = [];
-  if (shapeTemplates.length) {
-    for (const fy of EDGE_SHIFTS) {
-      for (const fx of EDGE_SHIFTS) {
-        edgePatches.push(descriptorFromRgba(samplePatch(img, cx, cy, ch, fx, fy)));
+  // Refine the winning (template, shift) on a 3x3 grid at +/-0.03.
+  if (winner) {
+    const base = winner;
+    for (const dy of FINE_OFFSETS) {
+      for (const dx of FINE_OFFSETS) {
+        const fx = base.fx + dx;
+        const fy = base.fy + dy;
+        const p = descriptorFromRgba(samplePatch(img, cx, cy, ch, fx, fy));
+        const rgb = dot(p.rgb, base.tpl.rgb, NPIX * 3);
+        const edge = dot(p.edge, base.tpl.edge, NPIX);
+        const col = colorSimilarity(p, base.tpl);
+        const s = W_RGB * rgb + W_EDGE * edge + W_COLOR * col;
+        record(base.tpl.bee, s, col);
       }
     }
-  }
-  const withGame = new Set(templates.map((t) => t.bee));
-  const shapeScores = new Map<string, number>();
-  for (const tpl of shapeTemplates) {
-    if (withGame.has(tpl.bee)) continue;
-    let best = -1;
-    for (const p of edgePatches) {
-      const s = dot(p.edge, tpl.edge, NPIX);
-      if (s > best) best = s;
-    }
-    // Shape fallback is deliberately capped below the confident threshold.
-    shapeScores.set(tpl.bee, Math.max(0, best) * 0.62);
   }
 
   const all: Suggestion[] = [];
   for (const [bee, g] of gameScores) all.push({ bee, score: g, source: 'game', colorSim: gameColor.get(bee) });
-  for (const [bee, s] of shapeScores) all.push({ bee, score: s, source: 'shape' });
   all.sort((a, b) => b.score - a.score);
   const top = all.slice(0, 4);
   const best = top[0];
   const second = top[1];
-  if (!best || best.score < MIN_SCORE) {
-    return { bee: null, score: best?.score ?? 0, status: 'none', top: top.slice(0, 3) };
+  if (empty && (!best || best.score < PALE_BEE_SCORE_MIN)) {
+    return { bee: null, score: best?.score ?? 0, status: 'empty', top: top.slice(0, 3), empty: true };
   }
-  const ok =
-    best.source === 'game' && best.score >= OK_SCORE && (!second || best.score - second.score >= OK_MARGIN);
+  if (!best || best.score < MIN_SCORE) {
+    return { bee: null, score: best?.score ?? 0, status: 'none', top: top.slice(0, 3), empty: false };
+  }
+  const ok = best.score >= OK_SCORE && (!second || best.score - second.score >= OK_MARGIN);
   return {
     bee: best.bee,
     score: best.score,
     status: ok ? 'ok' : 'check',
     top: top.slice(0, 3),
-    colorSim: best.source === 'game' ? gameColor.get(best.bee) : undefined,
+    colorSim: gameColor.get(best.bee),
+    empty: false,
   };
 }
 
@@ -913,15 +981,19 @@ export function summarizeRecognition(
   let ok = 0;
   let check = 0;
   let none = 0;
+  let empty = 0;
   for (let i = 0; i < size; i++) {
     if (edited[i]) {
       ok++;
       continue;
     }
     const r = recs[i];
-    if (!r || r.status === 'none' || !r.bee) none++;
-    else if (r.status === 'ok') ok++;
+    if (!r || r.status === 'none' || !r.bee) {
+      none++;
+      // Empty counts as none for backwards compatibility; reported separately too.
+      if (r?.status === 'empty') empty++;
+    } else if (r.status === 'ok') ok++;
     else check++;
   }
-  return { ok, check, none };
+  return { ok, check, none, empty };
 }

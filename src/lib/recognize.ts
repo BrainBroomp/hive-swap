@@ -1,12 +1,10 @@
 import templatesJson from '../data/templates.json';
-import fallbackJson from '../data/fallback.json';
 import { cellCenter } from './hive';
 import type { Cell } from './hive';
 import {
   COLOR_MID,
   COLOR_OK,
   autoDetectGridCore,
-  buildShapeTemplatesFromPatches,
   buildTemplatesFromPatches,
   clampGrid,
   colorCheckBucket,
@@ -24,7 +22,6 @@ import type {
   GridParams,
   RecognitionSummary,
   RgbaImage,
-  ShapeTemplate,
   Suggestion,
   TemplatePatch,
 } from './recognizeCore';
@@ -48,7 +45,6 @@ export interface RecognitionOutcome {
 const N = 32;
 let loadPromise: Promise<void> | null = null;
 let gameTemplates: GameTemplate[] = [];
-let shapeTemplates: ShapeTemplate[] = [];
 const imageRgbaCache = new WeakMap<HTMLImageElement, RgbaImage>();
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
@@ -92,15 +88,6 @@ async function buildTemplates(): Promise<void> {
     patches.push({ bee: t.bee, src: t.src, rgba: new Uint8ClampedArray(ctx.getImageData(0, 0, N, N).data) });
   }
   gameTemplates = buildTemplatesFromPatches(patches);
-
-  const shapePatches: { bee: string; rgba: Uint8ClampedArray }[] = [];
-  for (const f of fallbackJson as { bee: string; data: string }[]) {
-    const img = await loadImage(f.data);
-    ctx.clearRect(0, 0, N, N);
-    ctx.drawImage(img, 0, 0, N, N);
-    shapePatches.push({ bee: f.bee, rgba: new Uint8ClampedArray(ctx.getImageData(0, 0, N, N).data) });
-  }
-  shapeTemplates = buildShapeTemplatesFromPatches(shapePatches);
 }
 
 export function ensureRecognizerLoaded(): Promise<void> {
@@ -110,7 +97,7 @@ export function ensureRecognizerLoaded(): Promise<void> {
 
 /** Recognizes the bee in one hive cell of the screenshot. */
 export function recognizeCell(img: HTMLImageElement, cx: number, cy: number, ch: number): CellRecognition {
-  return recognizePatchCore(rgbaFromImage(img), cx, cy, ch, gameTemplates, shapeTemplates);
+  return recognizePatchCore(rgbaFromImage(img), cx, cy, ch, gameTemplates);
 }
 
 /**
@@ -151,7 +138,10 @@ export async function recognizeGrid(
   const edited: (Cell | null)[] = new Array(50).fill(null);
   for (let i = 0; i < size; i++) {
     const r = recs[i];
-    if (r && r.bee && r.status !== 'none') edited[i] = { bee: r.bee, gifted: false, mutation: null };
+    // 'empty' and 'none' both leave the slot unedited (null).
+    if (r && r.bee && r.status !== 'none' && r.status !== 'empty') {
+      edited[i] = { bee: r.bee, gifted: false, mutation: null };
+    }
   }
   return { recs, edited };
 }

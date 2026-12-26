@@ -3,6 +3,9 @@ import fixturesJson from './recognize.fixtures.json';
 import {
   COLOR_MID,
   COLOR_OK,
+  EMPTY_COLOR_DEV_MAX,
+  EMPTY_DARK_FRAC_MAX,
+  EMPTY_EDGE_MAX,
   autoDetectGridCore,
   buildTemplatesFromPatches,
   clampGrid,
@@ -10,8 +13,11 @@ import {
   colorCheckForBeeCore,
   defaultGrid,
   descriptorFromRgba,
+  emptyMetricsFromRgba,
   isGold,
+  isPatchEmpty,
   recognizePatchCore,
+  refineGridByIconsCore,
   samplePatch,
   summarizeRecognition,
 } from './recognizeCore';
@@ -86,6 +92,62 @@ describe('recognizeCore fixtures', () => {
     expect((real + synth) / patches.length).toBeGreaterThanOrEqual(0.8);
   });
 
+  test('empty detection calibration: solid fills vs all template patches', () => {
+    const solidFill = (r: number, g: number, b: number): Uint8ClampedArray => {
+      const out = new Uint8ClampedArray(32 * 32 * 4);
+      for (let i = 0; i < 32 * 32; i++) {
+        out[i * 4] = r;
+        out[i * 4 + 1] = g;
+        out[i * 4 + 2] = b;
+        out[i * 4 + 3] = 255;
+      }
+      return out;
+    };
+    let solidMaxEdge = 0;
+    let solidMaxDev = 0;
+    let solidMaxDark = 0;
+    let darkFills = 0;
+    for (const p of patches) {
+      const box = descriptorFromRgba(p.rgba).box.map((c) => Math.round(c * 255));
+      const lum = (0.299 * box[0] + 0.587 * box[1] + 0.114 * box[2]) / 255;
+      if (lum < 0.4) {
+        // Dark solid fills are excluded by the darkFrac < 0.06 guard.
+        const dark = solidFill(box[0], box[1], box[2]);
+        expect(emptyMetricsFromRgba(dark).darkFrac).toBeGreaterThanOrEqual(EMPTY_DARK_FRAC_MAX);
+        darkFills++;
+        continue;
+      }
+      const fill = solidFill(box[0], box[1], box[2]);
+      const m = emptyMetricsFromRgba(fill);
+      solidMaxEdge = Math.max(solidMaxEdge, m.edgeInner);
+      solidMaxDev = Math.max(solidMaxDev, m.colorDev);
+      solidMaxDark = Math.max(solidMaxDark, m.darkFrac);
+      const r = recognizePatchCore(patchImage(fill), 16, 16, CH, templates);
+      expect(r.status).toBe('empty');
+      expect(r.bee).toBeNull();
+      expect(r.empty).toBe(true);
+    }
+    let tplMinEdge = Infinity;
+    let tplEmpty = 0;
+    for (const p of patches) {
+      const m = emptyMetricsFromRgba(p.rgba);
+      tplMinEdge = Math.min(tplMinEdge, m.edgeInner);
+      if (isPatchEmpty(m)) tplEmpty++;
+      const r = recognizePatchCore(patchImage(p.rgba), 16, 16, CH, templates);
+      expect(r.status).not.toBe('empty');
+      expect(r.empty).toBe(false);
+    }
+    console.log(
+      `empty calibration: solid max edge=${solidMaxEdge.toFixed(4)} dev=${solidMaxDev.toFixed(4)} dark=${solidMaxDark.toFixed(4)}; template min edge=${tplMinEdge.toFixed(4)}`,
+    );
+    expect(darkFills).toBeGreaterThan(0);
+    expect(solidMaxEdge).toBeLessThan(EMPTY_EDGE_MAX);
+    expect(solidMaxDev).toBeLessThan(EMPTY_COLOR_DEV_MAX);
+    expect(solidMaxDark).toBeLessThan(EMPTY_DARK_FRAC_MAX);
+    expect(tplMinEdge).toBeGreaterThan(EMPTY_EDGE_MAX);
+    expect(tplEmpty).toBe(0);
+  });
+
   test('colorCheckForBeeCore: matching bee beats a different box cluster', () => {
     const p = patches.find((x) => x.bee === 'Basic' && x.src < 1000)!;
     const img = patchImage(p.rgba);
@@ -121,19 +183,22 @@ describe('recognizeCore fixtures', () => {
     expect(g.cw / g.ch).toBeGreaterThan(0.85);
     expect(g.cw / g.ch).toBeLessThan(1.3);
     expect(clamped.cw).toBe(g.cw);
+    const refined = refineGridByIconsCore({ width: W, height: H, data }, 10, g);
+    for (const v of [refined.cx, refined.cy, refined.cw, refined.ch]) expect(Number.isFinite(v)).toBe(true);
     const def = defaultGrid(W, H, 10);
     expect(def.ch).toBeGreaterThan(0);
     expect(isGold(200, 160, 40)).toBe(true);
     expect(isGold(30, 30, 30)).toBe(false);
   });
 
-  test('summarizeRecognition counts ok/check/none', () => {
+  test('summarizeRecognition counts ok/check/none and empty separately', () => {
     const recs = [
       { bee: 'Basic', score: 0.9, status: 'ok' as const, top: [] },
       { bee: 'Bear', score: 0.5, status: 'check' as const, top: [] },
+      { bee: null, score: 0.1, status: 'empty' as const, top: [], empty: true },
       null,
     ];
-    const edited = [{ bee: 'Basic', gifted: false, mutation: null }, null, null];
-    expect(summarizeRecognition(recs, edited, 3)).toEqual({ ok: 1, check: 1, none: 1 });
+    const edited = [{ bee: 'Basic', gifted: false, mutation: null }, null, null, null];
+    expect(summarizeRecognition(recs, edited, 4)).toEqual({ ok: 1, check: 1, none: 2, empty: 1 });
   });
 });
