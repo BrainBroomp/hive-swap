@@ -23,20 +23,34 @@ export function cloneCell(c: Cell): Cell {
   return c ? { bee: c.bee, gifted: c.gifted, mutation: c.mutation } : null;
 }
 
+/** Clones a cell array, normalising its length to MAX_SIZE (pad nulls, truncate extras). */
 export function cloneCells(cells: Cell[]): Cell[] {
-  return cells.map(cloneCell);
+  const out = new Array<Cell>(MAX_SIZE).fill(null);
+  const limit = Math.min(cells.length, MAX_SIZE);
+  for (let i = 0; i < limit; i++) out[i] = cloneCell(cells[i]);
+  return out;
 }
 
+/** Number of rows for a supported hive size (multiple of COLS in HIVE_SIZES). */
 export function rowsForSize(size: number): number {
-  return Math.round(size / COLS);
+  if (!(HIVE_SIZES as readonly number[]).includes(size) || size % COLS !== 0) {
+    throw new RangeError(`rowsForSize: expected one of ${HIVE_SIZES.join(', ')}, got ${size}`);
+  }
+  return size / COLS;
 }
 
-/** 0-based index from 0-based column and row (row 0 = bottom). */
+/**
+ * 0-based index from 0-based column and row (row 0 = bottom).
+ * Assumes 0 <= col < COLS and 0 <= row < MAX_ROWS (no runtime bounds check).
+ */
 export function idxOf(col: number, row: number): number {
   return row * COLS + col;
 }
 
-/** 0-based column / row (row 0 = bottom) from cell index. */
+/**
+ * 0-based column / row (row 0 = bottom) from cell index.
+ * Assumes 0 <= idx < MAX_SIZE (no runtime bounds check).
+ */
 export function colRow(idx: number): { col: number; row: number } {
   return { col: idx % COLS, row: Math.floor(idx / COLS) };
 }
@@ -52,15 +66,38 @@ export function slotPositionRu(idx: number): string {
   return `столбец ${col + 1}, ряд ${row + 1}`;
 }
 
+/**
+ * Collision-proof cell identity: a JSON triple [bee, gifted, mutation].
+ * Bee names and mutation ids may contain '|', so the legacy 'bee|g|mut' format
+ * could collide; a JSON array can never equal EMPTY_KEY ('__empty__').
+ */
 export function cellKey(c: Cell): string {
   if (!c) return EMPTY_KEY;
-  return `${c.bee}|${c.gifted ? 1 : 0}|${c.mutation ?? ''}`;
+  return JSON.stringify([c.bee, c.gifted ? 1 : 0, c.mutation ?? null]);
 }
 
+/** Parses a key produced by cellKey, with backward compatibility for legacy 'bee|g|mut'. */
 export function parseKey(key: string): { bee: string; gifted: boolean; mutation: string | null } | null {
   if (key === EMPTY_KEY) return null;
-  const [bee, g, mut] = key.split('|');
-  return { bee, gifted: g === '1', mutation: mut ? mut : null };
+  try {
+    const parsed: unknown = JSON.parse(key);
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 3 &&
+      typeof parsed[0] === 'string' &&
+      (parsed[1] === 0 || parsed[1] === 1) &&
+      (parsed[2] === null || typeof parsed[2] === 'string')
+    ) {
+      return { bee: parsed[0], gifted: parsed[1] === 1, mutation: parsed[2] };
+    }
+  } catch {
+    // Legacy format below.
+  }
+  if (key.includes('|')) {
+    const [bee, g, ...rest] = key.split('|');
+    if (bee) return { bee, gifted: g === '1', mutation: rest.join('|') || null };
+  }
+  return null;
 }
 
 export function sameCell(a: Cell, b: Cell): boolean {
