@@ -75,6 +75,7 @@
     return n;
   });
   const allGifted = $derived(filled > 0 && giftedCount === filled);
+  let hoverCombo = $state<string | null>(null);
 
   const btn =
     'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
@@ -208,6 +209,7 @@
       {cells}
       {size}
       combos={activeCombos}
+      emphasizeCombo={hoverCombo}
       interactive
       bind:selected={selectedIdx}
       maxScale={boardMaxScale}
@@ -238,6 +240,10 @@
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:min-h-6"
+            onmouseenter={() => (hoverCombo = c.code)}
+            onmouseleave={() => (hoverCombo = null)}
+            onfocus={() => (hoverCombo = c.code)}
+            onblur={() => (hoverCombo = null)}
             onclick={() => onOpenCombo(c.code)}
             title="{c.combo.name} ({c.code}) — {c.combo.effect.join('; ')}"
           >

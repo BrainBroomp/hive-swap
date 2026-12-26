@@ -18,6 +18,7 @@
     cells: Cell[];
     size: number;
     combos: ActiveCombo[];
+    emphasizeCombo?: string | null;
     interactive?: boolean;
     selected?: number | null;
     highlight?: number[];
@@ -39,6 +40,7 @@
     cells,
     size,
     combos,
+    emphasizeCombo = null,
     interactive = false,
     selected = $bindable(null),
     highlight,
@@ -96,7 +98,8 @@
 
   const comboByCell = $derived.by(() => {
     const map = new Map<number, ActiveCombo>();
-    for (const c of combos) for (const idx of c.cells) map.set(idx, c);
+    // First placement wins a cell (combos are exclusive in game).
+    for (const c of combos) for (const idx of c.cells) if (!map.has(idx)) map.set(idx, c);
     return map;
   });
 
@@ -172,6 +175,7 @@
       isEmpty,
       hintRole,
       dimNonHint: !!hint && !hintRole && !isSelected && !isHl && dragOver !== idx,
+      comboDim: emphasizeCombo != null && combo?.code !== emphasizeCombo,
     };
   }
 
@@ -274,16 +278,17 @@
         data-idx={s.idx}
         data-key={cellKey(s.cell)}
         draggable={interactive && !s.isEmpty}
-        class="hex-clip group absolute transition-[opacity,background-color] duration-[120ms] {s.hintRole === 'a' ? 'bg-gold z-[11]' : s.hintRole === 'b' ? 'bg-text z-[11]' : dragOver === s.idx ? 'bg-gold z-[8]' : s.cell?.gifted ? 'bg-gold' : s.isSelected ? 'bg-text' : 'bg-line-2'} {interactive ? 'cursor-pointer' : 'cursor-default'}
+        class="hex-clip group absolute transition-[opacity,background-color] duration-[120ms] {s.hintRole === 'a' ? 'bg-gold z-[11]' : s.hintRole === 'b' ? 'bg-text z-[11]' : dragOver === s.idx ? 'bg-gold z-[8]' : s.combo ? '' : s.cell?.gifted ? 'bg-gold' : s.isSelected ? 'bg-text' : 'bg-line-2'} {interactive ? 'cursor-pointer' : 'cursor-default'}
           focus-visible:outline-none focus-visible:z-[9]
           {s.isHl ? 'z-[7]' : ''}
           {s.isSelected ? 'z-[6]' : ''}
-          {s.dimNonHint ? 'opacity-50' : ''}
+          {s.dimNonHint || s.comboDim ? 'opacity-45' : ''}
           {dimEmpty && s.isEmpty ? 'opacity-70' : ''}"
         style:left="{s.pos.x}px"
         style:top="{s.pos.y}px"
         style:width="{BASE_CELL_W}px"
         style:height="{BASE_CELL_H}px"
+        style:background={s.combo && !s.hintRole && dragOver !== s.idx ? s.combo.color : undefined}
         onclick={(e) => { if (interactive) onCellClick?.(s.idx, e); }}
         oncontextmenu={(e) => { if (interactive) onCellContextMenu?.(s.idx, e); }}
         onfocus={() => { focusIdx = s.idx; onCellFocus?.(s.idx); }}
@@ -306,16 +311,22 @@
       >
         <span
           aria-hidden="true"
-          class="hex-clip absolute inset-[2px] {s.isEmpty ? 'bg-bg-2' : 'bg-panel-3'}"
+          class="hex-clip absolute {s.combo && !s.hintRole ? 'inset-[3px]' : 'inset-[2px]'} {s.cell?.gifted && s.combo && !s.hintRole ? 'bg-gold' : s.isEmpty ? 'bg-bg-2' : 'bg-panel-3'}"
         ></span>
         <span
           class="hex-clip absolute flex items-center justify-center overflow-hidden transition-[filter] duration-[120ms]
-            {s.hintRole || s.isSelected || s.isHl ? 'inset-[3px]' : 'inset-[2px]'}
-            {s.combo && !s.hintRole && !s.isSelected && !s.isHl ? '[box-shadow:inset_0_0_0_1px_rgba(237,237,240,0.14)]' : ''}
+            {s.hintRole || s.isSelected || s.isHl ? 'inset-[3px]' : s.combo ? 'inset-[5px]' : 'inset-[2px]'}
             group-focus-visible:[box-shadow:inset_0_0_0_2px_var(--color-gold)]
             {s.isEmpty ? 'bg-panel-2' : '[filter:saturate(0.62)_brightness(0.74)]'}"
           style:background={s.isEmpty ? undefined : cellBackground(s.cell!.bee)}
         >
+          {#if s.combo}
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute inset-0 z-[2]"
+              style="background:{s.combo.color};opacity:0.12"
+            ></span>
+          {/if}
           {#if showNumbers}
             <span
               class="pointer-events-none absolute left-[15%] top-[12%] z-[3] font-mono text-[10px] leading-none text-white/60 tabular-nums"
