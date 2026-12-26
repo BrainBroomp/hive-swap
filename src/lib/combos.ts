@@ -1,7 +1,7 @@
 import rawCombos from '../data/combos.json';
-import { BEE_BY_ID } from '../data/bees';
 import type { Cell } from './hive';
 import { COLS, MAX_ROWS } from './hive';
+import { comboNeedsLabel as formatComboNeedsLabel } from './i18n/format';
 
 export interface ComboSlot {
   /** 1-based column (1..5), as in the game / BSS Tools data. */
@@ -815,10 +815,7 @@ export function buildComboPlan(
   };
 }
 
+/** RU label kept for API compatibility; delegates to the localized formatter. */
 export function comboNeedsLabel(need: ComboNeed): string {
-  const bee = BEE_BY_ID[need.bee];
-  const name = bee ? bee.ru : need.bee;
-  const parts = [`${need.count}× ${name}`];
-  if (need.gifted) parts.push(need.gifted === need.count ? 'подарочная' : `${need.gifted} подарочных`);
-  return parts.join(' · ');
+  return formatComboNeedsLabel(need, 'ru');
 }

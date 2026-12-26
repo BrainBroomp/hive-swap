@@ -163,6 +163,7 @@ export function comboNeedsLabel(need: ComboNeedLike, lang: Lang): string {
       parts.push(need.gifted === need.count ? 'gifted' : `${need.gifted} gifted`);
     }
   }
+  if (need.mutation) parts.push(mutationName(need.mutation, lang));
   return parts.join(' · ');
 }
 

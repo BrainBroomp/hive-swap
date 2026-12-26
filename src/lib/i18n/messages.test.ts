@@ -123,6 +123,15 @@ describe('label helpers', () => {
     expect(comboNeedsLabel({ bee: 'Vector', count: 2, gifted: 2 }, 'ru')).toBe('2× Вектор · подарочная');
     expect(comboNeedsLabel({ bee: 'Vector', count: 3, gifted: 2 }, 'ru')).toBe('3× Вектор · 2 подарочных');
     expect(comboNeedsLabel({ bee: 'Vector', count: 2, gifted: 2 }, 'en')).toBe('2× Vector · gifted');
+    expect(comboNeedsLabel({ bee: 'Vector', count: 2, gifted: 1, mutation: 'Attack' }, 'ru')).toBe(
+      '2× Вектор · 1 подарочная · Атака',
+    );
+    expect(comboNeedsLabel({ bee: 'Fuzzy', count: 3, gifted: 0, mutation: 'Convert Rate' }, 'ru')).toBe(
+      '3× Пушистая · Скорость конвертации',
+    );
+    expect(comboNeedsLabel({ bee: 'Vector', count: 2, gifted: 2, mutation: 'Attack' }, 'en')).toBe(
+      '2× Vector · gifted · Attack',
+    );
   });
 
   test('searchHaystack contains id, ru name and rarity stems', () => {

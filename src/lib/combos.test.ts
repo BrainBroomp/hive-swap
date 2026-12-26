@@ -11,6 +11,7 @@ import {
   comboAvailability,
   comboFitsSize,
   countBuildableCombos,
+  comboNeedsLabel,
   countReachableCombos,
   findActiveCombos,
   slotUpgradeCost,
@@ -769,5 +770,14 @@ describe('combos', () => {
     expect(gres.mutationChanged).toBe(0);
     expect(gres.upgraded).toBe(3);
     expect(gres.destroyedMutations).toBe(0);
+  });
+
+  it('includes mutation group and gifted marker in comboNeedsLabel', () => {
+    expect(comboNeedsLabel({ bee: 'Fuzzy', count: 2, gifted: 1, mutation: 'Attack' })).toBe(
+      '2× Пушистая · 1 подарочная · Атака',
+    );
+    expect(comboNeedsLabel({ bee: 'Fuzzy', count: 2, gifted: 0, mutation: 'Convert Rate' })).toBe(
+      '2× Пушистая · Скорость конвертации',
+    );
   });
 });
