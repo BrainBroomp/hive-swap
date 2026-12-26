@@ -6,7 +6,6 @@
       "name": "hive-swap",
       "dependencies": {
         "@fontsource-variable/manrope": "^6.0.0",
-        "@fontsource-variable/unbounded": "^6.0.0",
         "svelte": "5.63.0",
       },
       "devDependencies": {
@@ -25,8 +24,6 @@
   },
   "packages": {
     "@fontsource-variable/manrope": ["@fontsource-variable/manrope@6.0.0", "", {}, "sha512-O4giCPekPifcPoOHtKctNVySRelMBhV90JWQr5hWvU/nwRndJ2vl18owMAxeGh4mn2FY2L4+nEyBKLt2wxm9nQ=="],
-
-    "@fontsource-variable/unbounded": ["@fontsource-variable/unbounded@6.0.0", "", {}, "sha512-yL+OCHABv0jQY1VloRhqGdcv2TO+Pq2/U3v84OffqC1Ry9ii4HAq0Oez+idc4Rx2CK3o4d+JZdAhZpgBpGF1tg=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 

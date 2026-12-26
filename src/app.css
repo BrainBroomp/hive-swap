@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Latin + Cyrillic variable font subsets only (fontsource v6 ships per-subset woff2 files). */
+/* Manrope variable (latin + cyrillic subsets shipped by fontsource v6). */
 @font-face {
   font-family: 'Manrope Variable';
   font-style: normal;
@@ -17,244 +17,167 @@
   src: url('@fontsource-variable/manrope/files/manrope-cyrillic-wght-normal.woff2') format('woff2-variations');
   unicode-range: U+D, U+20, U+A0, U+400-45F, U+490-491, U+2116;
 }
+/* IBM Plex Mono 400/600, fontsource subsets committed under src/assets/fonts/
+   (latin + cyrillic woff2 only) — numerals, slot numbers and stats. */
 @font-face {
-  font-family: 'Unbounded Variable';
+  font-family: 'IBM Plex Mono';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 900;
-  src: url('@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2') format('woff2-variations');
-  unicode-range: U+20-7E, U+A0-B4, U+B6-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+329, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+  font-weight: 400;
+  src: url('./assets/fonts/ibm-plex-mono-latin-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Unbounded Variable';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 200 900;
-  src: url('@fontsource-variable/unbounded/files/unbounded-cyrillic-wght-normal.woff2') format('woff2-variations');
-  unicode-range: U+20, U+A0, U+301, U+400-45F, U+490-491, U+2116;
-}
-/* Caveat static 600, locally subsetted (src/assets/fonts/) — handwriting
-   for headings/eyebrows/labels only. Subset of the @fontsource/caveat 600
-   faces via fontTools pyftsubset (unicodes U+0000-00FF, U+0400-04FF,
-   U+2010-2027, U+2212, U+2190-21FF; --no-hinting; kern/dist kept, GSUB/GPOS
-   dropped) to fit the single-file gzip budget in deploy.yml. */
-@font-face {
-  font-family: 'Caveat';
+  font-family: 'IBM Plex Mono';
   font-style: normal;
   font-display: swap;
   font-weight: 600;
-  src: url('./assets/fonts/caveat-latin.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+323, U+2013-2022, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+  src: url('./assets/fonts/ibm-plex-mono-latin-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Caveat';
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('./assets/fonts/ibm-plex-mono-cyrillic-400.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
   font-style: normal;
   font-display: swap;
   font-weight: 600;
-  src: url('./assets/fonts/caveat-cyrillic.woff2') format('woff2');
-  unicode-range: U+0, U+D, U+20, U+A0, U+301, U+400-45F, U+490-491, U+4B0-4B1, U+2116;
+  src: url('./assets/fonts/ibm-plex-mono-cyrillic-600.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
 /*
-  HiveSwap theme — warm near-black neutrals, flat surfaces, honey gold as a
-  restrained accent (never a wash), violet reserved for rarity/mythic data.
-  Token NAMES are frozen for the component lanes; values were refined in the
-  2026-12-26 anti-slop pass (see docs/redesign.md "Anti-slop amendments").
-  Component lanes consume `--color-*` / `rounded-*` / `shadow-*` /
-  `animate-*` utilities; nothing here uses legacy `--bg` etc.
+  HiveSwap theme — Dark Studio (concept M2, commit 23af1a5): a matte
+  near-black professional workspace. Flat surfaces only (no gradients,
+  glass, grain or shadows carrying structure), 1px hairlines do the
+  separation, and ONE accent — muted amber — is spent only on primary /
+  active states. Colour families remain reserved for bee data
+  (cell fills, rarity/mutation dots), never chrome.
 */
 @theme {
-  /* Surfaces — warm near-black neutrals; violet is out of the chrome.
-     Concept 03 scrapbook: dark wood desk behind everything; paper/kraft
-     tokens below are for rethemed surfaces only (values retuned, names kept). */
-  --color-bg: #21150c;
-  --color-bg-2: #1a1714;
-  --color-desk: #2b1d12;
-  --color-desk-2: #21150c;
-  --color-kraft: #e5cd9c;
-  --color-kraft-2: #d9bd85;
-  --color-paper: #fdf6dd;
-  --color-paper-2: #fffdf4;
-  --color-paper-ink: #33241a;
-  --color-paper-ink-soft: #5d4630;
-  --color-marker-red: #e05252;
-  --color-marker-blue: #2a9db8;
-  --color-marker-pink: #e84e72;
-  --color-washi: #f5e6a3;
-  --color-washi-blue: #a8d8e8;
-  --color-washi-pink: #f6c3cf;
-  --color-sticky: #ffd23d;
-  --color-ink: #0a0807;
-  --color-panel: #1f1a16;
-  --color-panel-2: #28231e;
-  --color-panel-3: #332c25;
-  --color-input: #171310;
+  --color-bg: #0e0e10;
+  --color-bg-2: #131316;
+  --color-panel: #131316;
+  --color-panel-2: #17171a;
+  --color-panel-3: #1e1e22;
+  --color-input: #0e0e10;
 
-  /* Lines / borders — 1px warm lines carry the separation, not shadows. */
-  --color-line: rgba(243, 214, 160, 0.13);
-  --color-line-2: rgba(244, 238, 227, 0.09);
-  --color-line-strong: rgba(247, 200, 110, 0.28);
+  /* Hairlines */
+  --color-line: #26262a;
+  --color-line-2: #323238;
+  --color-line-strong: rgba(237, 237, 239, 0.22);
 
-  /* Text — warm ivory/taupe ramp (ratios in docs/redesign.md amendments). */
-  --color-text: #f4eee3;
-  --color-text-bright: #fbf7ee;
-  --color-muted: #bcae94;
-  --color-faint: #ab9c83;
-  --color-placeholder: #d0c0a2;
+  /* Text — soft white ramp */
+  --color-text: #ededf0;
+  --color-text-bright: #f6f6f8;
+  --color-muted: #9b9ba3;
+  --color-faint: #76767f;
+  --color-placeholder: #76767f;
 
-  /* Honey / gold — accent only: solid fills, focus, active borders, data. */
-  --color-gold: #f7be3d;
-  --color-gold-2: #ee9a2c;
-  --color-gold-deep: #e79a1d;
-  --color-gold-soft: #ffe6a6;
-  --color-gold-pale: #ffd970;
-  --color-gold-ink: #241500;
-  --color-eyebrow: #9c6b12;
+  /* Amber accent — active/primary ONLY */
+  --color-gold: #d9a441;
+  --color-gold-2: #e5b554;
+  --color-gold-deep: #b9862f;
+  --color-gold-soft: #ebbe6a;
+  --color-gold-pale: #e8c476;
+  --color-gold-ink: #161204;
+  --color-eyebrow: #c9973f;
 
-  /* Violet — rarity/mythic (lilac) and mutation data ONLY, never chrome. */
+  /* Bee data only: rarity violet, mutations/semantics */
   --color-violet: #8a6fe8;
   --color-violet-2: #9c86f2;
   --color-violet-soft: #d9ceff;
-
-  /* Semantic status */
   --color-green: #4ade80;
   --color-green-soft: #86efac;
   --color-rose: #fb7185;
   --color-rose-soft: #ffb3bf;
   --color-danger: #f87171;
   --color-danger-soft: #fca5a5;
-  --color-amber: #fbbf24;
-  --color-hazard: #fbbf24;
-  --color-hazard-soft: #fcd34d;
+  --color-amber: #d9a441;
+  --color-hazard: #d9a441;
+  --color-hazard-soft: #ebbe6a;
   --color-cyan: #4bf6e0;
   --color-mint-soft: #9ff5ea;
 
-  /* Hint A/B (swap preview) — marker blue/pink stickers; Natro stays cyan. */
-  --color-hint-a: #2a9db8;
-  --color-hint-b: #e84e72;
+  /* Swap hint A/B — A amber, B white (badges carry the letter too). */
+  --color-hint-a: #d9a441;
+  --color-hint-b: #ededf0;
   --color-natro: #22d3ee;
   --color-natro-soft: #a5f3fc;
 
-  /* Hex frames + bee-icon tiles (see HiveBoard / ComboShape spec) */
-  --color-frame-a: #ffdc60;
-  --color-frame-b: #f1a71d;
-  --color-frame-c: #c57a0b;
-  --color-frame-empty-a: #b98a2c;
-  --color-frame-empty-b: #85601c;
-  --color-frame-empty-c: #604510;
-  --color-bee-tile-a: #ffe995;
-  --color-bee-tile-b: #ffd257;
+  /* Hex frames: flat hairline edge, no gradient wash. */
+  --color-frame-a: #33333a;
+  --color-frame-b: #33333a;
+  --color-frame-c: #33333a;
+  --color-frame-empty-a: #232329;
+  --color-frame-empty-b: #232329;
+  --color-frame-empty-c: #232329;
+  --color-bee-tile-a: #1e1e22;
 
-  --font-display: 'Unbounded Variable', 'Manrope Variable', system-ui, sans-serif;
-  --font-hand: 'Caveat', 'Comic Sans MS', 'Segoe Print', cursive;
+  --font-display: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-body: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Type scale additions (defaults text-xs…text-9xl stay available).
-     Unbounded is wide: sizes capped a notch tighter, letter-spacing
-     tightened (-0.02em hero) so display lines read pro-tool, not promo. */
   --text-hero: clamp(23px, 2.4vw, 33px);
   --text-hero--line-height: 1.08;
   --text-hero--letter-spacing: -0.02em;
   --text-section: clamp(21px, 2.2vw, 28px);
   --text-section--line-height: 1.12;
   --text-section--letter-spacing: -0.015em;
-  --text-plan-num: 44px;
-  --text-plan-num--line-height: 0.95;
-  --text-plan-num--letter-spacing: -0.01em;
+  --text-plan-num: 34px;
+  --text-plan-num--line-height: 1;
+  --text-plan-num--letter-spacing: 0;
 
-  /*
-    Project breakpoints replace Tailwind defaults on purpose — they are the
-    original theme thresholds, mobile-first (>=). Below `md` (861px) is
-    the stacked/phone layout; below `sm` (700px) is compact phone.
-    Legacy mapping: 1280px -> xl, 980px -> lg, 860px -> md, 520px -> xs.
-  */
+  /* Breakpoints (mobile-first, >=): below md (901px) is the stacked
+     phone layout; md..xl is the compact-rails layout; xl (1281px+) is
+     the full three-rail studio layout. */
   --breakpoint-xs: 520px;
   --breakpoint-sm: 700px;
-  --breakpoint-md: 861px;
+  --breakpoint-md: 901px;
   --breakpoint-lg: 981px;
   --breakpoint-xl: 1281px;
   --breakpoint-2xl: 1600px;
 
-  /* Radii: panel = big surfaces, card = combo/help cards, control = inputs/buttons.
-     Tightened from the first pass (22/18/12) — smaller radii read pro-tool. */
-  --radius-panel: 18px;
-  --radius-card: 14px;
-  --radius-modal: 18px;
-  --radius-control: 10px;
-  --radius-chip: 999px;
+  /* Radii: small and even — studio surfaces, not stickers. */
+  --radius-panel: 8px;
+  --radius-card: 8px;
+  --radius-modal: 10px;
+  --radius-control: 6px;
+  --radius-chip: 6px;
 
-  /* Shadows — collapsed to 3 elevation levels (names frozen, values mapped):
-     L1 flat = none (panels, buttons: separation is the 1px line, not a stack)
-     L2 raised/overlay = 0 8px 24px rgba(0,0,0,.38) (panel-raised, toast; dock = L2 reversed)
-     L3 modal = 0 16px 48px rgba(0,0,0,.52) (pop only)
-     Non-elevation: gold-glow is a 1px selection ring, hex-gifted a data glow. */
+  /* Shadows: flat by default; only overlays (modals/toasts) get depth. */
   --shadow-panel: none;
   --shadow-panel-raised: 0 8px 24px rgba(0, 0, 0, 0.38);
   --shadow-pop: 0 16px 48px rgba(0, 0, 0, 0.52);
   --shadow-toast: 0 8px 24px rgba(0, 0, 0, 0.38);
-  --shadow-dock: 0 -8px 24px rgba(0, 0, 0, 0.38);
   --shadow-gold: none;
   --shadow-gold-sm: none;
-  --shadow-gold-glow: 0 0 0 1px rgba(247, 190, 61, 0.3);
-  --shadow-hex-gifted: 0 0 6px rgba(247, 190, 61, 0.45);
+  --shadow-gold-glow: 0 0 0 1px rgba(217, 164, 65, 0.35);
+  --shadow-hex-gifted: none;
 
-  /* Animations (hs- prefix avoids clashing with utility keyframes). */
-  --animate-hint-pulse: hs-hint-pulse 1.2s ease-in-out infinite alternate;
-  --animate-hl-pulse: hs-hl-pulse 1.1s ease-in-out infinite alternate;
-  --animate-toast-in: hs-toast-in 0.22s ease-out both;
-  --animate-pulse-dot: hs-pulse-dot 2.2s ease-in-out infinite alternate;
-  --animate-modal-in: hs-modal-in 0.18s ease-out both;
-  --animate-backdrop-in: hs-backdrop-in 0.18s ease-out both;
-  --animate-sheet-in: hs-sheet-in 0.22s ease-out both;
-  --animate-sticker-wiggle: hs-wiggle 0.45s ease-in-out infinite;
-  --animate-star-sway: hs-star-sway 5s ease-in-out infinite;
-  --animate-sticker-pop: hs-pop-in 0.55s cubic-bezier(0.34, 1.8, 0.5, 1) both;
+  /* Motion: 120ms opacity entrances for overlays only; everything else
+     is hover/active transitions in markup. No idle animation. */
+  --animate-toast-in: hs-toast-in 0.12s ease-out both;
+  --animate-modal-in: hs-modal-in 0.12s ease-out both;
+  --animate-backdrop-in: hs-backdrop-in 0.12s ease-out both;
 
-  /* Pulses are subtle opacity only — no glow breathing, no expanding rings,
-     no bouncy/overshoot easing anywhere (ease-out entrances, short travel). */
-  @keyframes hs-hint-pulse {
-    from { opacity: 0.72; }
-    to { opacity: 1; }
-  }
-  @keyframes hs-hl-pulse {
-    from { opacity: 0.78; }
-    to { opacity: 1; }
-  }
   @keyframes hs-toast-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: none; }
-  }
-  @keyframes hs-pulse-dot {
-    from { opacity: 1; }
-    to { opacity: 0.45; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   @keyframes hs-modal-in {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   @keyframes hs-backdrop-in {
     from { opacity: 0; }
     to { opacity: 1; }
-  }
-  @keyframes hs-sheet-in {
-    from { transform: translateY(6px); }
-    to { transform: none; }
-  }
-  @keyframes hs-wiggle {
-    0%, 100% { rotate: 0deg; }
-    25% { rotate: -2.6deg; }
-    55% { rotate: 2.2deg; }
-    80% { rotate: -1deg; }
-  }
-  @keyframes hs-star-sway {
-    0%, 100% { rotate: 0deg; }
-    50% { rotate: 14deg; }
-  }
-  @keyframes hs-pop-in {
-    0% { opacity: 0; scale: 0.3; rotate: 14deg; }
-    70% { scale: 1.14; }
-    100% { opacity: 1; scale: 1; rotate: 0deg; }
   }
 }
 
@@ -270,26 +193,14 @@
     font-family: var(--font-body);
     font-size: 14px;
     line-height: 1.45;
-    background-color: var(--color-desk-2);
-    /* Concept 03: dark wood desk — warm glow, vignette, plank seams.
-       Paper grain is baked into the body background (first layer, scrolling
-       with the page) so there is no fixed blend layer to repaint per scroll
-       frame. Cards carry their own grain via paper-card/kraft-card. */
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.12'/%3E%3C/svg%3E"),
-      radial-gradient(1200px 700px at 50% -10%, rgba(255, 190, 90, 0.16), transparent 60%),
-      radial-gradient(closest-side at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.5) 100%),
-      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.4) 0 2px, transparent 2px 148px),
-      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 3px, transparent 3px 7px),
-      linear-gradient(160deg, #3d2a18 0%, #2b1d12 45%, #21150c 100%);
-    background-size: 240px 240px, auto, auto, auto, auto, auto;
+    background-color: var(--color-bg);
     -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--color-text-bright);
   }
 
@@ -298,13 +209,13 @@
   }
 
   :focus-visible {
-    outline: 3px dashed var(--color-marker-pink);
-    outline-offset: 3px;
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
   }
 
   ::selection {
-    background: rgba(255, 214, 64, 0.55);
-    color: var(--color-paper-ink);
+    background: var(--color-gold);
+    color: var(--color-gold-ink);
   }
 
   ::placeholder {
@@ -314,14 +225,14 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(188, 174, 148, 0.35) transparent;
+    scrollbar-color: #323238 transparent;
   }
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(188, 174, 148, 0.3);
+    background: #323238;
     border-radius: 8px;
   }
   ::-webkit-scrollbar-track {
@@ -344,39 +255,35 @@
 
 /*
   Reused component primitives. Only patterns repeating at >6 call sites get
-  an @utility (justified per-utility in docs/redesign.md); everything else —
-  buttons included — is plain utilities in markup.
+  an @utility; everything else — buttons included — is plain utilities in markup.
 */
 
-/* Hive/plan/combo/help/catalog cards share one surface recipe. Add padding
-   and radius (rounded-panel / rounded-card) in markup. */
+/* Boards, rails, cards share one flat surface recipe. */
 @utility panel-card {
-  position: relative;
   border: 1px solid var(--color-line);
   background-color: var(--color-panel);
   box-shadow: var(--shadow-panel);
 }
 
-/* Filter/rarity/toggle pills and small status pills share this base shape.
-   Active tint is markup: data-[active=true]:… or conditional classes. */
+/* Filter/rarity/toggle pills and small status pills. */
 @utility chip {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
   border: 1px solid var(--color-line-2);
   border-radius: var(--radius-chip);
-  background-color: rgba(244, 238, 227, 0.04);
+  background-color: var(--color-panel-2);
   color: var(--color-muted);
   padding: 4px 10px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
   &:hover:not(:disabled) {
     color: var(--color-text);
-    border-color: var(--color-line-strong);
+    border-color: var(--color-gold);
   }
   &:disabled {
     opacity: 0.45;
@@ -384,144 +291,24 @@
   }
 }
 
-/* Bee-icon backing tile (picks, steps, tokens, palette thumbs). Size,
-   radius and padding stay in markup. */
+/* Bee-icon backing tile (picks, steps, tokens, palette thumbs). */
 @utility bee-tile {
   background-color: var(--color-bee-tile-a);
 }
 
-/* Pointy-top hex outline. Use on the frame element and again on the inner
+/* Flat-top hex clip. Use on the frame element and again on the inner
    element (inset in markup); never on a parent of focus/text content. */
 @utility hex-clip {
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }
 
-/* Faint honeycomb texture — body and EMPTY STATES only, never on content
-   panels. Pointy-top tessellation, tile 31.177x54, stroke at 3% opacity.
-   Must stay @utility: plain classes in @layer utilities would be tree-shaken
-   differently / not survive as a composable utility in Tailwind v4. */
-@utility hex-texture {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31.177' height='54' viewBox='0 0 31.177 54'%3E%3Cg fill='none' stroke='%23f7be3d' stroke-opacity='0.03' stroke-width='1'%3E%3Cpolygon points='15.588,0 31.177,9 31.177,27 15.588,36 0,27 0,9'/%3E%3Cpolygon points='0,27 15.588,36 15.588,54 0,63 -15.588,54 -15.588,36'/%3E%3Cpolygon points='31.177,27 46.765,36 46.765,54 31.177,63 15.589,54 15.589,36'/%3E%3Cpolygon points='0,-27 15.588,-18 15.588,0 0,9 -15.588,0 -15.588,-18'/%3E%3Cpolygon points='31.177,-27 46.765,-18 46.765,0 31.177,9 15.589,0 15.589,-18'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 31.177px 54px;
-}
-
-/* Section eyebrow labels above headings — Caveat hand, sized up because
-   handwriting reads small; dark gold works on desk panels and on paper. */
+/* Section eyebrow labels — quiet mono caps above panel titles. */
 @utility eyebrow {
-  font-family: var(--font-hand);
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: 0.01em;
-  color: var(--color-eyebrow);
-}
-
-/* --- Concept 03 scrapbook utilities (Phase 1: board/panel/dock/modals) --- */
-
-/* Washi tape strip. Position/size/rotation in markup; --tape-color picks the
-   wash (variants below). Shimmer sweep is transform-only. */
-@utility tape-strip {
-  pointer-events: none;
-  background-color: var(--tape-color, var(--color-washi));
-  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0 6px, transparent 6px 12px);
-  box-shadow: 0 2px 5px rgba(60, 35, 10, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
-  clip-path: polygon(2% 12%, 6% 0, 94% 6%, 100% 20%, 98% 88%, 93% 100%, 4% 94%, 0 80%);
-  opacity: 0.92;
-  overflow: hidden;
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.8) 48%, transparent 62%);
-    transform: translateX(-115%);
-    /* One-shot sheen on mount (fill both) — an infinite sweep per tape
-       element forced continuous compositing across every card on screen. */
-    animation: hs-tape-shimmer 1.4s ease-out 1 both;
-  }
-}
-@utility tape-strip-blue { --tape-color: var(--color-washi-blue); }
-@utility tape-strip-pink { --tape-color: var(--color-washi-pink); }
-@keyframes hs-tape-shimmer {
-  0%, 35% { transform: translateX(-115%); }
-  70%, 100% { transform: translateX(115%); }
-}
-
-/* Cream paper card (modals, checklist): grain + soft gradient, ink edge,
-   wobbly hand-drawn radius, hard offset shadow. Padding/radius overrides
-   in markup come from plain utilities layered after this. */
-@utility paper-card {
-  border: 2px solid rgba(51, 36, 26, 0.75);
-  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
-  background-color: var(--color-paper);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)' opacity='0.12'/%3E%3C/svg%3E"),
-    repeating-linear-gradient(0deg, rgba(120, 85, 40, 0.05) 0 2px, transparent 2px 5px),
-    linear-gradient(168deg, var(--color-paper-2), var(--color-paper) 70%, #f3e7c3);
-  box-shadow: 4px 10px 0 rgba(0, 0, 0, 0.28), 0 22px 38px rgba(0, 0, 0, 0.45);
-  color: var(--color-paper-ink);
-}
-
-/* Kraft card (hive board panel): tan fibres, inset warmth, same ink edge. */
-@utility kraft-card {
-  border: 2px solid rgba(51, 36, 26, 0.75);
-  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
-  background-color: var(--color-kraft);
-  background-image:
-    repeating-linear-gradient(0deg, rgba(90, 60, 25, 0.07) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 6px),
-    linear-gradient(165deg, #e5cd9c, #d9bd85 75%, #cdb078);
-  box-shadow: inset 0 0 60px rgba(120, 80, 30, 0.35), 4px 10px 0 rgba(0, 0, 0, 0.28), 0 22px 38px rgba(0, 0, 0, 0.45);
-  color: var(--color-paper-ink);
-}
-
-/* Ruled notebook paper (plan checklist, Phase 2): red margin + blue rules. */
-@utility ruled-paper {
-  background-color: var(--color-paper-2);
-  background-image:
-    linear-gradient(90deg, transparent 44px, rgba(224, 82, 82, 0.55) 44px, rgba(224, 82, 82, 0.55) 46px, transparent 46px),
-    repeating-linear-gradient(0deg, transparent 0 30px, rgba(80, 130, 180, 0.35) 30px 31px),
-    linear-gradient(170deg, #fffdf4, #fdf3d0);
-}
-
-/* Perforated sticker-sheet edge (palette dock): punched-hole dots along the
-   top and bottom edges over the paper base colour. */
-@utility sticker-sheet {
-  background-color: var(--color-paper);
-  background-image:
-    radial-gradient(circle at 10px 6px, var(--color-desk) 3px, transparent 3.5px),
-    radial-gradient(circle at 10px 6px, var(--color-desk) 3px, transparent 3.5px);
-  background-size: 22px 12px;
-  background-position: 0 0, 0 100%;
-  background-repeat: repeat-x;
-  color: var(--color-paper-ink);
-}
-
-/* White die-cut outline for a selected/hovered sticker. */
-@utility sticker-ring {
-  box-shadow: 0 0 0 2px var(--color-paper-2), 0 2px 4px rgba(43, 29, 18, 0.35);
-}
-
-/* Paper chip for use on paper/kraft surfaces (chip utility stays dark). */
-@utility chip-paper {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  border: 1.5px solid rgba(51, 36, 26, 0.4);
-  border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
-  background-color: rgba(255, 253, 244, 0.75);
-  color: var(--color-paper-ink);
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
-  &:hover:not(:disabled) {
-    border-color: rgba(51, 36, 26, 0.75);
-  }
-  &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-faint);
 }
