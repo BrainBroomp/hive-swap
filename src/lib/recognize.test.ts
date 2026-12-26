@@ -500,6 +500,41 @@ function hiveImage(rows: number, ch: number, margin = 8): { img: RgbaImage; grid
   return { img, grid };
 }
 
+
+describe('leave-one-out synth -> real transfer', () => {
+  test('real patches match their own synthcomp as sole template for that bee', () => {
+    // Proper LOO: remove X's real entries and add X's synthcomp fixture as
+    // X's only template, then classify all of X's real patches. This is the
+    // honest proxy for real in-game crops vs synthesized templates.
+    const realBees = [...new Set(patches.filter((p) => p.src < SYNTH_SRC_BASE).map((p) => p.bee))].sort();
+    let hits = 0;
+    let total = 0;
+    const perBee: string[] = [];
+    for (const bee of realBees) {
+      const sc = synthcomps.find((f) => f.bee === bee)!;
+      const own = patches.filter((p) => p.bee === bee && p.src < SYNTH_SRC_BASE);
+      const loo = [
+        ...patches.filter((p) => !(p.bee === bee && p.src < SYNTH_SRC_BASE)),
+        { bee, src: sc.src, rgba: new Uint8ClampedArray(Buffer.from(sc.rgbaB64, 'base64')) },
+      ];
+      const looTemplates = buildTemplatesFromPatches(loo);
+      let beeHits = 0;
+      for (const p of own) {
+        const r = recognizePatchCore(patchImage(p.rgba), 16, 16, CH, looTemplates);
+        if (r.bee === bee) beeHits++;
+      }
+      hits += beeHits;
+      total += own.length;
+      perBee.push(`${bee}:${beeHits}/${own.length}`);
+    }
+    console.log(`LOO synth->real: ${hits}/${total}: ${perBee.join(', ')}`);
+    expect(realBees.length).toBe(12);
+    expect(total).toBe(22);
+    // Characterization floor: measured 19/22 after PRUNE_TOP_K=24 (16/22 at 14).
+    expect(hits).toBeGreaterThanOrEqual(19);
+  });
+});
+
 describe('per-bee pruning and synth box downweighting', () => {
   test('per-bee pruning prevents a multi-template bee from crowding out other bees', () => {
     const query = patches.find((p) => p.bee === 'Basic' && p.src < 1000)!;

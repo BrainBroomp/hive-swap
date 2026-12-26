@@ -496,7 +496,7 @@ const FINE_OFFSETS = [-0.03, 0, 0.03];
 /** Colour-only shifts for colorCheckForBeeCore (3x3). */
 const EDGE_SHIFTS = [-0.042, 0, 0.042];
 /** Bees kept after per-bee cheap box-colour + inner-histogram pruning. */
-const PRUNE_TOP_K = 14;
+const PRUNE_TOP_K = 24;
 /** Templates with src >= SYNTH_SRC_BASE are synthesized (matching gen_templates.py). */
 export const SYNTH_SRC_BASE = 1000;
 const isSynthTemplate = (t: { src: number }): boolean => t.src >= SYNTH_SRC_BASE;

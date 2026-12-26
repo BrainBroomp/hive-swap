@@ -71,7 +71,7 @@ function pct(a: number, b: number): string {
 const HUE_BINS = 12;
 const SAT_BINS = 4;
 const VAL_BINS = 5;
-const PRUNE_TOP_K = 14; // keep in sync with recognizeCore.ts
+const PRUNE_TOP_K = 24; // keep in sync with recognizeCore.ts
 const W_RGB = 0.6;
 const W_EDGE = 0.26;
 const W_COLOR = 0.14;
@@ -443,7 +443,7 @@ const raw = new Uint8ClampedArray(await Bun.file(`${FIX}/docs-shot.rgba.raw`).ar
   say('## Method');
   say();
   say('- **OLD (before)**: verbatim pre-rewrite algorithm snapshot `scripts/bench-oldcore.ts` from commit `5a5b3bd` (7×7 shift search over 24 real templates from `8558507:src/data/templates.json`, plus 46 BSS Tools alpha-glyph shape-fallback templates from `8558507:src/data/fallback.json` capped at 0.62; no hive-wide inference).');
-  say('- **NEW (after)**: current `src/lib/recognizeCore.ts` (per-bee colour pre-filter, 5×5 coarse + 3×3 fine shift search, empty-crop detection, 56 templates = 22 real + 34 synthesized; single-cell `recognizePatchCore` used for the per-cell timing/accuracy comparison, hive-wide `recognizeCellsCore` reported separately).');
+  say('- **NEW (after)**: current `src/lib/recognizeCore.ts` (per-bee colour pre-filter keeping the top 24 bees ≈32/56 templates fully shift-searched per cell, 5×5 coarse + 3×3 fine shift search, empty-crop detection, 56 templates = 22 real + 34 synthesized; single-cell `recognizePatchCore` used for the per-cell timing/accuracy comparison, hive-wide `recognizeCellsCore` reported separately).');
   say('- **Ground truth**: `dev/labels.ts` (39 labeled cells of 50, 11 `UNKNOWN_CELLS` covered by beequips / uncertain). `top1` and `top3` are computed on the 39 labeled cells; `okCount` is status `ok` on labeled cells, `okPrecision` = (ok & correct) / ok; `checkCount`, `noneCount`, `emptyCount`, `unknownOk` are over all 50 cells.');
   say('- **Timing**: `performance.now()` around each per-cell call, 3 full passes, per-cell median of the 3 passes then median over 50 cells (and median 50-cell total). Bun/JIT warm-up means absolute ms are indicative, not cross-machine guarantees.');
   say('- **Patch classification (B/C/D)**: a 32×32 RGBA patch is wrapped as a 32×32 `RgbaImage` and classified at `cx=cy=16, ch=32/0.72`, so `samplePatch` returns the exact patch pixels.');
@@ -654,9 +654,9 @@ const raw = new Uint8ClampedArray(await Bun.file(`${FIX}/docs-shot.rgba.raw`).ar
     ]),
   ));
   say();
-  say(looMisses.some((m) => m.pruned)
-    ? 'Pruned misses (cheap rank > PRUNE_TOP_K) are recovered by raising PRUNE_TOP_K; the remaining misses are full-score descriptor mismatches between real crops and flat synth composites, which masked rescoring and EM do not rescue.'
-    : `No LOO miss is caused by pruning at PRUNE_TOP_K=${PRUNE_TOP_K}; all remaining misses are full-score descriptor mismatches between real crops and flat synth composites, which masked rescoring and EM do not rescue.`);
+  say(`At the original PRUNE_TOP_K=14, three LOO misses (Bomber 36, Vector 10, Vector 19; cheap ranks 16–21) were caused by pruning and are recovered at PRUNE_TOP_K=${PRUNE_TOP_K}. The remaining misses (${looMisses.map((m) => `${m.bee} ${m.src}`).join(', ')}) are full-score descriptor mismatches between real crops and flat synth composites (Vector 4 is also outside the top-${PRUNE_TOP_K} cheap); masked rescoring and EM do not rescue them.`);
+  say();
+  say('**Pruning fix (adopted):** raising `PRUNE_TOP_K` 14 → 24 recovers 3 LOO patches (2 Vector + Bomber, cheap ranks 16–21) at ~1.56× full shift-search work (20.6 → 32.1 ranked templates/cell; per-cell median ~3.0 → ~4.0 ms), with B (8/12) and real-shot shared grid (36/39) unchanged. Raising to 46 recovers no further LOO patches and costs one real-shot cell (35/39), so 24 is the measured sweet spot.');
   say();
   say('**Synth template realism v2 ablation (not adopted, measured at PRUNE_TOP_K=14):** adding 3×5 white "18" level digits and a 2px inset border stroke (alpha 0.18 black) to synth templates + synthcomp fixtures *reduced* LOO from 16/22 to 10/22 and B from 8/12 to 0/12. Even a 1px alpha-0.03 border drops LOO to 11/22 / B to 2/12: the uniform inset edge adds a strong common Sobel component to every synth template, swamping face discrimination in the mean-centred L2-normalized edge descriptor. Digits alone without dark outline scored 15/22 LOO / 8/12 B (no gain). Generator and templates.json were reverted to v1; see commit diagnostics.');
   say();
