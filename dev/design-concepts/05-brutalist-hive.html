@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="HiveSwap concept 05 — BRUTALIST HIVE. Raw black/white/hazard system prototype: boards, swap plan, dock, combo spec sheet.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FFD800'/%3E%3Crect x='4' y='10' width='24' height='12' fill='%23000'/%3E%3Crect x='11' y='10' width='4' height='12' fill='%23FFD800'/%3E%3Crect x='19' y='10' width='4' height='12' fill='%23FFD800'/%3E%3C/svg%3E">
+<title>05 / BRUTALIST HIVE — HiveSwap</title>
+<style>
+  /* ============ TOKENS ============ */
+  :root{
+    --ink:#000;
+    --paper:#fff;
+    --hazard:#FFD800;
+    --red:#E30613;
+    --blue:#003BFF;
+    --paper-dim:#F2F2EC;
+    --bw:3px; /* brutal border weight */
+  }
+  *{box-sizing:border-box;border-radius:0 !important;}
+  html{scroll-behavior:auto;}
+  body{
+    margin:0;
+    color:var(--ink);
+    background:var(--paper-dim);
+    /* visible grid lines, everywhere, on purpose */
+    background-image:
+      linear-gradient(rgba(0,0,0,.14) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,.14) 1px, transparent 1px);
+    background-size:32px 32px;
+    font-family:ui-monospace,"Cascadia Mono","JetBrains Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    font-size:14px;
+    line-height:1.4;
+    -webkit-font-smoothing:none;
+  }
+  ::selection{background:var(--ink);color:var(--hazard);}
+  button{font:inherit;color:inherit;}
+  :focus-visible{outline:4px solid var(--ink);outline-offset:-4px;box-shadow:0 0 0 7px var(--hazard);}
+
+  .frame{position:relative;max-width:1440px;margin:0 auto;padding:0 20px 0;}
+  /* registration / crop marks */
+  .reg{position:absolute;font-weight:900;font-size:22px;line-height:1;pointer-events:none;z-index:5;}
+  .reg.tl{top:6px;left:6px;} .reg.tr{top:6px;right:6px;}
+  .reg.bl{bottom:76px;left:6px;} .reg.br{bottom:76px;right:6px;}
+
+  .panel{background:var(--paper);border:var(--bw) solid var(--ink);box-shadow:8px 8px 0 var(--ink);}
+  .panel-head{
+    display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;
+    border-bottom:var(--bw) solid var(--ink);padding:10px 14px;background:var(--paper);
+  }
+  .panel-head h2{margin:0;font-size:18px;letter-spacing:.02em;text-transform:uppercase;}
+  .panel-head .file-tag{background:var(--ink);color:var(--hazard);padding:2px 8px;font-weight:900;font-size:11px;letter-spacing:.12em;}
+  .panel-head .sub{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;}
+
+  /* ============ TOP BAR + TICKER ============ */
+  .topbar{
+    margin:18px 0 0;background:var(--ink);color:var(--paper);
+    border:var(--bw) solid var(--ink);box-shadow:8px 8px 0 rgba(0,0,0,.35);
+    display:flex;flex-wrap:wrap;align-items:stretch;
+  }
+  .topbar .brand{padding:10px 16px;font-weight:900;font-size:20px;letter-spacing:.04em;border-right:1px solid #fff;}
+  .topbar .brand span{color:var(--hazard);}
+  .topbar .meta{padding:12px 16px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;flex:1;}
+  .topbar .meta b{color:var(--hazard);}
+  .topbar .barcode-cell{background:var(--paper);padding:6px 12px;display:flex;flex-direction:column;justify-content:center;min-width:170px;}
+  .barcode{height:26px;background:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 5px,#000 5px 9px,transparent 9px 12px,#000 12px 13px,transparent 13px 18px,#000 18px 21px,transparent 21px 23px);}
+  .barcode.tall{height:44px;background:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 6px,#000 6px 7px,transparent 7px 12px,#000 12px 16px,transparent 16px 19px,#000 19px 20px,transparent 20px 26px,#000 26px 28px,transparent 28px 31px);}
+  .barcode-cell small{font-size:9px;font-weight:700;letter-spacing:.18em;text-align:center;margin-top:3px;}
+
+  .ticker{margin-top:14px;border:var(--bw) solid var(--ink);background:var(--hazard);overflow:hidden;white-space:nowrap;}
+  .ticker-track{display:inline-block;padding:7px 0;font-weight:900;font-size:13px;letter-spacing:.1em;text-transform:uppercase;animation:marquee 22s linear infinite;}
+  @keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+  /* ============ MASTHEAD ============ */
+  .masthead{margin-top:20px;display:grid;grid-template-columns:190px 1fr 280px;}
+  .mast-num{background:var(--hazard);border-right:var(--bw) solid var(--ink);display:flex;flex-direction:column;justify-content:center;padding:14px 16px;}
+  .mast-num .big{font-size:104px;font-weight:900;line-height:.8;letter-spacing:-.06em;}
+  .mast-num .cap{font-size:10px;font-weight:900;letter-spacing:.16em;margin-top:8px;}
+  .mast-title{padding:18px 22px 14px;}
+  .mast-title h1{margin:0;font-size:clamp(40px,6.2vw,84px);line-height:.88;font-weight:900;letter-spacing:-.03em;text-transform:uppercase;}
+  .mast-title h1 .outline{color:transparent;-webkit-text-stroke:2.5px var(--ink);}
+  .mast-title p{margin:12px 0 0;font-weight:700;text-transform:uppercase;font-size:13px;max-width:62ch;}
+  .mast-title p mark{background:var(--ink);color:var(--hazard);padding:1px 6px;}
+  .mast-table{border-left:var(--bw) solid var(--ink);}
+  .mast-table table{width:100%;border-collapse:collapse;font-size:12px;text-transform:uppercase;}
+  .mast-table td{border-bottom:2px solid var(--ink);padding:8px 12px;}
+  .mast-table tr:last-child td{border-bottom:0;}
+  .mast-table td:last-child{text-align:right;font-weight:900;font-size:16px;}
+  .mast-table tr.hl td{background:var(--hazard);}
+
+  /* ============ LAYOUT ============ */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 368px;gap:28px;margin-top:28px;align-items:start;}
+  .col{display:grid;gap:28px;}
+
+  /* ============ BOARDS ============ */
+  .board-pair{display:grid;grid-template-columns:1fr 1fr;}
+  .board{padding:14px;}
+  .board + .board{border-left:var(--bw) solid var(--ink);}
+  .board-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;}
+  .board-head h3{margin:0;font-size:16px;text-transform:uppercase;}
+  .board-head .tag{font-size:10px;font-weight:900;letter-spacing:.1em;border:2px solid var(--ink);padding:2px 6px;}
+  .board.target .tag{background:var(--hazard);}
+  .board-head p{margin:0 0 2px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;}
+  .grid{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:0;
+    border:var(--bw) solid var(--ink);
+    background-image:linear-gradient(rgba(0,0,0,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.10) 1px,transparent 1px);
+    background-size:100% 20%,20% 100%;
+  }
+  .tile{
+    position:relative;aspect-ratio:1/1.14;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);
+    overflow:hidden;cursor:pointer;padding:0;text-align:left;
+  }
+  .tile:nth-child(5n){border-right:0;}
+  .tile:nth-last-child(-n+5){border-bottom:0;}
+  .tile .slotnum{position:absolute;top:3px;left:14px;font-size:clamp(20px,2.4vw,32px);font-weight:900;line-height:.9;letter-spacing:-.05em;z-index:2;}
+  .tile .rarcode{
+    position:absolute;top:0;right:0;min-width:23px;height:23px;display:grid;place-items:center;z-index:3;
+    border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);
+    font-size:10px;font-weight:900;background:var(--ink);color:var(--paper);padding:0 3px;
+  }
+  .tile.is-red .rarcode{background:var(--red);} .tile.is-blue .rarcode{background:var(--blue);}
+  .tile .colorstrip{position:absolute;left:0;top:0;bottom:0;width:8px;z-index:1;}
+  .tile.is-red .colorstrip{background:var(--red);} .tile.is-blue .colorstrip{background:var(--blue);}
+  .tile.is-none .colorstrip{background:repeating-linear-gradient(0deg,#000 0 6px,#fff 6px 12px);}
+  .tile .glyph{position:absolute;left:17%;right:8%;top:33%;height:34%;display:grid;place-items:center;z-index:1;}
+  .tile .glyph svg{width:100%;height:100%;}
+  .tile .hex{position:absolute;right:5px;bottom:31px;width:14px;height:16px;background:var(--ink);z-index:2;
+    clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);}
+  .tile .tlabel{
+    position:absolute;left:0;right:0;bottom:0;z-index:2;background:var(--paper);border-top:2px solid var(--ink);
+    padding:3px 5px 3px 11px;font-size:8.5px;line-height:1.3;font-weight:700;text-transform:uppercase;letter-spacing:.02em;
+  }
+  .tile .tlabel b{display:block;font-size:8.5px;font-weight:900;}
+  /* gifted = yellow fill, black invert */
+  .tile.gifted{background:var(--hazard);}
+  .tile.gifted .tlabel{background:var(--ink);color:var(--hazard);}
+  .tile.gifted .hex{background:var(--paper);}
+  /* selected */
+  .tile.selected{box-shadow:inset 0 0 0 5px var(--ink), inset 0 0 0 8px var(--hazard);z-index:4;}
+  /* hint = hard blink, no easing */
+  .tile.hint-a{animation:blinkA 1s steps(1,end) infinite;z-index:4;}
+  .tile.hint-b{animation:blinkB 1s steps(1,end) infinite;z-index:4;}
+  @keyframes blinkA{0%,49%{background:#000;color:#fff;}50%,100%{background:var(--hazard);color:#000;}}
+  @keyframes blinkB{0%,49%{background:var(--hazard);color:#000;}50%,100%{background:#000;color:#fff;}}
+  .tile.hint-a .tlabel,.tile.hint-b .tlabel{background:var(--ink);color:var(--hazard);}
+  .tile.hint-a .rarcode,.tile.hint-b .rarcode{background:var(--paper) !important;color:var(--ink);}
+  /* glitch slice on hover */
+  .tile:hover{z-index:5;}
+  .tile:hover .glyph{animation:glitchShift .26s steps(2,end) infinite;}
+  .tile:hover .tlabel{text-shadow:2px 0 var(--red),-2px 0 var(--blue);}
+  .tile:hover::after{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:6;
+    background:repeating-linear-gradient(0deg,transparent 0 11px,rgba(255,216,0,.5) 11px 14px,rgba(0,59,255,.32) 14px 16px,transparent 16px 24px);
+  }
+  @keyframes glitchShift{
+    0%{transform:translate(0,0);clip-path:inset(0 0 0 0);}
+    25%{transform:translate(-4px,1px);clip-path:inset(10% 0 52% 0);}
+    50%{transform:translate(4px,-1px);clip-path:inset(46% 0 16% 0);}
+    75%{transform:translate(-2px,0);clip-path:inset(68% 0 4% 0);}
+    100%{transform:translate(0,0);clip-path:inset(0 0 0 0);}
+  }
+  .legend{display:flex;flex-wrap:wrap;gap:6px 18px;border-top:2px solid var(--ink);padding:9px 14px;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;background:var(--paper);}
+  .legend i{display:inline-block;width:14px;height:14px;border:2px solid var(--ink);vertical-align:-2px;margin-right:6px;}
+  .legend .sw-haz{background:var(--hazard);} .legend .sw-red{background:var(--red);} .legend .sw-blue{background:var(--blue);}
+  .legend .sw-blink{background:var(--ink);animation:blinkA 1s steps(1,end) infinite;}
+  .legend .sw-hatch{background:repeating-linear-gradient(0deg,#000 0 3px,#fff 3px 6px);}
+
+  .stats-strip{display:grid;grid-template-columns:repeat(4,1fr);border-top:var(--bw) solid var(--ink);}
+  .stats-strip .cell{padding:10px 12px;border-right:2px solid var(--ink);}
+  .stats-strip .cell:last-child{border-right:0;}
+  .stats-strip .n{display:block;font-size:38px;font-weight:900;line-height:.9;letter-spacing:-.04em;}
+  .stats-strip .l{font-size:9.5px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;}
+  .stats-strip .cell.hl{background:var(--hazard);}
+
+  /* palette strip */
+  .palette{border-top:var(--bw) solid var(--ink);padding:10px 14px 12px;}
+  .palette-head{display:flex;justify-content:space-between;font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px;}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;}
+  .chip{
+    flex:0 0 auto;display:grid;grid-template-columns:14px auto;align-items:stretch;border:2px solid var(--ink);background:var(--paper);
+    cursor:pointer;padding:0;text-transform:uppercase;
+  }
+  .chip .sw{width:14px;} .chip.is-red .sw{background:var(--red);} .chip.is-blue .sw{background:var(--blue);}
+  .chip.is-none .sw{background:repeating-linear-gradient(0deg,#000 0 4px,#fff 4px 8px);}
+  .chip .nm{padding:6px 9px;font-size:11px;font-weight:900;text-align:left;}
+  .chip .nm small{display:block;font-weight:700;font-size:8.5px;letter-spacing:.08em;}
+  .chip:hover{background:var(--hazard);}
+  .chip:active{transform:translate(2px,2px);}
+
+  /* ============ PLAN STEPS ============ */
+  .steps{display:grid;}
+  .step{
+    display:grid;grid-template-columns:118px 1fr auto;width:100%;text-align:left;background:var(--paper);
+    border:0;border-bottom:3px solid var(--ink);cursor:pointer;padding:0;position:relative;
+  }
+  .step:last-child{border-bottom:0;}
+  .step .idx{
+    font-size:76px;font-weight:900;line-height:.82;letter-spacing:-.07em;padding:12px 8px 8px 14px;
+    border-right:3px solid var(--ink);display:flex;flex-direction:column;justify-content:center;background:var(--paper);
+  }
+  .step .idx small{font-size:9px;letter-spacing:.18em;font-weight:900;margin-top:6px;}
+  .step .body{padding:12px 16px;}
+  .step .swapline{font-size:clamp(17px,2vw,24px);font-weight:900;text-transform:uppercase;line-height:1.15;}
+  .step .swapline .arr{display:inline-block;background:var(--ink);color:var(--hazard);padding:0 8px;margin:0 2px;}
+  .step .meta{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-top:6px;}
+  .step .meta .block{display:inline-block;width:11px;height:11px;border:2px solid var(--ink);vertical-align:-1px;margin-right:4px;}
+  .step .donebox{align-self:center;margin-right:16px;width:34px;height:34px;border:3px solid var(--ink);display:grid;place-items:center;font-size:20px;font-weight:900;background:var(--paper);}
+  .step:hover .swapline{text-shadow:3px 0 var(--red),-3px 0 var(--blue);}
+  .step.active{background:var(--hazard);}
+  .step.active .idx{background:var(--ink);color:var(--hazard);}
+  .step.active .donebox{background:var(--paper);}
+  .step.done .swapline{text-decoration:line-through;text-decoration-thickness:5px;}
+  .step.done .idx{background:var(--paper);color:var(--ink);}
+  .step.done .donebox{background:var(--ink);color:var(--hazard);}
+  .step.done{opacity:.75;}
+  .operation-bar{
+    border-top:var(--bw) solid var(--ink);background:var(--ink);color:var(--paper);
+    display:flex;flex-wrap:wrap;gap:4px 24px;padding:10px 14px;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;
+  }
+  .operation-bar b{color:var(--hazard);}
+  .verified-stamp{
+    position:absolute;top:10px;right:16px;transform:rotate(-5deg);border:3px solid var(--ink);background:var(--paper);
+    padding:3px 8px;font-size:10px;font-weight:900;letter-spacing:.14em;
+  }
+
+  /* ============ COMBO SPEC SHEET ============ */
+  .spec{position:relative;}
+  .spec .panel-head{background:var(--hazard);}
+  .stamp{
+    position:absolute;top:46px;right:12px;z-index:6;transform:rotate(-12deg);
+    border:5px double var(--red);color:var(--red);background:rgba(255,255,255,.88);
+    font-size:30px;font-weight:900;letter-spacing:.1em;padding:5px 12px 7px;text-transform:uppercase;
+    animation:stampSlam .5s steps(9,end) .55s both;
+  }
+  .stamp.replay{animation:none;}
+  @keyframes stampSlam{
+    0%{opacity:0;transform:scale(3.4) rotate(-30deg);}
+    55%{opacity:1;transform:scale(.9) rotate(-9deg);}
+    75%{transform:scale(1.08) rotate(-14deg);}
+    100%{opacity:1;transform:scale(1) rotate(-12deg);}
+  }
+  .spec-shape{padding:16px 14px 6px;display:flex;gap:16px;align-items:center;}
+  .hexgrid{display:grid;grid-template-columns:repeat(5,34px);gap:4px;}
+  .hexcell{width:34px;height:38px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#fff;border:0;box-shadow:inset 0 0 0 2px #000;}
+  /* clip-path ignores box-shadow inset on the polygon edge; fake the edge with background layering via outline rings below */
+  .hexcell{outline:2px solid var(--ink);outline-offset:-2px;}
+  .hexcell.f-haz{background:var(--hazard);} .hexcell.f-red{background:var(--red);} .hexcell.f-blue{background:var(--blue);} .hexcell.f-ink{background:var(--ink);}
+  .spec-shape .note{font-size:11px;font-weight:700;text-transform:uppercase;margin-top:74px;}
+  .spec-shape .note b{display:block;font-size:15px;margin-bottom:4px;}
+  .spec-table{width:100%;border-collapse:collapse;font-size:11.5px;text-transform:uppercase;margin-top:8px;}
+  .spec-table td{border-top:2px solid var(--ink);padding:8px 14px;}
+  .spec-table td:last-child{text-align:right;font-weight:900;font-size:14px;white-space:nowrap;}
+  .spec-table tr.hl td{background:var(--ink);color:var(--hazard);}
+  .spec-table tr.hl2 td{background:var(--hazard);}
+  .spec-barcode{padding:12px 14px 14px;border-top:var(--bw) solid var(--ink);}
+  .spec-barcode small{display:flex;justify-content:space-between;font-size:9px;font-weight:700;letter-spacing:.14em;margin-top:4px;}
+
+  /* honesty panel (black) */
+  .honesty{background:var(--ink);color:var(--paper);border:var(--bw) solid var(--ink);box-shadow:8px 8px 0 var(--hazard);}
+  .honesty .panel-head{background:var(--ink);border-bottom:2px solid var(--paper);color:var(--paper);}
+  .honesty .panel-head .file-tag{background:var(--hazard);color:var(--ink);}
+  .honesty ul{list-style:none;margin:0;padding:6px 0;}
+  .honesty li{padding:9px 14px;border-bottom:1px solid #444;font-size:12px;font-weight:700;text-transform:uppercase;}
+  .honesty li:last-child{border-bottom:0;}
+  .honesty li b{color:var(--hazard);}
+  .honesty li::before{content:"✕ ";color:var(--red);font-weight:900;}
+
+  .legend-panel .rows{padding:4px 0;}
+  .legend-panel .row{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;border-bottom:2px solid var(--ink);font-size:11px;font-weight:900;text-transform:uppercase;}
+  .legend-panel .row:last-child{border-bottom:0;}
+  .legend-panel .sw{display:inline-block;width:16px;height:16px;border:2px solid var(--ink);vertical-align:-3px;margin-right:8px;}
+  .legend-panel .sw-red{background:var(--red);} .legend-panel .sw-blue{background:var(--blue);} .legend-panel .sw-haz{background:var(--hazard);}
+  .legend-panel .sw-hatch{background:repeating-linear-gradient(0deg,#000 0 3px,#fff 3px 6px);}
+
+  /* footer strip */
+  .endfile{margin:28px 0 18px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;}
+  .endfile .msg{font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;}
+  .endfile .msg b{background:var(--hazard);border:2px solid var(--ink);padding:1px 6px;}
+
+  /* ============ DOCK ============ */
+  .dock{
+    position:sticky;bottom:0;z-index:50;margin:0 -20px;background:var(--ink);
+    border-top:4px solid var(--ink);display:flex;flex-wrap:wrap;
+  }
+  .dock .readout{
+    flex:2 1 300px;background:var(--ink);color:var(--hazard);padding:10px 16px;
+    font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;
+    display:flex;flex-direction:column;justify-content:center;border-right:3px solid var(--hazard);min-height:60px;
+  }
+  .dock .readout small{color:var(--paper);font-size:9px;letter-spacing:.16em;}
+  .dock button{
+    flex:1 1 130px;min-height:60px;background:var(--paper);border:0;border-right:3px solid var(--ink);
+    font-weight:900;font-size:13px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;padding:8px 6px;
+  }
+  .dock button:last-child{border-right:0;}
+  .dock button:hover{background:var(--hazard);}
+  .dock button:active{transform:translate(2px,2px);}
+  .dock button.primary{background:var(--hazard);}
+  .dock button.primary:hover{background:var(--paper);}
+  .dock button.dark{background:var(--ink);color:var(--paper);}
+  .dock button.dark:hover{background:var(--hazard);color:var(--ink);}
+
+  @media (max-width:1180px){
+    .layout{grid-template-columns:1fr;}
+    .rail{display:grid;grid-template-columns:1fr 1fr;align-items:start;}
+    .honesty{grid-column:1/-1;}
+  }
+  @media (max-width:820px){
+    .masthead{grid-template-columns:120px 1fr;}
+    .mast-num .big{font-size:64px;}
+    .mast-table{grid-column:1/-1;border-left:0;border-top:var(--bw) solid var(--ink);}
+    .board-pair{grid-template-columns:1fr;}
+    .board + .board{border-left:0;border-top:var(--bw) solid var(--ink);}
+    .stats-strip{grid-template-columns:1fr 1fr;}
+    .stats-strip .cell:nth-child(2){border-right:0;}
+    .stats-strip .cell{border-bottom:2px solid var(--ink);}
+    .step{grid-template-columns:84px 1fr auto;}
+    .step .idx{font-size:50px;}
+    .rail{grid-template-columns:1fr;}
+    .frame{padding:0 10px;}
+    .dock{margin:0 -10px;}
+    .stamp{font-size:22px;top:48px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important;}
+    .stamp{opacity:1;}
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <span class="reg tl" aria-hidden="true">+</span><span class="reg tr" aria-hidden="true">+</span>
+  <span class="reg bl" aria-hidden="true">+</span><span class="reg br" aria-hidden="true">+</span>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">HIVE<span>SWAP</span>_</div>
+    <div class="meta">File <b>05 / 08</b> · Territory: <b>Brutalist Hive</b> · Status: <b>Prototype — not the product</b></div>
+    <div class="barcode-cell"><div class="barcode" aria-hidden="true"></div><small>HS-05-BRUTAL-2026</small></div>
+  </header>
+
+  <!-- TICKER -->
+  <div class="ticker" aria-hidden="true"><div class="ticker-track" id="tickerTrack"></div></div>
+
+  <!-- MASTHEAD -->
+  <section class="masthead panel" aria-label="File summary">
+    <div class="mast-num"><span class="big">05</span><span class="cap">Concept file<br>No. 05 of 08</span></div>
+    <div class="mast-title">
+      <h1>Brutalist<br><span class="outline">Hive</span></h1>
+      <p>Raw system aesthetic. <mark>Black / white / hazard yellow.</mark> Every border 3px. Every corner square. Every number too big on purpose.</p>
+    </div>
+    <div class="mast-table">
+      <table>
+        <tr><td>Hive size</td><td>25 slots</td></tr>
+        <tr><td>Minimum swaps</td><td>03</td></tr>
+        <tr class="hl"><td>Bees invented</td><td>00</td></tr>
+        <tr><td>Rounded corners</td><td>00</td></tr>
+        <tr><td>Soft shadows</td><td>00</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <div class="layout">
+    <div class="col">
+
+      <!-- BOARDS -->
+      <section class="panel" aria-label="Current and target hive boards">
+        <div class="panel-head">
+          <h2>01 — The boards</h2><span class="sub">Same 25 bees. Only positions move.</span><span class="file-tag">FORM A/B</span>
+        </div>
+        <div class="board-pair">
+          <div class="board current">
+            <div class="board-head"><div><p>As found in game</p><h3>[A] Current hive</h3></div><span class="tag">SOURCE</span></div>
+            <div class="grid" id="gridCurrent" role="group" aria-label="Current hive, 25 slots"></div>
+          </div>
+          <div class="board target">
+            <div class="board-head"><div><p>After 03 swaps</p><h3>[B] Target hive</h3></div><span class="tag">GOAL</span></div>
+            <div class="grid" id="gridTarget" role="group" aria-label="Target hive, 25 slots"></div>
+          </div>
+        </div>
+        <div class="legend" aria-label="Legend">
+          <span><i class="sw-haz"></i>Gifted = yellow invert</span>
+          <span><i class="sw-blink"></i>Hint A/B = hard blink</span>
+          <span><i class="sw-red"></i>Red bee block</span>
+          <span><i class="sw-blue"></i>Blue bee block</span>
+          <span><i class="sw-hatch"></i>Colourless bee</span>
+          <span><i></i>Hex mark = Mythic</span>
+        </div>
+        <div class="stats-strip">
+          <div class="cell hl"><span class="n">03</span><span class="l">Swaps minimum</span></div>
+          <div class="cell"><span class="n">25</span><span class="l">Slots checked</span></div>
+          <div class="cell"><span class="n">00</span><span class="l">Bees invented</span></div>
+          <div class="cell"><span class="n">00</span><span class="l">Bees destroyed</span></div>
+        </div>
+        <div class="palette">
+          <div class="palette-head"><span>Bee index — specimen chips</span><span>Click = read the file out loud in the dock</span></div>
+          <div class="chips" id="chips"></div>
+        </div>
+      </section>
+
+      <!-- PLAN -->
+      <section class="panel" aria-label="Swap plan" style="position:relative;">
+        <span class="verified-stamp" aria-hidden="true">Verified minimum</span>
+        <div class="panel-head">
+          <h2>02 — The plan</h2><span class="sub">Do in this order. 1 → 2 → 3.</span><span class="file-tag">FORM P-03</span>
+        </div>
+        <div class="steps" id="steps">
+          <button type="button" class="step active" data-step="0" aria-pressed="true">
+            <span class="idx">01<small>Step</small></span>
+            <span class="body">
+              <span class="swapline">Slot 07 <span class="arr">⇄</span> Slot 19</span>
+              <span class="meta" style="display:block;"><span class="block" style="background:#000"></span>Vector (gifted ★) ↔ Fuzzy — <b>one Slot-Swapper use</b></span>
+            </span>
+            <span class="donebox" aria-hidden="true">☐</span>
+          </button>
+          <button type="button" class="step" data-step="1" aria-pressed="false">
+            <span class="idx">02<small>Step</small></span>
+            <span class="body">
+              <span class="swapline">Slot 03 <span class="arr">⇄</span> Slot 14</span>
+              <span class="meta" style="display:block;"><span class="block" style="background:#003BFF"></span>Bumble (blue) ↔ Ninja (blue) — <b>one Slot-Swapper use</b></span>
+            </span>
+            <span class="donebox" aria-hidden="true">☐</span>
+          </button>
+          <button type="button" class="step" data-step="2" aria-pressed="false">
+            <span class="idx">03<small>Step</small></span>
+            <span class="body">
+              <span class="swapline">Slot 08 <span class="arr">⇄</span> Slot 22</span>
+              <span class="meta" style="display:block;"><span class="block" style="background:#E30613"></span>Precise (red) ↔ Carpenter (plain) — <b>one Slot-Swapper use</b></span>
+            </span>
+            <span class="donebox" aria-hidden="true">☐</span>
+          </button>
+        </div>
+        <div class="operation-bar" aria-live="polite">
+          <span id="opPos">Operation <b>01 / 03</b></span>
+          <span id="opDetail">Slot 07 ⇄ Slot 19 — Vector ↔ Fuzzy</span>
+          <span id="opState">State: <b>Not done</b></span>
+        </div>
+      </section>
+    </div>
+
+    <!-- RAIL -->
+    <div class="col rail">
+      <section class="panel spec" aria-label="Combo spec sheet">
+        <div class="stamp" id="stamp">Approved</div>
+        <div class="panel-head"><h2>03 — Combo spec</h2><span class="file-tag">SPEC SHEET</span></div>
+        <div class="spec-shape">
+          <div class="hexgrid" aria-hidden="true">
+            <span></span><span class="hexcell f-ink"></span><span class="hexcell"></span><span class="hexcell f-red"></span><span></span>
+            <span class="hexcell"></span><span class="hexcell f-blue"></span><span class="hexcell f-haz"></span><span class="hexcell"></span><span class="hexcell f-ink"></span>
+            <span class="hexcell f-red"></span><span class="hexcell"></span><span class="hexcell f-red"></span><span class="hexcell f-blue"></span><span class="hexcell"></span>
+            <span></span><span class="hexcell f-ink"></span><span class="hexcell"></span><span class="hexcell f-blue"></span><span></span>
+          </div>
+          <p class="note"><b>Red Cluster — specimen</b>Hex cluster 19 cells shown.<br>Full combo needs 25 bees.</p>
+        </div>
+        <table class="spec-table">
+          <tr><td>Form</td><td>Hex cluster</td></tr>
+          <tr><td>Bees required</td><td>25 / 25</td></tr>
+          <tr><td>Mythic on board</td><td>05</td></tr>
+          <tr><td>Gifted ★ on board</td><td>01 — Vector</td></tr>
+          <tr><td>Red / Blue / Plain</td><td>07 · 07 · 11</td></tr>
+          <tr class="hl2"><td>Buildable from [A]?</td><td>Yes — same bee set</td></tr>
+          <tr class="hl"><td>Swaps required</td><td>03 minimum</td></tr>
+        </table>
+        <div class="spec-barcode"><div class="barcode tall" aria-hidden="true"></div><small><span>SPEC-05-RED-CLUSTER</span><span>DO NOT BEND</span></small></div>
+      </section>
+
+      <section class="honesty" aria-label="Honest limits">
+        <div class="panel-head"><h2>Will not do</h2><span class="file-tag">HONEST</span></div>
+        <ul>
+          <li><b>Invent</b> a bee you do not own.</li>
+          <li><b>Change</b> level, gifted status or mutations. A swap moves the bee as-is.</li>
+          <li><b>Promise</b> a plan when the target needs a different bee set.</li>
+          <li><b>Hide</b> rounded corners anywhere. Form only.</li>
+        </ul>
+      </section>
+
+      <section class="panel legend-panel" aria-label="Rarity and colour codes">
+        <div class="panel-head"><h2>Codes</h2><span class="file-tag">KEY</span></div>
+        <div class="rows">
+          <div class="row"><span><span class="sw sw-haz"></span>Hazard yellow</span><span>Gifted / active</span></div>
+          <div class="row"><span><span class="sw sw-red"></span>Red block</span><span>Red bee</span></div>
+          <div class="row"><span><span class="sw sw-blue"></span>Blue block</span><span>Blue bee</span></div>
+          <div class="row"><span><span class="sw sw-hatch"></span>Hatch block</span><span>Colourless bee</span></div>
+          <div class="row"><span style="font-weight:900;">C R E L M EV</span><span>Rarity code, top-right</span></div>
+          <div class="row"><span>⬢ Hex mark</span><span>Mythic only</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="endfile">
+    <p class="msg">End of file 05 — <b>Next file: 06</b> · No decoration was spared because none was added.</p>
+    <div class="barcode tall" style="width:220px;" aria-hidden="true"></div>
+  </div>
+
+  <!-- DOCK -->
+  <nav class="dock" aria-label="Brutalist dock">
+    <div class="readout" aria-live="polite"><small>Dock readout</small><span id="readout">Ready. Pick step 01, 02 or 03.</span></div>
+    <button type="button" id="btnPrev">◀ Prev step</button>
+    <button type="button" id="btnNext">Next step ▶</button>
+    <button type="button" id="btnDone">Mark done ☐</button>
+    <button type="button" id="btnGift">Gift all ★</button>
+    <button type="button" id="btnExport" class="dark">Export Natro</button>
+    <button type="button" id="btnApprove" class="primary">Approve plan</button>
+  </nav>
+</div>
+
+<script>
+"use strict";
+/* ---------- data: 25 slots, specimen ---------- */
+var RARITY_FULL = {C:"Common",R:"Rare",E:"Epic",L:"Legendary",M:"Mythic",EV:"Event"};
+var BEES = [
+  {n:"Basic",    r:"C", c:"none"},
+  {n:"Brave",    r:"R", c:"none"},
+  {n:"Bumble",   r:"R", c:"blue"},
+  {n:"Rad",      r:"R", c:"red"},
+  {n:"Bubble",   r:"E", c:"blue"},
+  {n:"Crimson",  r:"EV",c:"red"},
+  {n:"Vector",   r:"M", c:"none", g:true},
+  {n:"Precise",  r:"M", c:"red"},
+  {n:"Spicy",    r:"M", c:"red"},
+  {n:"Buoyant",  r:"M", c:"blue"},
+  {n:"Tadpole",  r:"M", c:"blue"},
+  {n:"Diamond",  r:"L", c:"blue"},
+  {n:"Demon",    r:"L", c:"red"},
+  {n:"Ninja",    r:"L", c:"blue"},
+  {n:"Shy",      r:"L", c:"red"},
+  {n:"Bear",     r:"EV",c:"none"},
+  {n:"Cobalt",   r:"EV",c:"blue"},
+  {n:"Digital",  r:"EV",c:"none"},
+  {n:"Fuzzy",    r:"M", c:"none"},
+  {n:"Lion",     r:"L", c:"none"},
+  {n:"Music",    r:"L", c:"none"},
+  {n:"Carpenter",r:"L", c:"none"},
+  {n:"Fire",     r:"E", c:"red"},
+  {n:"Frosty",   r:"E", c:"blue"},
+  {n:"Honey",    r:"E", c:"none"}
+];
+var SWAPS = [{a:7,b:19,an:"Vector",bn:"Fuzzy"},{a:3,b:14,an:"Bumble",bn:"Ninja"},{a:8,b:22,an:"Precise",bn:"Carpenter"}];
+function pad(n){return (n<10?"0":"")+n;}
+function targetHive(){
+  var t = BEES.slice();
+  SWAPS.forEach(function(s){ var tmp=t[s.a-1]; t[s.a-1]=t[s.b-1]; t[s.b-1]=tmp; });
+  return t;
+}
+/* blocky bee glyph: squares only, no curves except the game itself */
+function glyph(bee, i){
+  var body = bee.g ? "#000" : (bee.c==="red" ? "#E30613" : bee.c==="blue" ? "#003BFF" : "#FFD800");
+  var stripe = bee.g ? "#FFD800" : (bee.c==="none" ? "#000" : "#fff");
+  var eye = bee.g ? "#FFD800" : "#000";
+  var flip = (i % 3 === 1) ? ' transform="translate(44,0) scale(-1,1)"' : "";
+  var wingUp = (i % 4 === 2) ? -6 : 0;
+  return '<svg viewBox="0 0 44 30" aria-hidden="true" focusable="false"><g'+flip+'>'
+    + '<rect x="8" y="3" width="3" height="8" fill="#000"/><rect x="4" y="1" width="8" height="3" fill="#000"/>'
+    + '<rect x="28" y="3" width="3" height="8" fill="#000"/><rect x="27" y="1" width="8" height="3" fill="#000"/>'
+    + '<rect x="11" y="'+(2+wingUp)+'" width="11" height="7" fill="#fff" stroke="#000" stroke-width="2" transform="rotate(-18 16 5)"/>'
+    + '<rect x="23" y="'+(2+wingUp)+'" width="11" height="7" fill="#fff" stroke="#000" stroke-width="2" transform="rotate(18 28 5)"/>'
+    + '<rect x="5" y="11" width="34" height="15" fill="'+body+'" stroke="#000" stroke-width="2.5"/>'
+    + '<rect x="16" y="11" width="5" height="15" fill="'+stripe+'"/>'
+    + '<rect x="25" y="11" width="5" height="15" fill="'+stripe+'"/>'
+    + '<rect x="8" y="15" width="5" height="5" fill="'+eye+'"/>'
+    + '<rect x="12" y="26" width="3" height="4" fill="#000"/><rect x="21" y="26" width="3" height="4" fill="#000"/><rect x="30" y="26" width="3" height="4" fill="#000"/>'
+    + '</g></svg>';
+}
+function tileHTML(bee, slot, board){
+  var cls = "tile is-"+bee.c + (bee.g ? " gifted" : "");
+  var hex = bee.r==="M" ? '<span class="hex" aria-hidden="true"></span>' : "";
+  var colour = bee.c==="none" ? "PLAIN" : bee.c.toUpperCase();
+  var label = "SLOT "+pad(slot)+" — "+bee.n.toUpperCase()+(bee.g?" ★":"")+"<b>"+RARITY_FULL[bee.r]+" · "+colour+(bee.g?" · GIFTED":"")+"</b>";
+  return '<button type="button" class="'+cls+'" data-slot="'+slot+'" data-board="'+board+'" data-name="'+bee.n+'" aria-label="Slot '+slot+': '+bee.n+(bee.g?', gifted':'')+', '+RARITY_FULL[bee.r]+'">'
+    + '<span class="colorstrip" aria-hidden="true"></span>'
+    + '<span class="glyph">'+glyph(bee, slot)+'</span>'
+    + '<span class="slotnum">'+pad(slot)+'</span>'
+    + '<span class="rarcode">'+bee.r+'</span>' + hex
+    + '<span class="tlabel">'+label+'</span></button>';
+}
+function renderBoard(id, hive, board){
+  document.getElementById(id).innerHTML = hive.map(function(b,i){return tileHTML(b,i+1,board);}).join("");
+}
+renderBoard("gridCurrent", BEES, "current");
+renderBoard("gridTarget", targetHive(), "target");
+
+/* ticker text (duplicated for a seamless -50% loop) */
+(function(){
+  var s = " ■ MINIMUM SWAPS = 03 ■ SLOT-SWAPPER KEEPS GIFTED STATUS, LEVEL AND MUTATIONS ■ NO BEE IS CREATED OR DESTROYED ■ 25 SLOTS ■ 46 BEES IN THE FULL INDEX ■ ZERO BORDER-RADIUS, FILE-WIDE ■ HOVER = GLITCH, CLICK A STEP = BLINK ■";
+  document.getElementById("tickerTrack").textContent = s + s;
+})();
+
+/* palette chips */
+(function(){
+  var picks = [BEES[6],BEES[3],BEES[7],BEES[9],BEES[16],BEES[5],BEES[18],BEES[23],BEES[11],BEES[21]];
+  document.getElementById("chips").innerHTML = picks.map(function(b){
+    return '<button type="button" class="chip is-'+b.c+'" data-name="'+b.n+'" data-rar="'+RARITY_FULL[b.r]+'" data-col="'+b.c+'" data-gift="'+(!!b.g)+'"><span class="sw"></span><span class="nm">'+b.n+'<small>'+RARITY_FULL[b.r]+' · '+b.c+(b.g?' · gifted ★':'')+'</small></span></button>';
+  }).join("");
+})();
+
+/* ---------- state / interactions ---------- */
+var current = 0;
+var done = [false,false,false];
+var readout = document.getElementById("readout");
+function setReadout(t){ readout.textContent = t; }
+function setActive(i, announce){
+  current = ((i % SWAPS.length) + SWAPS.length) % SWAPS.length;
+  var s = SWAPS[current];
+  document.querySelectorAll(".step").forEach(function(el, k){
+    var on = k === current;
+    el.classList.toggle("active", on);
+    el.classList.toggle("done", done[k]);
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    el.querySelector(".donebox").textContent = done[k] ? "■" : "☐";
+  });
+  document.querySelectorAll(".tile.hint-a,.tile.hint-b").forEach(function(t){ t.classList.remove("hint-a","hint-b"); });
+  document.querySelectorAll('.tile[data-slot="'+s.a+'"]').forEach(function(t){ t.classList.add("hint-a"); });
+  document.querySelectorAll('.tile[data-slot="'+s.b+'"]').forEach(function(t){ t.classList.add("hint-b"); });
+  document.getElementById("opPos").innerHTML = "Operation <b>"+pad(current+1)+" / 03</b>";
+  document.getElementById("opDetail").textContent = "Slot "+pad(s.a)+" ⇄ Slot "+pad(s.b)+" — "+s.an+" ↔ "+s.bn;
+  document.getElementById("opState").innerHTML = "State: <b>"+(done[current] ? "Done ■" : "Not done")+"</b>";
+  document.getElementById("btnDone").textContent = done[current] ? "Done ■" : "Mark done ☐";
+  if (announce !== false) setReadout("STEP "+pad(current+1)+"/03 — SWAP SLOT "+pad(s.a)+" ⇄ SLOT "+pad(s.b)+" ("+s.an.toUpperCase()+" ↔ "+s.bn.toUpperCase()+"). Watch the blinking tiles.");
+}
+document.querySelectorAll(".step").forEach(function(el){
+  el.addEventListener("click", function(){ setActive(parseInt(el.getAttribute("data-step"),10)); });
+});
+document.getElementById("btnPrev").addEventListener("click", function(){ setActive(current-1); });
+document.getElementById("btnNext").addEventListener("click", function(){ setActive(current+1); });
+document.getElementById("btnDone").addEventListener("click", function(){
+  done[current] = !done[current];
+  setActive(current, false);
+  setReadout(done[current] ? "STEP "+pad(current+1)+" MARKED DONE ■ — " + (done.every(Boolean) ? "ALL 03 DONE. TARGET HIVE REACHED." : "Next step is yours to press.") : "STEP "+pad(current+1)+" REOPENED ☐.");
+});
+document.getElementById("btnGift").addEventListener("click", function(){
+  setReadout("GIFT ALL ★ — BRUTAL TRUTH: THIS FILE ONLY NOTES IT. GIFTING IS DONE IN GAME, BEE BY BEE.");
+});
+document.getElementById("btnExport").addEventListener("click", function(){
+  setReadout("EXPORT NATRO — COPIES COUNTS + GIFTED FLAG ONLY. SLOT POSITIONS AND MUTATIONS ARE NOT IN THAT FORMAT.");
+});
+document.getElementById("btnApprove").addEventListener("click", function(){
+  var st = document.getElementById("stamp");
+  st.classList.remove("replay"); void st.offsetWidth; st.classList.add("replay");
+  setReadout("PLAN APPROVED ■ — 03 SWAPS, MINIMUM. STAMP RE-SLAMMED. NO APPEAL.");
+});
+document.querySelectorAll(".tile").forEach(function(t){
+  t.addEventListener("click", function(){
+    document.querySelectorAll(".tile.selected").forEach(function(x){x.classList.remove("selected");});
+    t.classList.add("selected");
+    setReadout(t.getAttribute("data-board").toUpperCase()+" HIVE — SLOT "+pad(+t.getAttribute("data-slot"))+" — "+t.getAttribute("data-name").toUpperCase()+". Brutally honest label, applied directly to the tile.");
+  });
+});
+document.querySelectorAll(".chip").forEach(function(c){
+  c.addEventListener("click", function(){
+    setReadout("INDEX — "+c.getAttribute("data-name").toUpperCase()+" · "+c.getAttribute("data-rar").toUpperCase()+" · "+c.getAttribute("data-col").toUpperCase()+" BEE"+(c.getAttribute("data-gift")==="true"?" · GIFTED ★":"")+". Full 46-bee picker lives in the product, not here.");
+  });
+});
+setActive(0);
+</script>
+</body>
+</html>
