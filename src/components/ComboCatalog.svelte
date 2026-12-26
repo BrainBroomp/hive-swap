@@ -213,7 +213,7 @@
     </div>
   </div>
 
-  <div class="rounded-card border border-line bg-panel flex flex-col gap-[11px] p-3 px-3.5">
+  <div class="panel-card rounded-card flex flex-col gap-3 p-3">
     <div class="flex flex-wrap gap-2">
       <div class="relative flex-1 min-w-[220px]">
         <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -296,7 +296,7 @@
   </div>
 
   {#if onlyBuildable && hasCurrent}
-    <div class="mb-2.5 flex flex-wrap items-center gap-2.5 rounded-control border border-line bg-panel-2 px-3 py-2.5 text-[13px] leading-[1.45] text-text" role="note">
+    <div class="mb-2.5 flex flex-wrap items-center gap-2.5 rounded-control border border-line-strong bg-panel-2 px-3 py-2.5 text-[13px] leading-[1.45] text-text" role="note">
       <svg class="size-[18px] shrink-0 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" /><path d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5" />
       </svg>
@@ -325,7 +325,7 @@
   </div>
 
   {#if filtered.length === 0}
-    <div class="flex flex-col items-center gap-2 rounded-card border border-dashed border-line bg-panel px-5 py-[30px] text-center">
+    <div class="hex-texture flex flex-col items-center gap-2 rounded-card border border-dashed border-line bg-panel px-5 py-[30px] text-center">
       <svg class="size-8 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
         <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
       </svg>
@@ -347,7 +347,7 @@
         {const missingMap = $derived(new Map(av.missing.map((m) => [m.bee + '|' + m.gifted, m.count])))}
         <article
           id="combo-card-{c.code}"
-          class="rounded-card border border-line bg-panel flex min-w-0 flex-col gap-2.5 p-3 px-[13px] scroll-mt-[90px] data-[highlight=true]:border-gold data-[target=true]:border-green/60"
+          class="panel-card rounded-card flex min-w-0 flex-col gap-2.5 p-3 scroll-mt-[90px] data-[highlight=true]:border-gold data-[target=true]:border-green/60"
           data-highlight={highlight === c.code}
           data-target={inTarget}
         >

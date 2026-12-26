@@ -222,7 +222,7 @@
 </script>
 
 <aside
-  class="rounded-panel border border-line bg-panel flex min-w-0 flex-col gap-3 p-[15px] xl:sticky xl:top-[82px] xl:max-h-[calc(100dvh-98px)] xl:overflow-y-auto [&>*]:flex-none"
+  class="panel-card rounded-panel flex min-w-0 flex-col gap-3 p-4 xl:sticky xl:top-[82px] xl:max-h-[calc(100dvh-98px)] xl:overflow-y-auto [&>*]:flex-none"
   aria-label={t('plan.swapPlan')}
 >
   <div class="flex flex-wrap items-start justify-between gap-2">
@@ -242,7 +242,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class={btnGhostSm + ' border-violet-2/50 text-violet-soft'}
+        class={btnGhostSm + ' border-line-strong'}
         onclick={onOpenBuildable}
         title={tr(
           'Показать комбо, которые можно собрать только из пчёл текущего хайва — без добавления и удаления пчёл',
@@ -261,7 +261,7 @@
   {/if}
 
   {#if bothEmpty}
-    <div class="flex flex-col items-start gap-[9px] px-0.5 py-1.5">
+    <div class="hex-texture flex flex-col items-start gap-[9px] rounded-card border border-dashed border-line px-3 py-3">
       <svg class="size-8 text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" /><path d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5" />
       </svg>
