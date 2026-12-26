@@ -1,0 +1,575 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { MAX_SIZE } from '../lib/hive';
+  import type { Cell } from '../lib/hive';
+  import { cellsToNatro, hiveSizeForTotal, parseNatroBeeList } from '../lib/natro';
+  import type { NatroEntry, NatroParseResult } from '../lib/natro';
+  import { BEE_ICON } from '../lib/beeAssets';
+  import type { HiveId, ToastKind } from '../lib/uiTypes';
+  import { beeName } from '../lib/i18n/index';
+  import { i18n, t, tr } from '../lib/i18n.svelte';
+  import { pushToast } from '../lib/toasts.svelte';
+
+  interface Props {
+    hiveId: HiveId;
+    hiveTitle: string;
+    currentSize: number;
+    cells: Cell[];
+    onClose: () => void;
+    onApply: (entries: NatroEntry[]) => void;
+    onToast?: (text: string, kind?: ToastKind) => void;
+  }
+
+  let { hiveId, hiveTitle, currentSize, cells, onClose, onApply, onToast }: Props = $props();
+
+  const EXAMPLE =
+    '{"type":"natro","basic":{"amount":2,"gifted":true},"bumble":{"amount":1,"gifted":false},"honey":{"amount":1,"gifted":false},"vector":{"amount":16,"gifted":false},"precise":{"amount":8,"gifted":false}}';
+  const MAX_FILE_BYTES = 256 * 1024;
+  const uid = $props.id();
+  const titleId = 'natro-title-' + uid;
+
+  const btnBase =
+    'inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-150 disabled:opacity-45 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11';
+  const btnPrimary = btnBase + ' border-gold bg-gold text-gold-ink hover:brightness-105';
+  const btnGhost = btnBase + ' border-line-2 bg-panel-2 text-text hover:border-line-strong';
+  const btnGhostSm = btnGhost + ' px-2.5 py-1.5 text-[12px] rounded-[10px]';
+  const btnNatro = btnBase + ' border-natro/50 text-natro-soft hover:border-natro';
+  const inputCls =
+    'rounded-control border border-line-2 bg-input px-3 py-2 text-[13px] text-text placeholder:text-placeholder outline-none focus:border-gold';
+
+  type NatroTab = 'import' | 'export';
+
+  let tab = $state<NatroTab>('import');
+  let text = $state('');
+  let fileName = $state('');
+  let fileError = $state<string | null>(null);
+  let busy = $state(false);
+  let parsed = $state<NatroParseResult>(parseNatroBeeList(''));
+  let shellEl: HTMLDivElement | undefined = $state();
+  let fileRef: HTMLInputElement | undefined = $state();
+  let taRef: HTMLTextAreaElement | undefined = $state();
+  let importTabEl: HTMLButtonElement | undefined = $state();
+  let exportTabEl: HTMLButtonElement | undefined = $state();
+
+  // Debounce parsing so typing in the textarea does not re-scan on every keystroke.
+  $effect(() => {
+    const val = text;
+    const tmr = window.setTimeout(() => {
+      parsed = parseNatroBeeList(val);
+    }, 200);
+    return () => window.clearTimeout(tmr);
+  });
+
+  const tooMany = $derived(parsed.total > MAX_SIZE);
+  const neededSize = $derived(parsed.total > 0 ? hiveSizeForTotal(parsed.total) : null);
+  const nextSize = $derived(neededSize ? Math.max(currentSize, neededSize) : null);
+  const canApply = $derived(parsed.ok && parsed.total > 0 && !tooMany && nextSize !== null);
+
+  const exported = $derived(cellsToNatro(cells, currentSize));
+  const exportEmpty = $derived(exported.total === 0);
+  const exportFileName = $derived('hiveswap-' + hiveId + '-hive-natro.json');
+
+  function notify(msg: string, kind: ToastKind = 'info') {
+    if (onToast) onToast(msg, kind);
+    else pushToast(msg, kind === 'ok' ? 'info' : kind);
+  }
+
+  function apply() {
+    const fresh = parseNatroBeeList(text);
+    parsed = fresh;
+    const freshTooMany = fresh.total > MAX_SIZE;
+    const freshSize = fresh.total > 0 ? hiveSizeForTotal(fresh.total) : null;
+    if (!fresh.ok || fresh.total === 0 || freshTooMany || !freshSize) return;
+    onApply(fresh.entries);
+  }
+
+  $effect(() => {
+    const first = shellEl?.querySelector<HTMLElement>('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])');
+    first?.focus();
+  });
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      if (busy) return;
+      e.preventDefault();
+      onClose();
+    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && tab === 'import') {
+      e.preventDefault();
+      apply();
+    } else if (e.key === 'Tab' && shellEl) {
+      const items = [...shellEl.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])')];
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  function onTabKeyDown(e: KeyboardEvent) {
+    let next: NatroTab | null = null;
+    if (e.key === 'ArrowLeft' || e.key === 'Home') next = 'import';
+    else if (e.key === 'ArrowRight' || e.key === 'End') next = 'export';
+    if (!next) return;
+    e.preventDefault();
+    tab = next;
+    (next === 'import' ? importTabEl : exportTabEl)?.focus();
+  }
+
+  async function readFile(file: File) {
+    if (file.size > MAX_FILE_BYTES) {
+      fileError = tr('Файл больше 256 КБ — уменьшите список или вставьте текст вручную.', 'File is larger than 256 KB — shorten the list or paste the text manually.');
+      return;
+    }
+    fileError = null;
+    busy = true;
+    try {
+      text = await file.text();
+      fileName = file.name;
+    } catch {
+      notify(t('natro.readFileFailed'), 'warn');
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function pasteFromClipboard() {
+    busy = true;
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (!clip.trim()) {
+        notify(t('natro.clipboardEmpty'), 'info');
+        return;
+      }
+      text = clip;
+      fileName = '';
+      fileError = null;
+    } catch {
+      notify(t('natro.clipboardBlocked'), 'warn');
+      taRef?.focus();
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function copyExport() {
+    if (exportEmpty) return;
+    const okMsg = t('natro.copiedToClipboard');
+    busy = true;
+    try {
+      await navigator.clipboard.writeText(exported.json);
+      notify(okMsg, 'ok');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = exported.json;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      ta.remove();
+      notify(ok ? okMsg : t('natro.copyFailed'), ok ? 'ok' : 'warn');
+    } finally {
+      busy = false;
+    }
+  }
+
+  function downloadExport() {
+    if (exportEmpty) return;
+    const blob = new Blob([exported.json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = exportFileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    notify(tr('Файл ' + exportFileName + ' скачан', exportFileName + ' downloaded'), 'ok');
+  }
+
+  const errorText = $derived.by(() => {
+    if (fileError) return fileError;
+    if (!text.trim()) return null;
+    if (tooMany) {
+      return tr(
+        'В списке ' + parsed.total + ' пчёл — хайв вмещает максимум ' + MAX_SIZE + '. Уберите лишних из списка.',
+        'The list has ' + parsed.total + ' bees — a hive holds at most ' + MAX_SIZE + '. Remove the extra ones.',
+      );
+    }
+    if (parsed.ok) return null;
+    switch (parsed.error) {
+      case 'invalid':
+        return tr(
+          'Не удалось разобрать JSON. Скопируйте список из Natro Macro целиком (вместе с фигурными скобками).',
+          'Could not parse the JSON. Copy the whole list from Natro Macro (including the curly braces).',
+        );
+      case 'unknown':
+        return tr(
+          'Неизвестные пчёлы: ' + (parsed.unknown ?? []).join(', ') + '. Проверьте названия.',
+          'Unknown bees: ' + (parsed.unknown ?? []).join(', ') + '. Check the names.',
+        );
+      case 'badAmount':
+        return tr(
+          'Непонятное количество у: ' + (parsed.unknown ?? []).join(', ') + '. Нужны целые числа от 0 до ' + MAX_SIZE + '.',
+          'Bad amount for: ' + (parsed.unknown ?? []).join(', ') + '. Counts must be whole numbers from 0 to ' + MAX_SIZE + '.',
+        );
+      case 'noneFound':
+        return t('natro.noBeesFound');
+      default:
+        return t('natro.parseFailed');
+    }
+  });
+</script>
+
+<svelte:window onkeydown={onKeyDown} />
+
+<div
+  class="fixed inset-0 z-[1000] flex items-center justify-center bg-ink/80 p-2 md:p-[18px] animate-backdrop-in"
+  role="presentation"
+  onmousedown={(e) => {
+    if (busy) return;
+    if (e.target === e.currentTarget) onClose();
+  }}
+>
+  <div
+    bind:this={shellEl}
+    class="flex max-h-[calc(100dvh-36px)] w-[min(720px,100%)] flex-col overflow-hidden rounded-panel border border-line-strong bg-panel shadow-pop animate-modal-in"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby={titleId}
+  >
+    <header class="flex items-start justify-between gap-3 border-b border-line-2 p-4">
+      <div>
+        <div class="eyebrow">Natro Macro · {hiveTitle}</div>
+        <h2 id={titleId} class="font-display text-[19px] mt-1">
+          {tab === 'import' ? t('natro.titleImport') : tr('Экспорт хайва в формате Natro', 'Export the hive in Natro format')}
+        </h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="chip !cursor-default tabular-nums">{tr(currentSize + ' слотов', currentSize + ' slots')}</span>
+        <button
+          type="button"
+          class="grid size-11 place-items-center rounded-control border border-line-2 bg-panel-2 text-text hover:border-line-strong"
+          onclick={onClose}
+          disabled={busy}
+          title={t('action.close')}
+          aria-label={t('action.close')}
+        >
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div
+      class="flex flex-wrap gap-1.5 border-b border-line-2 bg-input px-4 py-2.5"
+      role="tablist"
+      tabindex="-1"
+      aria-label={tr('Natro Macro: импорт и экспорт', 'Natro Macro: import and export')}
+      onkeydown={onTabKeyDown}
+    >
+      <button
+        bind:this={importTabEl}
+        type="button"
+        role="tab"
+        id="natro-tab-import"
+        aria-selected={tab === 'import'}
+        aria-controls="natro-panel-import"
+        tabindex={tab === 'import' ? 0 : -1}
+        class="inline-flex items-center gap-1.5 rounded-control border px-3.5 py-[7px] text-[13px] font-bold transition-colors duration-150 {tab === 'import'
+          ? 'border-natro/60 bg-natro/15 text-natro-soft'
+          : 'border-line-2 text-muted hover:border-line-strong hover:text-text'} [@media(pointer:coarse)]:min-h-11"
+        onclick={() => (tab = 'import')}
+      >
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3" />
+        </svg>
+        {t('natro.tabImport')}
+      </button>
+      <button
+        bind:this={exportTabEl}
+        type="button"
+        role="tab"
+        id="natro-tab-export"
+        aria-selected={tab === 'export'}
+        aria-controls="natro-panel-export"
+        tabindex={tab === 'export' ? 0 : -1}
+        class="inline-flex items-center gap-1.5 rounded-control border px-3.5 py-[7px] text-[13px] font-bold transition-colors duration-150 {tab === 'export'
+          ? 'border-natro/60 bg-natro/15 text-natro-soft'
+          : 'border-line-2 text-muted hover:border-line-strong hover:text-text'} [@media(pointer:coarse)]:min-h-11"
+        onclick={() => (tab = 'export')}
+      >
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 21V9m0 0-4 4m4-4 4 4M4 7V4h16v3" />
+        </svg>
+        {tr('Экспорт в Natro', 'Export to Natro')}
+        <span class="grid min-w-5 place-items-center rounded-full bg-input px-[5px] text-[11px] font-extrabold tabular-nums leading-[18px] text-gold-soft">{exported.total}</span>
+      </button>
+    </div>
+
+    {#if tab === 'import'}
+      <div class="flex flex-col gap-2.5 overflow-y-auto p-4" role="tabpanel" id="natro-panel-import" aria-labelledby="natro-tab-import">
+        <div class="rounded-control border border-natro/40 bg-natro/10 px-[11px] py-[9px] text-[12.5px] leading-[1.5] text-text">
+          {#if i18n.lang === 'ru'}
+            В Natro Macro откройте <b class="text-gold-soft">Hive Tools → Export Hive Bee List (for Hive Builder)</b>, скопируйте JSON и вставьте его сюда. Понимает и простой текст: <code class="rounded bg-input px-[5px] py-px font-mono text-[11.5px] text-gold-soft">16 Vector</code>, <code class="rounded bg-input px-[5px] py-px font-mono text-[11.5px] text-gold-soft">Precise x8 gifted</code>, <code class="rounded bg-input px-[5px] py-px font-mono text-[11.5px] text-gold-soft">Basic: 2</code>.
+          {:else}
+            In Natro Macro open <b class="text-gold-soft">Hive Tools → Export Hive Bee List (for Hive Builder)</b>, copy the JSON and paste it here. Plain text works too: <code class="rounded bg-input px-[5px] py-px font-mono text-[11.5px] text-gold-soft">16 Vector</code>, <code class="rounded bg-input px-[5px] py-px font-mono text-[11.5px] text-gold-soft">Precise x8 gifted</code>, <code class="rounded bg-input px-[5px] py-px font-mono text-[11.5px] text-gold-soft">Basic: 2</code>.
+          {/if}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class={btnGhostSm} onclick={pasteFromClipboard} disabled={busy}>
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            {t('action.pasteFromClipboard')}
+          </button>
+          <button type="button" class={btnGhostSm} onclick={() => fileRef?.click()} disabled={busy}>
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3" />
+            </svg>
+            {tr('Из файла…', 'From file…')}
+          </button>
+          <button
+            type="button"
+            class={btnGhostSm}
+            onclick={() => {
+              text = EXAMPLE;
+              fileName = '';
+              fileError = null;
+            }}
+          >
+            {tr('Пример', 'Example')}
+          </button>
+          <input
+            bind:this={fileRef}
+            type="file"
+            accept=".json,.txt,application/json,text/plain"
+            class="hidden"
+            onchange={(e) => {
+              const f = e.currentTarget.files?.[0];
+              if (f) void readFile(f);
+              e.currentTarget.value = '';
+            }}
+          />
+          {#if fileName}
+            <span class="rounded bg-input px-1.5 py-px font-mono text-[11px] text-gold-soft">{fileName}</span>
+          {/if}
+        </div>
+
+        <textarea
+          bind:this={taRef}
+          bind:value={text}
+          oninput={() => {
+            fileName = '';
+            fileError = null;
+          }}
+          class="min-h-[150px] w-full resize-y rounded-control border border-line-2 bg-input px-3 py-2.5 font-mono text-xs leading-[1.5] text-text outline-none focus:border-gold"
+          placeholder={EXAMPLE}
+          spellcheck="false"
+          rows={7}
+          aria-label={t('natro.beeListPlaceholder')}
+        ></textarea>
+
+        {#if !text.trim()}
+          <div class="rounded-control border border-dashed border-line-2 bg-panel-2 px-[11px] py-2 text-[12.5px] text-muted">
+            {tr(
+              'Вставьте экспорт из Natro Macro или текст вида «16 Vector» — HiveSwap покажет, что распознал, до импорта.',
+              'Paste the Natro Macro export or text like “16 Vector” — HiveSwap previews what it parsed before importing.',
+            )}
+          </div>
+        {/if}
+
+        {#if errorText}
+          <div class="rounded-control border border-danger/50 bg-danger/10 px-[11px] py-2 text-[12.5px] font-semibold text-danger-soft" role="alert">
+            ! {errorText}
+          </div>
+        {/if}
+
+        {#if parsed.ok && !tooMany && nextSize !== null}
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap gap-1.5">
+              <span class="chip !cursor-default border-green/40 bg-green/10 text-green-soft">✓ {tr('Распознано: ' + parsed.total + ' пчёл', 'Recognized: ' + parsed.total + ' bees')}</span>
+              {#if parsed.giftedTotal > 0}
+                <span class="chip !cursor-default border-gold/40 bg-gold/10 text-gold-pale">★ {tr('подарочных: ' + parsed.giftedTotal, 'gifted: ' + parsed.giftedTotal)}</span>
+              {/if}
+              <span class="chip !cursor-default tabular-nums">{tr('хайв: ' + nextSize + ' слотов', 'hive: ' + nextSize + ' slots')}</span>
+              {#if parsed.format}
+                <span class="chip !cursor-default">
+                  {parsed.format === 'natro-json' ? 'Natro Macro JSON' : parsed.format === 'json' ? t('natro.json') : tr('текст', 'text')}
+                </span>
+              {/if}
+            </div>
+            <div class="flex max-h-[150px] flex-wrap gap-1.5 overflow-y-auto">
+              {#each parsed.entries as e (e.bee + '|' + (e.gifted ? 1 : 0))}
+                <span class="inline-flex items-center gap-[5px] rounded-full border py-[3px] pr-[9px] pl-1 text-xs font-bold tabular-nums {e.gifted
+                  ? 'border-gold/50 bg-gold/10 text-gold-soft'
+                  : 'border-line-2 bg-panel-2 text-text'}">
+                  <img class="bee-tile size-6 rounded-full p-0.5 object-contain" src={BEE_ICON[e.bee]} alt="" />
+                  <span>{e.count}× {beeName(e.bee, i18n.lang)}{e.gifted ? ' ★' : ''}</span>
+                </span>
+              {/each}
+            </div>
+            <div class="flex flex-col gap-1 text-[12.5px] leading-[1.45] text-muted">
+              {#if nextSize > currentSize}
+                <p class="text-hazard-soft">
+                  {tr(
+                    'Хайв будет увеличен с ' + currentSize + ' до ' + nextSize + ' слотов — список не помещается в текущий размер.',
+                    'The hive will grow from ' + currentSize + ' to ' + nextSize + ' slots — the list does not fit the current size.',
+                  )}
+                </p>
+              {/if}
+              {#if parsed.total !== currentSize}
+                <p>
+                  {tr(
+                    'В списке ' + parsed.total + ' пчёл при размере хайва ' + currentSize + ': импорт заменит содержимое и число слотов.',
+                    'The list has ' + parsed.total + ' bees for a ' + currentSize + '-slot hive: import replaces the contents and slot count.',
+                  )}
+                </p>
+              {/if}
+              {#if nextSize > parsed.total}
+                <p>
+                  {tr(
+                    'Слоты ' + (parsed.total + 1) + '–' + nextSize + ' останутся пустыми — их можно заполнить в конструкторе.',
+                    'Slots ' + (parsed.total + 1) + '–' + nextSize + ' will stay empty — fill them in the builder.',
+                  )}
+                </p>
+              {/if}
+              <p>
+                {tr(
+                  'Natro Macro экспортирует только количество и подарочность, без позиций слотов. HiveSwap расставит пчёл по порядку списка, начиная со слота 1 (нижний левый); нужный порядок можно навести перетаскиванием или комбо.',
+                  'Natro Macro exports only counts and gifted flags, no slot positions. HiveSwap places the bees in list order starting from slot 1 (bottom-left); rearrange them by dragging or with combos.',
+                )}
+              </p>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      <footer class="flex flex-wrap items-center justify-between gap-2.5 border-t border-line-2 p-4">
+        <span class="text-[12.5px] font-semibold text-muted">{t('natro.importWarning')}</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class={btnGhost} onclick={onClose} disabled={busy}>{t('action.cancel')}</button>
+          <button
+            type="button"
+            class={btnPrimary}
+            onclick={apply}
+            disabled={!canApply || busy}
+            title={canApply ? tr('Импортировать (Ctrl+Enter)', 'Import (Ctrl+Enter)') : undefined}
+          >
+            {tr('Импортировать в хайв (' + parsed.total + ')', 'Import into hive (' + parsed.total + ')')}
+          </button>
+        </div>
+      </footer>
+    {:else}
+      <div class="flex flex-col gap-2.5 overflow-y-auto p-4" role="tabpanel" id="natro-panel-export" aria-labelledby="natro-tab-export">
+        <div class="rounded-control border border-natro/40 bg-natro/10 px-[11px] py-[9px] text-[12.5px] leading-[1.5] text-text">
+          {#if i18n.lang === 'ru'}
+            Это тот же JSON, который копирует кнопка <b class="text-gold-soft">Hive Tools → Export Hive Bee List (for Hive Builder)</b> в Natro Macro. Вставьте его в команду <code class="rounded bg-input px-[5px] py-px font-mono text-[11.5px] text-gold-soft">/hive import</code> Hive Builder или сохраните файлом.
+          {:else}
+            This is the same JSON Natro Macro copies with <b class="text-gold-soft">Hive Tools → Export Hive Bee List (for Hive Builder)</b>. Paste it into Hive Builder’s <code class="rounded bg-input px-[5px] py-px font-mono text-[11.5px] text-gold-soft">/hive import</code> command or save it as a file.
+          {/if}
+        </div>
+
+        {#if exportEmpty}
+          <div class="rounded-control border border-dashed border-line-2 bg-panel-2 px-[11px] py-2 text-[12.5px] text-muted">
+            {tr(
+              'Хайв пуст — добавьте пчёл, и здесь появится JSON для экспорта в Natro Macro.',
+              'This hive is empty — add some bees and the JSON for Natro Macro will appear here.',
+            )}
+          </div>
+        {:else}
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap gap-1.5">
+              <span class="chip !cursor-default border-green/40 bg-green/10 text-green-soft">✓ {tr('пчёл: ' + exported.total, 'bees: ' + exported.total)}</span>
+              <span class="chip !cursor-default border-gold/40 bg-gold/10 text-gold-pale">★ {tr('подарочных: ' + exported.gifted, 'gifted: ' + exported.gifted)}</span>
+              <span class="chip !cursor-default tabular-nums">{tr('видов: ' + exported.kinds, 'species: ' + exported.kinds)}</span>
+              <span class="chip !cursor-default tabular-nums">{tr('хайв: ' + currentSize + ' слотов', 'hive: ' + currentSize + ' slots')}</span>
+            </div>
+            <div class="flex max-h-[150px] flex-wrap gap-1.5 overflow-y-auto">
+              {#each exported.entries as e (e.bee)}
+                <span class="inline-flex items-center gap-[5px] rounded-full border py-[3px] pr-[9px] pl-1 text-xs font-bold tabular-nums {e.gifted
+                  ? 'border-gold/50 bg-gold/10 text-gold-soft'
+                  : 'border-line-2 bg-panel-2 text-text'}">
+                  <img class="bee-tile size-6 rounded-full p-0.5 object-contain" src={BEE_ICON[e.bee]} alt="" />
+                  <span>{e.count}× {beeName(e.bee, i18n.lang)}{e.gifted ? ' ★' : ''}</span>
+                </span>
+              {/each}
+            </div>
+            <textarea
+              class="min-h-24 w-full resize-y break-all rounded-control border border-line-2 bg-input px-3 py-2.5 font-mono text-[11.5px] leading-[1.5] text-text outline-none focus:border-gold"
+              value={exported.json}
+              readonly
+              rows={6}
+              spellcheck="false"
+              onfocus={(e) => e.currentTarget.select()}
+              onclick={(e) => e.currentTarget.select()}
+              aria-label={tr('JSON хайва в формате Natro Macro', 'Hive JSON in Natro Macro format')}
+            ></textarea>
+          </div>
+        {/if}
+
+        <div class="flex flex-col gap-1.5 text-[12.5px] leading-[1.45] text-muted">
+          <p>
+            {tr(
+              'Natro Macro хранит только количество пчёл и флаг «подарочная»: позиции слотов и мутации в JSON не попадают.',
+              'Natro Macro stores only bee counts and a gifted flag: slot positions and mutations are not part of the JSON.',
+            )}
+          </p>
+          {#if exported.mixed.length > 0}
+            <div class="rounded-control border border-hazard/50 bg-hazard/10 px-[11px] py-2 font-semibold text-hazard-soft" role="alert">
+              ! {tr(
+                'У вида ' +
+                  exported.mixed.map((m) => beeName(m.bee, i18n.lang) + ' (' + m.gifted + ' из ' + m.total + ' ★)').join(', ') +
+                  ' есть и обычные, и подарочные пчёлы — Natro хранит один флаг на вид, поэтому такие виды записаны как обычные (gifted:false).',
+                exported.mixed.map((m) => beeName(m.bee, i18n.lang) + ' (' + m.gifted + ' of ' + m.total + ' ★)').join(', ') +
+                  ' mix normal and gifted bees — Natro keeps one gifted flag per species, so these species are written as normal (gifted:false).',
+              )}
+            </div>
+          {/if}
+          {#if !exportEmpty && exported.total < currentSize}
+            <p>
+              {tr(
+                'Пустые слоты (' + (currentSize - exported.total) + ') в экспорт не входят.',
+                'Empty slots (' + (currentSize - exported.total) + ') are not exported.',
+              )}
+            </p>
+          {/if}
+        </div>
+      </div>
+
+      <footer class="flex flex-wrap items-center justify-between gap-2.5 border-t border-line-2 p-4">
+        <span class="text-[12.5px] font-semibold text-muted">
+          {tr('Файл: ', 'File: ')}<code class="rounded bg-input px-1.5 py-px font-mono text-[11px] text-gold-soft">{exportFileName}</code>
+        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class={btnGhost} onclick={onClose} disabled={busy}>{t('action.close')}</button>
+          <button type="button" class={btnGhost} onclick={downloadExport} disabled={exportEmpty || busy}>
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3" />
+            </svg>
+            {tr('Скачать .json', 'Download .json')}
+          </button>
+          <button type="button" class={btnPrimary} onclick={copyExport} disabled={exportEmpty || busy}>
+            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            {tr('Скопировать JSON', 'Copy JSON')}
+          </button>
+        </div>
+      </footer>
+    {/if}
+  </div>
+</div>
