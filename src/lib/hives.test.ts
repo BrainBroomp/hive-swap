@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Cell } from './hive';
-import { MAX_SIZE, emptyCells } from './hive';
+import { MAX_SIZE } from './hive';
 import {
   HISTORY_LIMIT,
   cellSlot,

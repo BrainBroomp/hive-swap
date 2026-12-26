@@ -48,7 +48,6 @@ function initialLang(): Lang {
   }
 }
 
-/** Reactive language state; call t() inside $derived/markup for live updates. */
 export const i18n = $state<{ lang: Lang }>({ lang: initialLang() });
 
 export function setLang(l: Lang): void {
@@ -68,7 +67,15 @@ export function setLang(l: Lang): void {
   }
 }
 
-/** Reactive catalog lookup with {placeholder} interpolation. */
 export function t(key: Parameters<typeof translateFn>[1], vars?: Record<string, string | number>): string {
   return translateFn(i18n.lang, key, vars);
+}
+
+/**
+ * Reactive inline RU/EN fallback for labels not yet in the typed catalog.
+ * The catalog is capped at 180 keys by messages.test.ts, so component-local
+ * strings use this helper instead of growing messages.ts.
+ */
+export function tr(ru: string, en: string): string {
+  return i18n.lang === 'ru' ? ru : en;
 }

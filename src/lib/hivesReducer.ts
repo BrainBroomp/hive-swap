@@ -3,7 +3,6 @@ import { HIVE_SIZES, MAX_SIZE, cellKey, cloneCell, cloneCells, emptyCells, rowsF
 import type { PersistedState } from './storage';
 import type { HiveId } from './uiTypes';
 
-/** Maximum whole-state snapshots retained in the undo stack. */
 export const HISTORY_LIMIT = 60;
 
 export interface Snapshot {
@@ -46,7 +45,6 @@ export type HivesAction =
   | { type: 'undo' }
   | { type: 'redo' };
 
-/** Global slot index for a hive-local cell index. */
 export function cellSlot(hive: HiveId, idx: number): number {
   return (hive === 'target' ? MAX_SIZE : 0) + idx;
 }
@@ -68,7 +66,6 @@ function normalizeSize(size: number): number {
   return size;
 }
 
-/** Deep copy of the three undoable fields. */
 export function snapshotOf(state: Snapshot): Snapshot {
   return { size: state.size, current: cloneCells(state.current), target: cloneCells(state.target) };
 }
@@ -95,7 +92,6 @@ function withHive(state: HivesState, hive: HiveId, cells: Cell[], size = state.s
   });
 }
 
-/** Pure initializer from a parsePersisted() result (or null for a fresh state). */
 export function initHives(persisted?: PersistedState | null): HivesState {
   const size = persisted && (HIVE_SIZES as readonly number[]).includes(persisted.size) ? persisted.size : 50;
   return {
@@ -197,7 +193,7 @@ export function hivesReducer(state: HivesState, action: HivesAction): HivesState
       return commit(state, { size: 50, current: emptyCells(), target: emptyCells() });
     case 'undo': {
       if (!state.past.length) return state;
-      const prev = state.past[state.past.length - 1]!;
+      const prev = state.past[state.past.length - 1];
       return {
         size: prev.size,
         current: cloneCells(prev.current),
@@ -208,7 +204,7 @@ export function hivesReducer(state: HivesState, action: HivesAction): HivesState
     }
     case 'redo': {
       if (!state.future.length) return state;
-      const next = state.future[state.future.length - 1]!;
+      const next = state.future[state.future.length - 1];
       return {
         size: next.size,
         current: cloneCells(next.current),

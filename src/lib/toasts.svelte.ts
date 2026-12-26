@@ -13,10 +13,6 @@ export function dismissToast(id: number): void {
   if (i !== -1) toasts.splice(i, 1);
 }
 
-/**
- * Adds a toast (max 3 visible; oldest non-error dropped first).
- * Auto-removes after 4600ms (8000ms for errors); sticky toasts stay until dismissed.
- */
 export function pushToast(msg: string, kind: Toast['kind'] = 'info', sticky = false): number {
   const id = ++seq;
   while (toasts.length >= 3) {
