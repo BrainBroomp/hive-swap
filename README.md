@@ -1,0 +1,47 @@
+# HiveSwap
+
+**HiveSwap** is a free browser app for **Bee Swarm Simulator** that tells you the **minimum number of Slot-Swapper uses** needed to turn your current hive into the hive you want — and exactly which slots to swap. It is built for the Hive Combos update (December 25, 2026).
+
+![HiveSwap planner with swap hints](docs/planner-en.jpg)
+
+## What it can do
+
+- **Minimum swap plan.** Pick a hive size from 25 to 50 slots, fill in your current hive and your target hive, and HiveSwap shows the smallest number of Slot-Swapper uses, the exact slot pairs to swap (A ↔ B), and a step-by-step player you can follow in game.
+- **Visual swap hints.** Hover over or click any step of the plan: both slots light up on both hives — cyan **A** and rose **B** — with an arrow showing the exchange and matching A/B letters in the step list.
+- **Target from anywhere.** Build the target hive by hand, copy your current hive and rearrange it, upload a screenshot, import a bee list, or stamp ready-made combos.
+- **Screenshot import.** Load a Hive View screenshot (or paste it from the clipboard): HiveSwap aligns a grid to the cells, recognizes the bees with confidence levels and suggestions, and lets you review and fix every cell before applying.
+- **Color check: bee + box.** During review it compares the color of the bee itself and the color of its box (the rarity cell around the bee) separately, so a beequip covering a bee or a wrong pick is flagged instead of slipping through.
+- **Natro Macro import.** Paste or open the bee list exported from Natro Macro's Hive Builder (JSON or plain text like `16 Vector`), preview the parsed bees, and apply them to either hive.
+- **Hive builder.** A palette of all 46 bees, brush / select / eraser tools, drag-and-drop, gifted ★ and mutation groups, undo, and a one-click **Gift all** button for each hive.
+- **204 Hive Combos.** Browse the full combo catalog with filters for size, gifted, mutations and “buildable from my bees”, see every shape and effect, and add any combo to the target with one click.
+- **Honest about limits.** Slot-Swapper only swaps two bees and keeps their levels, stats, gifted status, mutations and beequips — so if the target hive needs a different bee set, HiveSwap says which bees are missing or extra instead of inventing an impossible plan.
+- **English and Russian.** English by default (Russian if your browser prefers Russian); switch anytime with EN / RU.
+- **Private and offline.** Everything runs in your browser: hives stay in local storage, screenshots are never uploaded, and the app also works as a single offline HTML file.
+
+| Screenshot tips | Color check in review | Natro Macro import |
+| --- | --- | --- |
+| ![Screenshot tips](docs/shot-guide-en.jpg) | ![Color check](docs/import-review-en.jpg) | ![Natro import](docs/natro-import-en.jpg) |
+
+![Hive Combos catalog](docs/combos-en.jpg)
+
+---
+
+## Русский
+
+**HiveSwap** — бесплатное браузерное приложение для **Bee Swarm Simulator**, которое показывает, **сколько использований Slot-Swapper нужно**, чтобы превратить ваш текущий хайв в желаемый, и **какие именно слоты поменять местами**. Сделано под обновление Hive Combos (25 декабря 2026).
+
+![Планировщик HiveSwap](docs/planner-ru.jpg)
+
+### Что оно умеет
+
+- **Минимальный план свапов.** Выберите размер хайва от 25 до 50 слотов, задайте текущий и целевой хайв — HiveSwap покажет минимальное число использований Slot-Swapper, точные пары слотов для обмена (A ↔ B) и пошаговый проигрыватель, по которому удобно повторять свапы в игре.
+- **Визуальные подсказки свапов.** Наведите курсор или кликните по шагу плана — нужные слоты подсветятся на обоих хайвах (голубой **A** и розовый **B**), появится стрелка обмена, а в списке шагов — буквы A/B.
+- **Цель любым способом.** Соберите целевой хайв вручную, скопируйте текущий и переставьте пчёл, загрузите скриншот, импортируйте список пчёл или добавьте готовые комбо.
+- **Импорт по скриншоту.** Загрузите скриншот из Hive View (или вставьте из буфера): HiveSwap подгонит сетку к сотам, распознает пчёл с уровнем уверенности и подсказками, а вы проверите и поправите каждую ячейку перед применением.
+- **Проверка цвета: пчела + бокс.** При проверке отдельно сравниваются цвет самой пчелы и цвет её бокса (соты редкости), поэтому биквип, закрывший пчелу, или ошибочно выбранная пчела сразу заметны.
+- **Импорт из Natro Macro.** Вставьте или откройте список пчёл из Hive Builder в Natro Macro (JSON или простой текст вроде `16 Vector`), посмотрите предпросмотр и примените его к любому хайву.
+- **Конструктор хайва.** Палитра из всех 46 пчёл, кисть / выбор / ластик, перетаскивание, подарочность ★ и группы мутаций, отмена действий и кнопка **«Одарить всех»** для каждого хайва.
+- **204 Hive Combo.** Полный каталог комбо с фильтрами по размеру, подарочности, мутациям и доступности из ваших пчёл; у каждого комбо видны фигура и эффект, а добавить его в цель можно одним нажатием.
+- **Честно об ограничениях.** Slot-Swapper лишь меняет двух пчёл местами, сохраняя уровень, статы, подарочность, мутации и биквипы, — поэтому если для цели нужен другой набор пчёл, HiveSwap покажет, кого не хватает и кто лишний, вместо невозможного плана.
+- **Английский и русский.** Основной язык — английский (русский включается сам, если браузер русскоязычный); переключение EN / RU в любой момент.
+- **Приватно и офлайн.** Всё работает прямо в браузере: хайвы хранятся только в локальном хранилище, скриншоты никуда не загружаются, а приложение можно держать одним офлайн-HTML-файлом.

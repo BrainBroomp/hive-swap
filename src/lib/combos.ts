@@ -1,0 +1,434 @@
+import rawCombos from '../data/combos.json';
+import { BEE_BY_ID } from '../data/bees';
+import type { Cell } from './hive';
+import { COLS, MAX_ROWS } from './hive';
+
+export interface ComboSlot {
+  /** 1-based column (1..5), as in the game / BSS Tools data. */
+  col: number;
+  /** 1-based row from the bottom (1..10). */
+  row: number;
+  bee: string;
+  gifted?: boolean;
+}
+
+export interface Combo {
+  code: string;
+  slug: string;
+  name: string;
+  effect: string[];
+  slots: ComboSlot[];
+  mutation?: string | null;
+}
+
+export const COMBOS: Combo[] = rawCombos as Combo[];
+
+/** Same palette as BSS Tools (white, red, blue, green, yellow, orange, lilac, pink, cyan). */
+export const COMBO_COLORS = [
+  '#ffffff',
+  '#f3492d',
+  '#3b8ed1',
+  '#6eff60',
+  '#ffdd33',
+  '#ff9632',
+  '#bda4ff',
+  '#ff82c8',
+  '#4bf6e0',
+];
+
+export interface ComboPlacement {
+  /** 1-based anchor column / row (anchor = first slot's coordinates translated). */
+  col: number;
+  row: number;
+  /** 0-based cell indices, in the same order as combo.slots. */
+  cells: number[];
+}
+
+export interface BuiltCombo {
+  combo: Combo;
+  index: number;
+  color: string;
+  steps: [number, number][];
+  placements: ComboPlacement[];
+  slotCount: number;
+}
+
+/** Doubled row coordinate: even columns (1-based) are shifted down by half a cell. */
+function W(col1: number, row1: number): number {
+  return col1 % 2 === 0 ? row1 * 2 + 1 : row1 * 2;
+}
+
+/**
+ * Exact port of BSS Tools' placement routine `_t`: translates a combo shape by
+ * an anchor (1-based col/row) and returns 0-based cell indices (row 0 = bottom).
+ */
+function placeSteps(steps: [number, number][], col1: number, row1: number): number[] | null {
+  const r = W(col1, row1);
+  const out: number[] = [];
+  for (const [dc, dw] of steps) {
+    const e = col1 + dc;
+    let o = r + dw;
+    if (e % 2 === 0) o -= 1;
+    if (o % 2 !== 0) return null;
+    const s = o / 2;
+    if (e < 1 || e > COLS || s < 1 || s > MAX_ROWS) return null;
+    out.push((s - 1) * COLS + (e - 1));
+  }
+  return out;
+}
+
+export const BUILT_COMBOS: BuiltCombo[] = COMBOS.map((combo, index) => {
+  const [first] = combo.slots;
+  const r0 = W(first.col, first.row);
+  const steps: [number, number][] = combo.slots.map((s) => [s.col - first.col, W(s.col, s.row) - r0]);
+  const placements: ComboPlacement[] = [];
+  for (let row = 1; row <= MAX_ROWS; row++) {
+    for (let col = 1; col <= COLS; col++) {
+      const cells = placeSteps(steps, col, row);
+      if (cells) placements.push({ col, row, cells });
+    }
+  }
+  return {
+    combo,
+    index,
+    color: COMBO_COLORS[index % COMBO_COLORS.length],
+    steps,
+    placements,
+    slotCount: combo.slots.length,
+  };
+});
+
+const BUILT_BY_CODE = new Map(BUILT_COMBOS.map((b) => [b.combo.code, b]));
+export function builtCombo(code: string): BuiltCombo | undefined {
+  return BUILT_BY_CODE.get(code);
+}
+
+export interface ActiveCombo {
+  combo: Combo;
+  code: string;
+  color: string;
+  cells: number[];
+}
+
+function matchesAt(cells: Cell[], combo: Combo, indexes: number[]): boolean {
+  if (indexes.length !== combo.slots.length) return false;
+  for (let i = 0; i < combo.slots.length; i++) {
+    const cell = cells[indexes[i]];
+    const slot = combo.slots[i];
+    if (!cell || cell.bee !== slot.bee) return false;
+    if (slot.gifted && !cell.gifted) return false;
+    if (combo.mutation && cell.mutation !== combo.mutation) return false;
+  }
+  return true;
+}
+
+/**
+ * Exact port of BSS Tools' `yt`: find all valid placements, prefer bigger
+ * combos, then original combo order, then row/col, greedily skipping cells that
+ * are already part of an active combo (and only one placement per combo).
+ */
+export function findActiveCombos(cells: Cell[], size: number): ActiveCombo[] {
+  const candidates: { b: BuiltCombo; pl: ComboPlacement }[] = [];
+  for (const b of BUILT_COMBOS) {
+    for (const pl of b.placements) {
+      let fits = true;
+      for (const c of pl.cells) {
+        if (c >= size) {
+          fits = false;
+          break;
+        }
+      }
+      if (fits && matchesAt(cells, b.combo, pl.cells)) candidates.push({ b, pl });
+    }
+  }
+  candidates.sort(
+    (x, y) =>
+      y.b.slotCount - x.b.slotCount ||
+      x.b.index - y.b.index ||
+      x.pl.row - y.pl.row ||
+      x.pl.col - y.pl.col,
+  );
+  const usedCells = new Set<number>();
+  const usedCombos = new Set<string>();
+  const active: ActiveCombo[] = [];
+  for (const { b, pl } of candidates) {
+    if (usedCombos.has(b.combo.code)) continue;
+    if (pl.cells.some((c) => usedCells.has(c))) continue;
+    usedCombos.add(b.combo.code);
+    pl.cells.forEach((c) => usedCells.add(c));
+    active.push({ combo: b.combo, code: b.combo.code, color: b.color, cells: pl.cells });
+  }
+  return active;
+}
+
+export interface ComboNeed {
+  bee: string;
+  count: number;
+  gifted: number;
+  mutation: string | null;
+}
+
+/** Aggregated requirements of a combo, e.g. 2x Vector + 1x Precise (gifted). */
+export function comboNeeds(combo: Combo): ComboNeed[] {
+  const map = new Map<string, ComboNeed>();
+  for (const s of combo.slots) {
+    const key = `${s.bee}|${s.gifted ? 1 : 0}`;
+    const cur = map.get(key);
+    if (cur) cur.count += 1;
+    else
+      map.set(key, {
+        bee: s.bee,
+        count: 1,
+        gifted: s.gifted ? 1 : 0,
+        mutation: combo.mutation ?? null,
+      });
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || a.bee.localeCompare(b.bee));
+}
+
+export interface ComboAvailability {
+  buildable: boolean;
+  /** Missing bees (slots that cannot be filled from the hive as-is). */
+  missing: ComboNeed[];
+  /** How many combo slots already have a matching bee somewhere in the hive. */
+  haveSlots: number;
+  totalSlots: number;
+}
+
+/**
+ * Checks whether every required bee exists in the hive (taking giftedness and
+ * mutation group into account). It does not require the bees to be in place.
+ */
+export function comboAvailability(combo: Combo, cells: Cell[], size: number): ComboAvailability {
+  const available: { bee: string; gifted: boolean; mutation: string | null }[] = [];
+  for (let i = 0; i < size; i++) {
+    const c = cells[i];
+    if (c) available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
+  }
+  const used = new Array<boolean>(available.length).fill(false);
+  const missingMap = new Map<string, ComboNeed>();
+  let have = 0;
+
+  // Gifted-required slots are matched first so a gifted bee is never wasted on
+  // a slot that does not require it while a gifted slot is still open.
+  const order = [...combo.slots].sort((a, b) => Number(!!b.gifted) - Number(!!a.gifted));
+  for (const slot of order) {
+    const needGifted = !!slot.gifted;
+    const needMut = combo.mutation ?? null;
+    let found = -1;
+    // Prefer an exact match (giftedness equal), then a gifted bee for a normal slot.
+    for (let pass = 0; pass < 2 && found < 0; pass++) {
+      for (let i = 0; i < available.length; i++) {
+        if (used[i]) continue;
+        const a = available[i];
+        if (a.bee !== slot.bee) continue;
+        if (needGifted && !a.gifted) continue;
+        if (needMut && a.mutation !== needMut) continue;
+        if (pass === 0 && !needGifted && a.gifted) continue;
+        found = i;
+        break;
+      }
+    }
+    if (found >= 0) {
+      used[found] = true;
+      have += 1;
+    } else {
+      const key = `${slot.bee}|${needGifted ? 1 : 0}|${needMut ?? ''}`;
+      const cur = missingMap.get(key);
+      if (cur) cur.count += 1;
+      else missingMap.set(key, { bee: slot.bee, count: 1, gifted: needGifted ? 1 : 0, mutation: needMut });
+    }
+  }
+  const missing = [...missingMap.values()];
+  return { buildable: missing.length === 0, missing, haveSlots: have, totalSlots: combo.slots.length };
+}
+
+/** Whether a combo can be placed at all in a hive of this size. */
+export function comboFitsSize(combo: Combo, size: number): boolean {
+  const b = BUILT_BY_CODE.get(combo.code);
+  if (!b) return false;
+  return b.placements.some((pl) => pl.cells.every((c) => c < size));
+}
+
+export interface ApplyComboResult {
+  cells: Cell[];
+  placement: ComboPlacement;
+  /** Slots that already held the right bee (with required gifted/mutation). */
+  matched: number;
+  /** Same bee was already there, but gifted/mutation requirement was added to it. */
+  upgraded: number;
+  /** Slots filled by moving an existing bee from elsewhere in the hive (set is preserved). */
+  swapped: number;
+  /** Slots where a different bee was replaced by a new one (that bee is lost from the hive). */
+  overwritten: number;
+  /** Empty slots filled with a new bee (no bee was lost). */
+  emptyFilled: number;
+  /** Whether the stamped combo is actually active afterwards (not blocked by a bigger combo). */
+  active: boolean;
+}
+
+interface ComboStampPlan {
+  placement: ComboPlacement;
+  cells: Cell[];
+  matched: number;
+  upgraded: number;
+  swapped: number;
+  overwritten: number;
+  emptyFilled: number;
+  active: boolean;
+  score: number;
+}
+
+function satisfiesSlot(cell: Cell, combo: Combo, slot: ComboSlot): boolean {
+  if (!cell || cell.bee !== slot.bee) return false;
+  if (slot.gifted && !cell.gifted) return false;
+  if (combo.mutation && cell.mutation !== combo.mutation) return false;
+  return true;
+}
+
+/** Builds the exact cell value required for a slot, keeping extra stats of a same-bee cell. */
+function slotCellValue(existing: Cell, combo: Combo, slot: ComboSlot): NonNullable<Cell> {
+  const sameBee = existing?.bee === slot.bee;
+  return {
+    bee: slot.bee,
+    gifted: slot.gifted ? true : sameBee ? !!existing?.gifted : false,
+    mutation: combo.mutation ? combo.mutation : sameBee ? existing?.mutation ?? null : null,
+  };
+}
+
+/**
+ * Simulates stamping a combo at one placement.
+ * Strategy: keep already-correct slots; upgrade same-bee slots in place; then
+ * try to source missing bees from other cells of the hive (preferring cells of
+ * the same shape that are not settled yet, then the rest of the hive) so the
+ * hive's bee multiset stays intact and the swap plan stays feasible. Only when
+ * no donor exists does the combo overwrite a cell or create a bee in an empty one.
+ */
+function planComboStamp(cells: Cell[], combo: Combo, size: number, pl: ComboPlacement): ComboStampPlan {
+  const work = cells.map((c) => (c ? { ...c } : null));
+  const n = combo.slots.length;
+  const inPlacement = new Set(pl.cells);
+  const settled = new Array<boolean>(n).fill(false);
+  let matched = 0;
+  let upgraded = 0;
+  let swapped = 0;
+  let overwritten = 0;
+  let emptyFilled = 0;
+
+  // Pass 1: already satisfied slots stay untouched.
+  for (let i = 0; i < n; i++) {
+    const idx = pl.cells[i];
+    const slot = combo.slots[i];
+    const cur = work[idx];
+    if (satisfiesSlot(cur, combo, slot)) {
+      settled[i] = true;
+      matched += 1;
+    } else if (cur && cur.bee === slot.bee) {
+      // Same bee, only gifted/mutation requirement missing — upgrade in place.
+      work[idx] = slotCellValue(cur, combo, slot);
+      settled[i] = true;
+      upgraded += 1;
+    }
+  }
+
+  // Pass 2: move existing bees into the remaining slots (no bee is lost).
+  const tryFindDonor = (i: number, idx: number): number => {
+    const slot = combo.slots[i];
+    // (a) a not-yet-settled cell of the same shape
+    for (let j = 0; j < n; j++) {
+      if (settled[j]) continue;
+      const jdx = pl.cells[j];
+      if (jdx === idx) continue;
+      if (satisfiesSlot(work[jdx], combo, slot)) return jdx;
+    }
+    // (b) any other cell of the hive. Cells that already gave a bee may give
+    // again: the displaced bee simply moves there, so chains/cycles still work.
+    for (let j = 0; j < size; j++) {
+      if (inPlacement.has(j)) continue;
+      if (satisfiesSlot(work[j], combo, slot)) return j;
+    }
+    return -1;
+  };
+
+  for (let i = 0; i < n; i++) {
+    if (settled[i]) continue;
+    const idx = pl.cells[i];
+    const donor = tryFindDonor(i, idx);
+    if (donor >= 0) {
+      const tmp = work[idx];
+      work[idx] = work[donor];
+      work[donor] = tmp;
+      settled[i] = true;
+      swapped += 1;
+    }
+  }
+
+  // Pass 3: whatever is left has no donor — overwrite or fill an empty slot.
+  for (let i = 0; i < n; i++) {
+    if (settled[i]) continue;
+    const idx = pl.cells[i];
+    const slot = combo.slots[i];
+    if (work[idx]) overwritten += 1;
+    else emptyFilled += 1;
+    work[idx] = slotCellValue(work[idx], combo, slot);
+    settled[i] = true;
+  }
+
+  // The stamped combo is only useful if it is actually active afterwards.
+  // Greedy active detection prefers bigger combos, so a larger overlapping
+  // combo could otherwise "steal" the cells of the shape we just built.
+  const active = findActiveCombos(work, size).some((a) => a.code === combo.code);
+  const score =
+    matched * 100 + upgraded * 70 + swapped * 45 + emptyFilled * 12 - overwritten * 25 + (active ? 500 : 0);
+  return { placement: pl, cells: work, matched, upgraded, swapped, overwritten, emptyFilled, active, score };
+}
+
+/**
+ * Stamps a combo into a hive (the target by default). Picks the placement that
+ * reuses/relocates the most already present bees and loses the fewest; when the
+ * hive already has all required bees, the stamp only rearranges them, so the
+ * swap plan between current and target hives stays feasible.
+ */
+export function applyComboToCells(cells: Cell[], combo: Combo, size: number, preferred?: ComboPlacement): ApplyComboResult | null {
+  const built = BUILT_BY_CODE.get(combo.code);
+  if (!built) return null;
+  const options = built.placements.filter((pl) => pl.cells.every((c) => c < size));
+  if (!options.length) return null;
+  const pool = preferred && options.includes(preferred) ? [preferred] : options;
+  let best: ComboStampPlan | null = null;
+  for (const pl of pool) {
+    const plan = planComboStamp(cells, combo, size, pl);
+    if (
+      !best ||
+      plan.score > best.score ||
+      (plan.score === best.score &&
+        (plan.overwritten < best.overwritten ||
+          (plan.overwritten === best.overwritten &&
+            (plan.emptyFilled < best.emptyFilled ||
+              (plan.emptyFilled === best.emptyFilled &&
+                (plan.placement.row < best.placement.row ||
+                  (plan.placement.row === best.placement.row && plan.placement.col < best.placement.col)))))))
+    ) {
+      best = plan;
+    }
+  }
+  if (!best) return null;
+  return {
+    cells: best.cells,
+    placement: best.placement,
+    matched: best.matched,
+    upgraded: best.upgraded,
+    swapped: best.swapped,
+    overwritten: best.overwritten,
+    emptyFilled: best.emptyFilled,
+    active: best.active,
+  };
+}
+
+export function comboNeedsLabel(need: ComboNeed): string {
+  const bee = BEE_BY_ID[need.bee];
+  const name = bee ? bee.ru : need.bee;
+  const parts = [`${need.count}× ${name}`];
+  if (need.gifted) parts.push(need.gifted === need.count ? 'подарочная' : `${need.gifted} подарочных`);
+  return parts.join(' · ');
+}

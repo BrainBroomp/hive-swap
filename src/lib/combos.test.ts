@@ -1,0 +1,113 @@
+import { BUILT_COMBOS, COMBOS, applyComboToCells, comboFitsSize, findActiveCombos } from './combos';
+import { buildDemo } from './demo';
+import { cellKey, cloneCells, countBees, emptyCells } from './hive';
+import type { Cell } from './hive';
+
+let failures = 0;
+function check(cond: boolean, msg: string) {
+  if (!cond) {
+    failures++;
+    console.error('FAIL:', msg);
+  }
+}
+
+function multiset(cells: Cell[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const c of cells) {
+    if (!c) continue;
+    const k = cellKey(c);
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+}
+
+function sameMultiset(a: Map<string, number>, b: Map<string, number>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) if (b.get(k) !== v) return false;
+  return true;
+}
+
+// 1) Every combo stamped into an empty 50-slot hive must become active at its placement.
+for (const b of BUILT_COMBOS) {
+  const res = applyComboToCells(emptyCells(), b.combo, 50);
+  check(!!res, `${b.combo.code} stamp returned null`);
+  if (!res) continue;
+  const placed = new Set(res.placement.cells);
+  const active = findActiveCombos(res.cells, 50);
+  const mine = active.find((a) => a.code === b.combo.code);
+  check(!!mine, `${b.combo.code} (${b.combo.name}) not active right after stamping`);
+  if (mine) {
+    for (const c of mine.cells) check(placed.has(c), `${b.combo.code} active at unexpected cells`);
+  }
+  check(res.matched + res.upgraded + res.swapped === 0, `${b.combo.code} empty hive counts wrong`);
+  check(res.emptyFilled === b.combo.slots.length, `${b.combo.code} emptyFilled expected ${b.combo.slots.length}, got ${res.emptyFilled}`);
+}
+
+// 2) Demo target: stamping every combo buildable from the demo current hive must
+//    preserve the multiset, so the swap plan stays feasible.
+const demo = buildDemo();
+const before = multiset(demo.target);
+let buildableChecked = 0;
+for (const b of BUILT_COMBOS) {
+  // Only combos that can be built from the demo bees (gifted/mutation free and same multiset).
+  if (b.combo.mutation || b.combo.slots.some((s) => s.gifted)) continue;
+  const need = new Map<string, number>();
+  for (const s of b.combo.slots) need.set(s.bee, (need.get(s.bee) ?? 0) + 1);
+  let can = true;
+  const have = multiset(demo.target);
+  for (const [bee, n] of need) {
+    const cnt = [...have.entries()].filter(([k]) => k.startsWith(`${bee}|0|`)).reduce((a, [, v]) => a + v, 0);
+    if (cnt < n) can = false;
+  }
+  if (!can) continue;
+  buildableChecked++;
+  const res = applyComboToCells(demo.target, b.combo, 50);
+  check(!!res, `${b.combo.code} demo stamp null`);
+  if (!res) continue;
+  check(sameMultiset(before, multiset(res.cells)), `${b.combo.code} changed the demo multiset (overwritten=${res.overwritten}, emptyFilled=${res.emptyFilled})`);
+  check(res.overwritten === 0 && res.emptyFilled === 0, `${b.combo.code} lost/filled bees in full demo hive`);
+  check(res.active, `${b.combo.code} ended up inactive after stamping into demo target`);
+  const active = findActiveCombos(res.cells, 50);
+  check(active.some((a) => a.code === b.combo.code), `${b.combo.code} not active after stamping into demo target`);
+}
+check(buildableChecked >= 20, `expected many buildable combos in demo, checked ${buildableChecked}`);
+
+// 3) Re-apply twice is idempotent-ish (combo already there → all matched).
+{
+  const b = BUILT_COMBOS.find((x) => x.combo.code === 'HC301')!;
+  const first = applyComboToCells(demo.target, b.combo, 50)!;
+  const second = applyComboToCells(first.cells, b.combo, 50)!;
+  check(second.matched === b.combo.slots.length, `re-apply should match all slots, got ${second.matched}`);
+  check(second.swapped + second.overwritten + second.emptyFilled + second.upgraded === 0, 're-apply should not change anything');
+}
+
+// 4) Size filtering: all 204 shapes are small enough for the 25-slot hive.
+{
+  const size = 25;
+  let fitsCount = 0;
+  for (const c of COMBOS) if (comboFitsSize(c, size)) fitsCount++;
+  check(fitsCount === COMBOS.length, `expected all combos to fit 25 slots, got ${fitsCount}`);
+}
+
+// 5) Count sanity on demo.
+{
+  check(countBees(demo.current, 50) === 50, 'demo current should have 50 bees');
+  check(countBees(demo.target, 50) === 50, 'demo target should have 50 bees');
+  check(findActiveCombos(demo.current, 50).length === 0, 'demo current should have no combos');
+  check(findActiveCombos(demo.target, 50).length === 8, `demo target should have 8 combos, got ${findActiveCombos(demo.target, 50).length}`);
+}
+
+// 6) Cloning safety: stamping must not mutate the input array.
+{
+  const snapshot = cloneCells(demo.target);
+  const b = BUILT_COMBOS[10];
+  applyComboToCells(demo.target, b.combo, 50);
+  check(snapshot.every((c, i) => cellKey(c) === cellKey(demo.target[i])), 'applyComboToCells mutated its input');
+}
+
+if (failures === 0) {
+  console.log(`combos.test: all checks passed (${BUILT_COMBOS.length} combos stamped, ${buildableChecked} demo-multiset checks)`);
+} else {
+  console.error(`combos.test: ${failures} failure(s)`);
+  throw new Error(`combos.test failed: ${failures} failure(s)`);
+}
