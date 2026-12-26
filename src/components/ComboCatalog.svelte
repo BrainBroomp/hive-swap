@@ -251,7 +251,7 @@
         >
       </div>
       <div
-        class="rounded-control border-line bg-panel flex min-w-[86px] flex-col items-center justify-center border px-[13px] py-2"
+        class="rounded-control border-gold/45 bg-panel flex min-w-[86px] flex-col items-center justify-center border px-[13px] py-2"
       >
         <b
           class="font-display text-gold-soft text-[21px] leading-[1.15] font-bold tabular-nums"
@@ -625,7 +625,7 @@
                 <span
                   class="inline-flex items-center gap-1 rounded-[9px] border py-0.5 pr-1.5 pl-[3px] text-[11px] font-bold whitespace-nowrap tabular-nums {miss >
                   0
-                    ? 'border-rose/50 bg-rose/10 text-rose-soft'
+                    ? 'border-hazard/55 bg-panel-2 text-hazard-soft'
                     : 'border-line-2 bg-input text-text'}"
                   title={comboNeedsLabel(n, i18n.lang) +
                     (miss > 0

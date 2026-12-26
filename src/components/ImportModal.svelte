@@ -55,16 +55,16 @@
     "inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-150 hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11";
   const btnPrimary =
     btnBase +
-    " bg-[linear-gradient(180deg,#ffd65a,#f6aa22)] text-gold-ink shadow-gold hover:not-disabled:-translate-y-px";
+    " bg-gold text-gold-ink hover:not-disabled:brightness-105";
   const btnGhost =
     btnBase +
-    " border-line-2 bg-white/[0.045] text-[#e8ddf2] hover:not-disabled:bg-white/10 hover:not-disabled:border-gold/30";
+    " border-line-2 bg-panel-2 text-text hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright";
   const btnGhostSm =
     btnGhost + " px-[11px] py-1.5 text-[12.5px] rounded-[10px]";
   const btnDangerGhost =
     btnGhost + " text-rose-soft hover:not-disabled:border-rose/50";
   const iconBtn =
-    "grid size-11 place-items-center rounded-[10px] border border-line-2 bg-white/[0.04] text-[#e8ddf2] transition duration-150 hover:not-disabled:bg-white/10 hover:not-disabled:border-gold/35 disabled:opacity-35";
+    "grid size-11 place-items-center rounded-[10px] border border-line-2 bg-panel-2 text-text transition duration-150 hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright disabled:opacity-35";
   const kbdCls =
     "rounded-[5px] border border-line-2 bg-white/10 px-[5px] py-px text-[11px] font-extrabold";
 
@@ -404,7 +404,7 @@
 
 {#if open}
   <div
-    class="animate-backdrop-in bg-ink/80 fixed inset-0 z-[1000] flex items-center justify-center p-2 backdrop-blur-[8px] md:p-[18px]"
+    class="animate-backdrop-in bg-ink/80 fixed inset-0 z-[1000] flex items-center justify-center p-2 md:p-[18px]"
     role="presentation"
     onmousedown={(e) => {
       if (!busy && e.target === e.currentTarget) requestClose();
@@ -412,7 +412,7 @@
   >
     <div
       bind:this={shellEl}
-      class="animate-modal-in rounded-modal border-line-strong shadow-pop flex max-h-[calc(100dvh-36px)] w-[min(1180px,100%)] flex-col overflow-hidden border bg-[linear-gradient(180deg,#1c142c,#130d20)]"
+      class="animate-modal-in rounded-modal border-line-strong shadow-pop flex max-h-[calc(100dvh-36px)] w-[min(1180px,100%)] flex-col overflow-hidden border bg-panel"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -439,6 +439,11 @@
           >
             {stepTitle}
           </h2>
+          <ol class="mt-2 flex items-center gap-1.5" aria-label={tr('Шаги импорта', 'Import steps')}>
+            <li class="flex items-center gap-1.5" aria-current={step === 'upload' ? 'step' : undefined}><span class="h-1 w-8 rounded-full {step === 'upload' ? 'bg-gold' : 'bg-panel-3'}"></span><span class="text-[11px] font-bold {step === 'upload' ? 'text-gold-soft' : 'text-muted'}">{t('import.stepUpload')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'calibrate' ? 'step' : undefined}><span class="h-1 w-8 rounded-full {(step === 'calibrate' || step === 'review') ? 'bg-gold' : 'bg-panel-3'}"></span><span class="text-[11px] font-bold {step === 'calibrate' ? 'text-gold-soft' : 'text-muted'}">{t('import.stepCalibrate')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'review' ? 'step' : undefined}><span class="h-1 w-8 rounded-full {step === 'review' ? 'bg-gold' : 'bg-panel-3'}"></span><span class="text-[11px] font-bold {step === 'review' ? 'text-gold-soft' : 'text-muted'}">{t('import.stepReview')}</span></li>
+          </ol>
         </div>
         <div class="flex items-center gap-2">
           <span class="chip !cursor-default tabular-nums">
@@ -542,7 +547,7 @@
             </div>
             <div class="h-[7px] overflow-hidden rounded-full bg-white/[0.08]">
               <div
-                class="h-full rounded-full bg-[linear-gradient(90deg,#ffcf4a,#ff9d2e)] transition-[width] duration-150"
+                class="h-full rounded-full bg-gold transition-[width] duration-150"
                 style="width:{progressPct}%"
               ></div>
             </div>
@@ -550,16 +555,16 @@
         </div>
       {/if}
 
-      <div class="overflow-y-auto px-3 pt-4 pb-5 md:px-5">
+      <div class="overflow-y-auto px-3 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-5">
         {#if step === "upload"}
           <div class="flex flex-col gap-3">
             <div
-              class="relative rounded-[18px] border-2 border-[#ffd24a] bg-[linear-gradient(135deg,#fff8d6,#ffe27a_48%,#ffc53a)] px-4 py-3.5 text-[#2a1a04] shadow-[0_12px_30px_rgba(255,180,40,.34),inset_0_1px_0_rgba(255,255,255,.78)]"
+              class="relative rounded-[18px] border-2 border-gold-deep bg-gold px-4 py-3.5 text-gold-ink"
             >
               <div
-                class="font-display flex items-center gap-2 text-base leading-[1.25] font-bold text-[#2a1a04]"
+                class="font-display flex items-center gap-2 text-base leading-[1.25] font-bold text-gold-ink"
               >
-                <span class="text-[21px]" aria-hidden="true">📸</span>
+                <svg class="size-5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4V7Z" /><circle cx="12" cy="13" r="3.5" /></svg>
                 {tr(
                   "Как сделать скриншот, чтобы пчёлы распознались",
                   "How to take a screenshot so bees are recognized",
@@ -569,21 +574,21 @@
                 class="mt-2.5 grid list-none grid-cols-1 gap-2 p-0 lg:grid-cols-3"
               >
                 <li
-                  class="flex items-start gap-[9px] rounded-[13px] border border-[#5a3d0a]/20 bg-white/[0.66] px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-[#2a1a04] shadow-[0_2px_6px_rgba(120,75,0,.1)]"
+                  class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-[#2a1a04] text-[13px] font-black text-[#ffd65a] shadow-[0_2px_5px_rgba(0,0,0,.25)]"
+                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[13px] font-black text-gold-pale"
                     >1</span
                   >
                   <span>
-                    <b class="block text-[13px] font-extrabold text-[#1f1202]">
+                    <b class="block text-[13px] font-extrabold text-gold-ink">
                       {tr(
                         "Снимите все биквипы с пчёл",
                         "Take off all beequips from your bees",
                       )}
                     </b>
                     <span
-                      class="mt-0.5 block text-[11.5px] font-semibold text-[#5a3d0a]"
+                      class="mt-0.5 block text-[11.5px] font-semibold text-gold-ink/70"
                     >
                       {tr(
                         "Биквипы закрывают морды пчёл, и распознавание ошибается.",
@@ -593,21 +598,21 @@
                   </span>
                 </li>
                 <li
-                  class="flex items-start gap-[9px] rounded-[13px] border border-[#5a3d0a]/20 bg-white/[0.66] px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-[#2a1a04] shadow-[0_2px_6px_rgba(120,75,0,.1)]"
+                  class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-[#2a1a04] text-[13px] font-black text-[#ffd65a] shadow-[0_2px_5px_rgba(0,0,0,.25)]"
+                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[13px] font-black text-gold-pale"
                     >2</span
                   >
                   <span>
-                    <b class="block text-[13px] font-extrabold text-[#1f1202]">
+                    <b class="block text-[13px] font-extrabold text-gold-ink">
                       {tr(
                         "Войдите в просмотр хайва (Hive View) и снимите весь экран",
                         "Enter Hive View and capture the whole screen",
                       )}
                     </b>
                     <span
-                      class="mt-0.5 block text-[11.5px] font-semibold text-[#5a3d0a]"
+                      class="mt-0.5 block text-[11.5px] font-semibold text-gold-ink/70"
                     >
                       {tr(
                         "Не одного окна и не части экрана — нужен весь экран целиком, как в игре.",
@@ -617,21 +622,21 @@
                   </span>
                 </li>
                 <li
-                  class="flex items-start gap-[9px] rounded-[13px] border border-[#5a3d0a]/20 bg-white/[0.66] px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-[#2a1a04] shadow-[0_2px_6px_rgba(120,75,0,.1)]"
+                  class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-[#2a1a04] text-[13px] font-black text-[#ffd65a] shadow-[0_2px_5px_rgba(0,0,0,.25)]"
+                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[13px] font-black text-gold-pale"
                     >3</span
                   >
                   <span>
-                    <b class="block text-[13px] font-extrabold text-[#1f1202]">
+                    <b class="block text-[13px] font-extrabold text-gold-ink">
                       {tr(
                         "Не обрезайте хайв и заранее выберите число слотов",
                         "Do not crop the hive and pick the slot count first",
                       )}
                     </b>
                     <span
-                      class="mt-0.5 block text-[11.5px] font-semibold text-[#5a3d0a]"
+                      class="mt-0.5 block text-[11.5px] font-semibold text-gold-ink/70"
                     >
                       {tr(
                         "Число слотов (25–50) выбирается вверху планировщика — сетка строится по нижним рядам.",
@@ -657,8 +662,8 @@
 
             <div
               class="hex-texture border-gold/40 hover:border-gold flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-[20px] border-2 border-dashed px-[18px] py-5 text-center transition {dragOver
-                ? 'border-gold [background:radial-gradient(circle_at_50%_0%,rgba(255,200,61,.20),transparent_65%),rgba(255,255,255,.025)]'
-                : '[background:radial-gradient(circle_at_50%_0%,rgba(255,200,61,.10),transparent_65%),rgba(255,255,255,.025)]'}"
+                ? 'border-gold bg-panel-3'
+                : 'bg-panel-2'}"
               role="group"
               aria-label={tr(
                 "Область загрузки скриншота",
@@ -673,7 +678,7 @@
               ondrop={onDropFile}
             >
               <div
-                class="border-gold/30 text-gold-soft grid size-[70px] place-items-center rounded-[20px] border bg-[linear-gradient(160deg,rgba(255,200,61,.24),rgba(124,92,255,.18))]"
+                class="border-gold/40 text-gold-soft grid size-[70px] place-items-center rounded-[20px] border bg-panel-2"
               >
                 <svg
                   width="40"
@@ -694,7 +699,7 @@
               <h3 class="text-text-bright text-[17px] font-bold">
                 {t("import.dropScreenshot")}
               </h3>
-              <p class="text-[13.5px] text-[#d2c6e0]">
+              <p class="text-[13.5px] text-muted">
                 {#if i18n.lang === "ru"}
                   или <span
                     class="text-gold-pale underline underline-offset-[3px]"
@@ -723,42 +728,6 @@
                   "Best is a full Hive View screenshot straight from the game (PNG, JPG, WebP, up to 25 MB). The image is processed only in your browser and never uploaded.",
                 )}
               </p>
-            </div>
-
-            <div class="grid grid-cols-1 gap-[9px] lg:grid-cols-3">
-              <div
-                class="border-line-2 rounded-[13px] border bg-white/[0.035] px-[11px] py-[9px] text-[12.5px] leading-[1.45] text-[#cdc1dc]"
-              >
-                <b class="text-gold-soft"
-                  >{tr("1 · Снимите биквипы", "1 · Remove beequips")}</b
-                >
-                {tr(
-                  " — шляпы и инструменты закрывают морды пчёл.",
-                  " — hats and tools cover bee faces.",
-                )}
-              </div>
-              <div
-                class="border-line-2 rounded-[13px] border bg-white/[0.035] px-[11px] py-[9px] text-[12.5px] leading-[1.45] text-[#cdc1dc]"
-              >
-                <b class="text-gold-soft"
-                  >{tr("2 · Весь экран", "2 · Full screen")}</b
-                >
-                {tr(
-                  " — скриншот Hive View целиком, без обрезки.",
-                  " — the whole Hive View, uncropped.",
-                )}
-              </div>
-              <div
-                class="border-line-2 rounded-[13px] border bg-white/[0.035] px-[11px] py-[9px] text-[12.5px] leading-[1.45] text-[#cdc1dc]"
-              >
-                <b class="text-gold-soft"
-                  >{tr("3 · Число слотов", "3 · Slot count")}</b
-                >
-                {tr(
-                  " — выберите заранее вверху планировщика.",
-                  " — pick it at the top of the planner first.",
-                )}
-              </div>
             </div>
           </div>
         {:else if step === "calibrate" && img && imgUrl && grid}

@@ -472,7 +472,7 @@
 
   {#if !bothEmpty && plan.feasible}
     <div
-      class="rounded-card border-gold/50 bg-panel-2 flex items-center gap-[13px] border px-[15px] py-[13px]"
+      class="rounded-card border-gold/50 bg-panel-2 flex items-center gap-[13px] border px-3 py-3"
     >
       <div
         class="font-display text-plan-num text-gold max-xs:text-[40px] min-w-14 text-center font-extrabold tabular-nums"
@@ -493,17 +493,11 @@
           <div class="mt-1.5 flex flex-wrap gap-1.5">
             <span
               class="chip !cursor-default {plan.exact
-                ? 'border-gold/40 bg-gold/10 text-gold-soft'
-                : 'border-hazard/50 bg-hazard/10 text-hazard-soft'}"
+                ? 'border-gold bg-gold text-gold-ink'
+                : 'border-hazard/60 text-hazard-soft'}"
             >
               {plan.exact ? t("plan.exactBadge") : t("plan.validPlanBadge")}
             </span>
-            {#if plan.exact}
-              <span
-                class="chip border-green/40 bg-green/10 text-green-soft !cursor-default"
-                >✓ {tr("точно по цели", "exact target")}</span
-              >
-            {/if}
           </div>
         {/if}
       </div>
@@ -549,7 +543,7 @@
 
     {#if stepsCount === 0}
       <div
-        class="rounded-control border-green/40 bg-green/10 text-text border px-[13px] py-[11px] text-[13px] leading-[1.45]"
+        class="rounded-control border-green/40 bg-panel-2 text-text border px-[13px] py-[11px] text-[13px] leading-[1.45]"
       >
         {#if i18n.lang === "ru"}
           <b class="text-gold-soft">Хайв уже совпадает с целью.</b> Слот-Сваппер не
@@ -761,7 +755,7 @@
           <button
             type="button"
             data-step-index={i}
-            class="rounded-control border-line-2 bg-panel-2 hover:border-gold/40 data-[active=true]:border-gold data-[active=true]:bg-gold/10 data-[hoverhint=true]:border-gold-pale flex w-full items-center gap-2 border px-2 py-1.5 text-left transition-colors duration-150 data-[done=true]:opacity-75"
+            class="rounded-control border-line-2 bg-panel-2 hover:border-gold/40 data-[active=true]:border-gold data-[active=true]:bg-panel-3 data-[hoverhint=true]:border-gold-pale flex w-full items-center gap-2 border px-2 py-1.5 text-left transition-colors duration-150 data-[done=true]:opacity-75 [@media(pointer:coarse)]:min-h-11"
             data-active={active}
             data-done={done}
             data-hoverhint={hovered}
@@ -854,7 +848,7 @@
                   aria-hidden="true">A</span
                 >
                 <span
-                  class="bg-gold text-gold-ink flex-none rounded-md px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums"
+                  class="bg-panel-3 text-text border border-line-2 flex-none rounded-md px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums"
                   >{tr("Слот " + (s.a + 1), "Slot " + (s.a + 1))}</span
                 >
                 {#if infoA}
@@ -883,7 +877,7 @@
                   aria-hidden="true">B</span
                 >
                 <span
-                  class="bg-gold text-gold-ink flex-none rounded-md px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums"
+                  class="bg-panel-3 text-text border border-line-2 flex-none rounded-md px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums"
                   >{tr("Слот " + (s.b + 1), "Slot " + (s.b + 1))}</span
                 >
                 {#if infoB}
@@ -962,7 +956,7 @@
 
   {#if !bothEmpty && !plan.feasible}
     <div
-      class="rounded-control border-rose/50 bg-rose/10 text-text border px-[13px] py-[11px] text-[13px] leading-[1.45]"
+      class="rounded-control border-rose/40 bg-panel-2 text-text border px-[13px] py-[11px] text-[13px] leading-[1.45]"
     >
       <div class="font-display text-rose-soft mb-[5px] text-sm font-bold">
         {t("plan.swapsAloneNo")}
@@ -983,10 +977,10 @@
     <div class="flex flex-col gap-2.5">
       {#if plan.diff.missing.length > 0}
         <div
-          class="rounded-control border-hazard/40 bg-hazard/10 flex flex-col gap-1.5 border p-[9px] px-2.5"
+          class="rounded-control border-hazard/40 bg-panel-2 flex flex-col gap-1.5 border p-[9px] px-2.5"
         >
           <div
-            class="text-gold-soft text-[11px] font-extrabold tracking-[0.07em] uppercase"
+            class="text-hazard-soft text-[11px] font-extrabold tracking-[0.07em] uppercase"
           >
             {t("plan.missingFromCurrent")}
           </div>
@@ -1039,7 +1033,7 @@
       {/if}
       {#if plan.diff.extra.length > 0}
         <div
-          class="rounded-control border-rose/40 bg-rose/10 flex flex-col gap-1.5 border p-[9px] px-2.5"
+          class="rounded-control border-rose/40 bg-panel-2 flex flex-col gap-1.5 border p-[9px] px-2.5"
         >
           <div
             class="text-rose-soft text-[11px] font-extrabold tracking-[0.07em] uppercase"

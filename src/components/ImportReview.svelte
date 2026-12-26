@@ -58,7 +58,7 @@
 
   const btnBase =
     'inline-flex items-center justify-center gap-1.5 rounded-control border border-line-2 bg-panel-2 px-3.5 py-2 text-[12.5px] font-extrabold leading-[1.2] whitespace-nowrap transition-colors duration-150 hover:border-gold/45 hover:bg-panel-3 disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11';
-  const btnPrimary = btnBase + ' border-gold bg-gold text-gold-ink hover:border-gold-soft hover:bg-gold-soft';
+  const btnPrimary = btnBase + ' border-gold bg-gold text-gold-ink hover:brightness-105';
   const btnGhostSm = btnBase + ' px-2.5 py-1.5 rounded-[10px] text-[12px]';
   const btnPrimarySm = btnPrimary + ' px-2.5 py-1.5 rounded-[10px] text-[12px]';
   const inputCls =
@@ -446,7 +446,7 @@
             src={imgUrl}
             alt={t('import.screenshotAlt')}
             draggable="false"
-            class="pointer-events-none block h-auto max-h-[62vh] w-auto max-w-full select-none lg:max-h-[52vh] lg:[@media(max-height:720px)]:max-h-[50vh]"
+            class="pointer-events-none block h-auto max-h-[52vh] w-auto max-w-full select-none lg:max-h-[62vh] [@media(max-height:720px)]:max-h-[50vh]"
           />
           <svg
             class="absolute inset-0 h-full w-full"

@@ -608,7 +608,7 @@
                     : 'border-line-2 bg-panel-2 text-text'}"
                 >
                   <img
-                    class="bee-tile size-6 rounded-full object-contain p-0.5"
+                    class="bee-tile size-6 rounded-[6px] object-contain p-0.5"
                     src={BEE_ICON[e.bee]}
                     alt=""
                   />
@@ -683,7 +683,7 @@
       </div>
 
       <footer
-        class="border-line-2 flex flex-wrap items-center justify-between gap-2.5 border-t p-4"
+        class="border-line-2 flex flex-wrap items-center justify-between gap-2.5 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <span class="text-muted text-[12.5px] font-semibold"
           >{t("natro.importWarning")}</span
@@ -789,7 +789,7 @@
                     : 'border-line-2 bg-panel-2 text-text'}"
                 >
                   <img
-                    class="bee-tile size-6 rounded-full object-contain p-0.5"
+                    class="bee-tile size-6 rounded-[6px] object-contain p-0.5"
                     src={BEE_ICON[e.bee]}
                     alt=""
                   />
@@ -875,7 +875,7 @@
       </div>
 
       <footer
-        class="border-line-2 flex flex-wrap items-center justify-between gap-2.5 border-t p-4"
+        class="border-line-2 flex flex-wrap items-center justify-between gap-2.5 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <span class="text-muted text-[12.5px] font-semibold">
           {tr("Файл: ", "File: ")}<code

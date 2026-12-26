@@ -44,6 +44,7 @@
   let svgEl: SVGSVGElement | undefined = $state();
   let natural = $state({ w: 0, h: 0 });
   let aspectLocked = $state(true);
+  let imageOpen = $state(true);
 
   interface DragState {
     pointerId: number;
@@ -153,16 +154,17 @@
   const btnBase =
     'inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-150 hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11';
   const btnPrimary =
-    btnBase + ' bg-[linear-gradient(180deg,#ffd65a,#f6aa22)] text-gold-ink shadow-gold hover:not-disabled:-translate-y-px';
+    btnBase + ' bg-gold text-gold-ink hover:not-disabled:brightness-105';
   const btnGhost =
-    btnBase + ' border-line-2 bg-white/[0.045] text-[#e8ddf2] hover:not-disabled:bg-white/10 hover:not-disabled:border-gold/30';
+    btnBase + ' border-line-2 bg-panel-2 text-text hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright';
   const btnGhostSm = btnGhost + ' px-[11px] py-1.5 text-[12.5px] rounded-[10px]';
   const nudgeBtn =
-    'grid size-11 place-items-center rounded-[10px] border border-line-2 bg-white/[0.05] text-[15px] font-extrabold text-[#e8ddf2] transition duration-150 hover:not-disabled:border-gold/40 hover:not-disabled:bg-gold/10 hover:not-disabled:text-gold-soft disabled:opacity-45 disabled:cursor-not-allowed';
+    'grid size-11 place-items-center rounded-[10px] border border-line-2 bg-panel-2 text-text transition duration-150 hover:not-disabled:border-line-strong hover:not-disabled:text-gold-soft disabled:opacity-45 disabled:cursor-not-allowed';
 </script>
 
 <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_318px]">
   <div class="flex min-w-0 flex-col items-center gap-2">
+    {#if imageOpen}
     <div class="relative inline-block max-w-full overflow-hidden rounded-[14px] border border-line-2 bg-bg leading-none">
       <img
         bind:this={imgEl}
@@ -198,8 +200,8 @@
               cx={x}
               cy={y}
               r={Math.max(2, grid.ch * 0.045)}
-              fill="rgba(255, 216, 74, 0.95)"
-              stroke="#1c1206"
+              fill="var(--color-gold)"
+              stroke="var(--color-bg)"
               stroke-width={1}
               vector-effect="non-scaling-stroke"
             />
@@ -208,8 +210,8 @@
               y={y - grid.ch * 0.22}
               text-anchor="middle"
               font-size={Math.max(9, grid.ch * 0.2)}
-              fill="#fff"
-              stroke="#1c1206"
+              fill="var(--color-text-bright)"
+              stroke="var(--color-bg)"
               stroke-width={Math.max(2, grid.ch * 0.045)}
               paint-order="stroke"
               font-weight={700}
@@ -221,7 +223,9 @@
         {/each}
       </svg>
     </div>
+    {/if}
     <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs leading-[1.4] text-muted">
+      <button type="button" class={btnGhostSm} onclick={() => (imageOpen = !imageOpen)} aria-expanded={imageOpen} disabled={busy}>{imageOpen ? tr('Скрыть скриншот', 'Hide screenshot') : tr('Показать скриншот', 'Show screenshot')}</button>
       {#if natural.w > 0}
         <span>{natural.w}×{natural.h} px</span>
       {/if}
@@ -235,14 +239,14 @@
   </div>
 
   <aside class="flex min-w-0 flex-col gap-3">
-    <div class="rounded-[13px] border border-gold/25 bg-gold/[0.09] px-3 py-2.5 text-[12.5px] leading-[1.5] text-[#f0e4c8]">
+    <div class="rounded-[13px] border border-gold/40 bg-panel-2 px-3 py-2.5 text-[12.5px] leading-[1.5] text-text">
       {tr('Двигайте ', 'Drag the ')}<b class="text-gold-soft">{tr('всю сетку', 'whole grid')}</b>{tr(
         ' по картинке: белые шестиугольники должны лечь ровно на золотые соты хайва. Номера — это номера слотов (1 — нижний левый).',
         ' by pulling the picture: the white hexagons should sit right on the golden hive cells. Numbers are slot numbers (1 — bottom-left).',
       )}
     </div>
 
-    <ul class="flex flex-col gap-1 rounded-[13px] border border-line-2 bg-white/[0.035] px-3 py-2 text-[12px] leading-[1.4] text-[#cdc1dc]">
+    <ul class="flex flex-col gap-1 rounded-[13px] border border-line-2 bg-panel-2 px-3 py-2 text-[12px] leading-[1.4] text-muted">
       <li><b class="text-gold-soft">✓</b> {tr('Войдите в просмотр хайва (Hive View)', 'Use Hive View')}</li>
       <li><b class="text-gold-soft">✓</b> {tr('Снимите все биквипы с пчёл', 'Take off all beequips')}</li>
       <li><b class="text-gold-soft">✓</b> {tr('Лучше всего — скриншот всего экрана', 'Full-screen screenshot is best')}</li>
@@ -255,7 +259,7 @@
       onclick={() => (aspectLocked = !aspectLocked)}
       class="chip self-start [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold/60 data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft"
     >
-      <span aria-hidden="true">{aspectLocked ? '🔒' : '🔓'}</span>
+      <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
       {tr('Пропорции 1 : 1.0814', 'Aspect lock 1 : 1.0814')}
     </button>
 
