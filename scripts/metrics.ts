@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 /**
- * BEFORE-rewrite baseline metrics for hive-swap.
- * Run: bun scripts/metrics.ts [--out <path>]
- * Generic across framework stacks (React/Svelte) and CSS systems.
+ * Baseline metrics for hive-swap.
+ * Run: bun scripts/metrics.ts [--compare <baselinePath>] [--out <path>]
+ * --compare prints before/after deltas to stdout without overwriting the baseline
+ * unless --out is also given. Generic across framework stacks (React/Svelte) and CSS systems.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -11,15 +12,25 @@ import type { Cell } from '../src/lib/hive';
 
 const ROOT = resolve(import.meta.dir, '..');
 const BUILD_DIR = '/tmp/opencode/hiveswap-metrics-build';
-const CODE_EXTS = new Set(['.ts', '.tsx', '.svelte', '.css', '.json']);
+const CODE_EXTS = new Set(['.ts', '.tsx', '.svelte', '.svelte.ts', '.css', '.json']);
 
-function outPath(): string {
-  const args = process.argv.slice(2);
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--out' && args[i + 1]) return resolve(ROOT, args[i + 1]);
-    if (args[i].startsWith('--out=')) return resolve(ROOT, args[i].slice('--out='.length));
+function codeExt(name: string): string {
+  return name.endsWith('.svelte.ts') ? '.svelte.ts' : extname(name);
+}
+
+const ARGS = process.argv.slice(2);
+function argValue(flag: string): string | null {
+  for (let i = 0; i < ARGS.length; i++) {
+    if (ARGS[i] === flag && ARGS[i + 1]) return ARGS[i + 1];
+    if (ARGS[i].startsWith(flag + '=')) return ARGS[i].slice(flag.length + 1);
   }
-  return join(ROOT, 'metrics', 'baseline.json');
+  return null;
+}
+
+const compareArg = argValue('--compare');
+const outArg = argValue('--out');
+function outPath(): string {
+  return outArg ? resolve(ROOT, outArg) : join(ROOT, 'metrics', 'baseline.json');
 }
 
 function errString(e: unknown): string {
@@ -132,7 +143,7 @@ const code = await section(() => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, ent.name);
       if (ent.isDirectory()) walk(p);
-      else if (ent.isFile() && CODE_EXTS.has(extname(ent.name))) {
+      else if (ent.isFile() && CODE_EXTS.has(codeExt(ent.name))) {
         const buf = readFileSync(p);
         const text = buf.toString('utf8');
         const loc = text === '' ? 0 : text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length;
@@ -145,7 +156,7 @@ const code = await section(() => {
 
   const totalsByExtension: Record<string, { files: number; loc: number; bytes: number }> = {};
   for (const f of files) {
-    const ext = extname(f.path);
+    const ext = codeExt(f.path);
     const acc = (totalsByExtension[ext] ??= { files: 0, loc: 0, bytes: 0 });
     acc.files++;
     acc.loc += f.loc;
@@ -363,9 +374,10 @@ const recognize = await section(async () => {
   const templatesPath = join(ROOT, 'src', 'data', 'templates.json');
   const fallbackPath = join(ROOT, 'src', 'data', 'fallback.json');
   const templatesRaw = readFileSync(templatesPath);
-  const fallbackRaw = readFileSync(fallbackPath);
+  const fallbackDeleted = !existsSync(fallbackPath);
+  const fallbackRaw = fallbackDeleted ? Buffer.alloc(0) : readFileSync(fallbackPath);
   const templates = JSON.parse(templatesRaw.toString('utf8')) as { bee?: string }[];
-  const fallback = JSON.parse(fallbackRaw.toString('utf8')) as { bee?: string }[];
+  const fallback = fallbackDeleted ? [] : (JSON.parse(fallbackRaw.toString('utf8')) as { bee?: string }[]);
 
   let beeIds: string[] = [];
   try {
@@ -412,6 +424,7 @@ const recognize = await section(async () => {
     gameTemplateBeesCount: gameBees.size,
     fallbackCount: fallback.length,
     fallbackBeesCount: fallbackBees.size,
+    fallbackDeleted,
     templatesBytes: templatesRaw.length,
     fallbackBytes: fallbackRaw.length,
     beeCount: beeIds.length,
@@ -429,22 +442,95 @@ const recognize = await section(async () => {
 });
 
 const data = { header, bundle, code, tests, solver, combos, natro, recognize };
-const dest = outPath();
-mkdirSync(dirname(dest), { recursive: true });
-writeFileSync(dest, JSON.stringify(data, null, 2) + '\n');
 
-const b = bundle as { rawBytes?: number; gzipBytes?: number; error?: string };
-const s = solver as { byDistinctKeyCount?: Record<string, { p95?: number; exactFalseRate?: number | null; distinctKeyCount?: number }> };
-const t = tests as { coverageAll?: { linesPct?: number | null } | null; pass?: number | null; fail?: number | null };
-const c = code as { filesOver500Lines?: { path: string; loc: number }[] };
-const worst = Object.values(s.byDistinctKeyCount ?? {}).reduce<{ k: number; p95: number } | null>(
-  (acc, v) => (v.p95 !== undefined && (!acc || v.p95 > acc.p95) ? { k: v.distinctKeyCount ?? 0, p95: v.p95 } : acc),
-  null,
-);
-console.log(
-  'baseline -> ' + dest +
-  ' | bundle ' + (b.rawBytes ?? 'ERR') + 'B raw / ' + (b.gzipBytes ?? 'ERR') + 'B gzip' +
-  ' | solver worst p95 ' + (worst ? worst.p95 + 'ms @' + worst.k + ' keys' : 'ERR') +
-  ' | coverage lines ' + (t.coverageAll?.linesPct ?? 'ERR') + '%' +
-  ' | >500LOC ' + (c.filesOver500Lines?.length ?? 'ERR'),
-);
+function fmtDelta(cur: unknown, base: unknown, unit = ''): string {
+  if (typeof cur !== 'number' || typeof base !== 'number' || !Number.isFinite(cur) || !Number.isFinite(base)) return 'n/a';
+  const d = round(cur - base, 3);
+  const p = base !== 0 ? round((d / Math.abs(base)) * 100, 1) : null;
+  const sign = d > 0 ? '+' : '';
+  return sign + d + unit + (p === null ? '' : ' (' + sign + p + '%)');
+}
+
+function fmtPair(cur: unknown, base: unknown, unit = ''): string {
+  const fmt = (v: unknown) => (typeof v === 'number' ? String(v) + unit : String(v ?? 'ERR'));
+  return fmt(base) + ' -> ' + fmt(cur) + ' [' + fmtDelta(cur, base, unit) + ']';
+}
+
+function fmtPp(cur: unknown, base: unknown): string {
+  if (typeof cur !== 'number' || typeof base !== 'number') return 'n/a';
+  const d = round(cur - base, 2);
+  return (d > 0 ? '+' : '') + d + 'pp';
+}
+
+function printCompare(base: Record<string, any>, cur: Record<string, any>): void {
+  const B = base.bundle ?? {}, b = cur.bundle ?? {};
+  const T = base.tests ?? {}, t = cur.tests ?? {};
+  const C = base.code ?? {}, c = cur.code ?? {};
+  const S = base.solver ?? {}, s = cur.solver ?? {};
+  const R = base.recognize ?? {}, r = cur.recognize ?? {};
+
+  console.log('compare: ' + compareArg + ' -> current');
+  console.log(
+    'bundle: gzip ' + fmtPair(b.gzipBytes, B.gzipBytes, 'B') +
+    ' | raw ' + fmtPair(b.rawBytes, B.rawBytes, 'B') +
+    ' | buildMs ' + fmtPair(b.buildMs, B.buildMs, 'ms'),
+  );
+  console.log(
+    'coverage: lines ' + fmtPair(t.coverageAll?.linesPct, T.coverageAll?.linesPct, '%') +
+    ' ' + fmtPp(t.coverageAll?.linesPct, T.coverageAll?.linesPct) +
+    ' | funcs ' + fmtPair(t.coverageAll?.funcsPct, T.coverageAll?.funcsPct, '%') +
+    ' ' + fmtPp(t.coverageAll?.funcsPct, T.coverageAll?.funcsPct) +
+    ' | tests ' + (t.pass ?? '?') + ' pass / ' + (t.fail ?? '?') + ' fail',
+  );
+  console.log('solver (ms, baseline -> current):');
+  const keys = [...new Set([
+    ...Object.keys(S.byDistinctKeyCount ?? {}),
+    ...Object.keys(s.byDistinctKeyCount ?? {}),
+  ])].sort((a, b) => Number(a) - Number(b));
+  for (const k of keys) {
+    const bk = S.byDistinctKeyCount?.[k] ?? {};
+    const ck = s.byDistinctKeyCount?.[k] ?? {};
+    console.log('  k=' + k + ': p95 ' + fmtPair(ck.p95, bk.p95, 'ms') + ' | max ' + fmtPair(ck.max, bk.max, 'ms'));
+  }
+  console.log('filesOver500Lines: ' + fmtPair(c.filesOver500Lines?.length, C.filesOver500Lines?.length));
+  console.log(
+    'recognize: templates ' + fmtPair(r.templatesCount, R.templatesCount) +
+    ' | distinctBeesCovered ' + fmtPair(r.distinctBeesCovered, R.distinctBeesCovered) +
+    ' | gameTemplateBeesCount ' + fmtPair(r.gameTemplateBeesCount, R.gameTemplateBeesCount) +
+    ' | beesWithoutGameTemplate ' + fmtPair(r.beesWithoutGameTemplate?.length, R.beesWithoutGameTemplate?.length) +
+    ' | fallbackCount ' + fmtPair(r.fallbackCount, R.fallbackCount) +
+    ' | fallbackDeleted ' + String(R.fallbackDeleted ?? false) + ' -> ' + String(r.fallbackDeleted ?? false) +
+    ' | beeCount ' + fmtPair(r.beeCount, R.beeCount),
+  );
+}
+
+if (compareArg) {
+  const baseline = JSON.parse(readFileSync(resolve(ROOT, compareArg), 'utf8'));
+  printCompare(baseline, data);
+  if (outArg) {
+    const dest = outPath();
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, JSON.stringify(data, null, 2) + '\n');
+    console.log('current -> ' + dest);
+  }
+} else {
+  const dest = outPath();
+  mkdirSync(dirname(dest), { recursive: true });
+  writeFileSync(dest, JSON.stringify(data, null, 2) + '\n');
+
+  const b = bundle as { rawBytes?: number; gzipBytes?: number; error?: string };
+  const s = solver as { byDistinctKeyCount?: Record<string, { p95?: number; exactFalseRate?: number | null; distinctKeyCount?: number }> };
+  const t = tests as { coverageAll?: { linesPct?: number | null } | null; pass?: number | null; fail?: number | null };
+  const c = code as { filesOver500Lines?: { path: string; loc: number }[] };
+  const worst = Object.values(s.byDistinctKeyCount ?? {}).reduce<{ k: number; p95: number } | null>(
+    (acc, v) => (v.p95 !== undefined && (!acc || v.p95 > acc.p95) ? { k: v.distinctKeyCount ?? 0, p95: v.p95 } : acc),
+    null,
+  );
+  console.log(
+    'baseline -> ' + dest +
+    ' | bundle ' + (b.rawBytes ?? 'ERR') + 'B raw / ' + (b.gzipBytes ?? 'ERR') + 'B gzip' +
+    ' | solver worst p95 ' + (worst ? worst.p95 + 'ms @' + worst.k + ' keys' : 'ERR') +
+    ' | coverage lines ' + (t.coverageAll?.linesPct ?? 'ERR') + '%' +
+    ' | >500LOC ' + (c.filesOver500Lines?.length ?? 'ERR'),
+  );
+}
