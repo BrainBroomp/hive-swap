@@ -1,0 +1,532 @@
+{
+  "header": {
+    "capturedAt": "2026-12-26T16:54:35.985Z",
+    "bunVersion": "1.4.5",
+    "gitSha": "8558507ce8378361da3fa049932941a907bf72a4"
+  },
+  "bundle": {
+    "buildMs": 284.6,
+    "outDir": "/tmp/opencode/hiveswap-metrics-build",
+    "rawBytes": 1307052,
+    "gzipBytes": 755294,
+    "styleBytes": 470923,
+    "scriptBytes": 835070,
+    "fontDataUrlBytes": 410879,
+    "imageDataUrlBytes": 380363,
+    "jsonTemplateBytes": 70,
+    "pngDataUrlCount": 70
+  },
+  "code": {
+    "totalFiles": 31,
+    "totalLoc": 18236,
+    "cssBytes": 75986,
+    "totalsByExtension": {
+      ".tsx": {
+        "files": 12,
+        "loc": 5420,
+        "bytes": 241769
+      },
+      ".ts": {
+        "files": 15,
+        "loc": 2960,
+        "bytes": 114427
+      },
+      ".json": {
+        "files": 3,
+        "loc": 5939,
+        "bytes": 226972
+      },
+      ".css": {
+        "files": 1,
+        "loc": 3917,
+        "bytes": 75986
+      }
+    },
+    "filesOver500Lines": [
+      {
+        "path": "src/App.tsx",
+        "loc": 891
+      },
+      {
+        "path": "src/components/ImportModal.tsx",
+        "loc": 1403
+      },
+      {
+        "path": "src/components/NatroModal.tsx",
+        "loc": 549
+      },
+      {
+        "path": "src/components/PlanPanel.tsx",
+        "loc": 662
+      },
+      {
+        "path": "src/data/combos.json",
+        "loc": 5937
+      },
+      {
+        "path": "src/lib/recognize.ts",
+        "loc": 912
+      },
+      {
+        "path": "src/styles.css",
+        "loc": 3917
+      }
+    ],
+    "perFile": [
+      {
+        "path": "src/App.tsx",
+        "loc": 891,
+        "bytes": 35984
+      },
+      {
+        "path": "src/components/ComboCatalog.tsx",
+        "loc": 497,
+        "bytes": 21419
+      },
+      {
+        "path": "src/components/ComboShape.tsx",
+        "loc": 66,
+        "bytes": 2132
+      },
+      {
+        "path": "src/components/HelpPage.tsx",
+        "loc": 328,
+        "bytes": 23095
+      },
+      {
+        "path": "src/components/HiveBoard.tsx",
+        "loc": 293,
+        "bytes": 11003
+      },
+      {
+        "path": "src/components/HivePanel.tsx",
+        "loc": 247,
+        "bytes": 9139
+      },
+      {
+        "path": "src/components/ImportModal.tsx",
+        "loc": 1403,
+        "bytes": 66337
+      },
+      {
+        "path": "src/components/NatroModal.tsx",
+        "loc": 549,
+        "bytes": 23997
+      },
+      {
+        "path": "src/components/PaletteDock.tsx",
+        "loc": 317,
+        "bytes": 13377
+      },
+      {
+        "path": "src/components/PlanPanel.tsx",
+        "loc": 662,
+        "bytes": 29870
+      },
+      {
+        "path": "src/data/bees.ts",
+        "loc": 66,
+        "bytes": 11841
+      },
+      {
+        "path": "src/data/combos.json",
+        "loc": 5937,
+        "bytes": 82281
+      },
+      {
+        "path": "src/data/fallback.json",
+        "loc": 1,
+        "bytes": 76671
+      },
+      {
+        "path": "src/data/templates.json",
+        "loc": 1,
+        "bytes": 68020
+      },
+      {
+        "path": "src/lib/beeAssets.ts",
+        "loc": 13,
+        "bytes": 485
+      },
+      {
+        "path": "src/lib/beeVisual.ts",
+        "loc": 38,
+        "bytes": 1343
+      },
+      {
+        "path": "src/lib/combos.test.ts",
+        "loc": 158,
+        "bytes": 7352
+      },
+      {
+        "path": "src/lib/combos.ts",
+        "loc": 447,
+        "bytes": 15305
+      },
+      {
+        "path": "src/lib/demo.ts",
+        "loc": 136,
+        "bytes": 4780
+      },
+      {
+        "path": "src/lib/hive.ts",
+        "loc": 109,
+        "bytes": 3152
+      },
+      {
+        "path": "src/lib/i18n.tsx",
+        "loc": 152,
+        "bytes": 5000
+      },
+      {
+        "path": "src/lib/natro.test.ts",
+        "loc": 124,
+        "bytes": 6892
+      },
+      {
+        "path": "src/lib/natro.ts",
+        "loc": 365,
+        "bytes": 13484
+      },
+      {
+        "path": "src/lib/recognize.ts",
+        "loc": 912,
+        "bytes": 30984
+      },
+      {
+        "path": "src/lib/solver.test.ts",
+        "loc": 145,
+        "bytes": 4915
+      },
+      {
+        "path": "src/lib/solver.ts",
+        "loc": 348,
+        "bytes": 11199
+      },
+      {
+        "path": "src/lib/storage.ts",
+        "loc": 51,
+        "bytes": 1634
+      },
+      {
+        "path": "src/lib/uiTypes.ts",
+        "loc": 47,
+        "bytes": 1023
+      },
+      {
+        "path": "src/main.tsx",
+        "loc": 15,
+        "bytes": 416
+      },
+      {
+        "path": "src/styles.css",
+        "loc": 3917,
+        "bytes": 75986
+      },
+      {
+        "path": "src/vite-env.d.ts",
+        "loc": 1,
+        "bytes": 38
+      }
+    ],
+    "counts": {
+      "useState": 57,
+      "dollarState": 0,
+      "useEffect": 22,
+      "dollarEffect": 0,
+      "tabIndex": 1,
+      "ariaLive": 2,
+      "windowConfirm": 1,
+      "confirmCall": 1,
+      "dangerouslySetInnerHTML": 0,
+      "pxInCss": 1075,
+      "tCall": 456
+    }
+  },
+  "tests": {
+    "exitCode": 0,
+    "signal": null,
+    "timedOut": false,
+    "durationMs": 1158.1,
+    "pass": 0,
+    "fail": 0,
+    "coverageAll": {
+      "funcsPct": 85.54,
+      "linesPct": 83.21
+    },
+    "tail": [
+      "bun test v1.4.5 (a7733435c)",
+      "combos.test: all checks passed (204 combos stamped, 27 demo-multiset checks)",
+      "natro.test: all checks passed",
+      "OK: basic + 500 random BFS comparisons passed; 50-cell stress worst 0.5 ms",
+      "",
+      "",
+      "src/lib/combos.test.ts:",
+      "",
+      "src/lib/natro.test.ts:",
+      "",
+      "src/lib/solver.test.ts:",
+      "-------------------|---------|---------|-------------------",
+      "File               | % Funcs | % Lines | Uncovered Line #s",
+      "-------------------|---------|---------|-------------------",
+      "All files          |   85.54 |   83.21 |",
+      " src/data/bees.ts  |  100.00 |  100.00 | ",
+      " src/lib/combos.ts |   89.29 |   89.39 | 102-103,137-138,148-149,172-184,186,441-446",
+      " src/lib/demo.ts   |  100.00 |  100.00 | ",
+      " src/lib/hive.ts   |   35.71 |   31.58 | 30-31,35-36,40-41,45-46,50-52,60-63,66-67,84-87,89-92,95-108",
+      " src/lib/natro.ts  |  100.00 |   87.04 | 88-91,93-95,109-114,118,128,163,169,207-210,223-225,231,236-237,286",
+      " src/lib/solver.ts |   88.24 |   91.27 | 206-207,225-226,236-240,336-345,347",
+      "-------------------|---------|---------|-------------------",
+      "",
+      " 0 pass",
+      " 0 fail",
+      "Ran 0 tests across 3 files. [1154.00ms]",
+      ""
+    ]
+  },
+  "solver": {
+    "trialsPerCount": 200,
+    "callCapMs": 5000,
+    "byDistinctKeyCount": {
+      "6": {
+        "distinctKeyCount": 6,
+        "distinctKeys": 6,
+        "size": 50,
+        "trials": 200,
+        "recorded": 200,
+        "timeouts": 0,
+        "mean": 0.054,
+        "p50": 0.039,
+        "p95": 0.093,
+        "max": 1.042,
+        "min": 0.028,
+        "exactFalse": 0,
+        "exactFalseRate": 0,
+        "meanSwaps": 24.3,
+        "minSwaps": 19,
+        "meanMismatched": 41.71
+      },
+      "10": {
+        "distinctKeyCount": 10,
+        "distinctKeys": 10,
+        "size": 50,
+        "trials": 200,
+        "recorded": 200,
+        "timeouts": 0,
+        "mean": 1.186,
+        "p50": 0.16,
+        "p95": 5.561,
+        "max": 24.413,
+        "min": 0.037,
+        "exactFalse": 0,
+        "exactFalseRate": 0,
+        "meanSwaps": 28.75,
+        "minSwaps": 25,
+        "meanMismatched": 44.82
+      },
+      "12": {
+        "distinctKeyCount": 12,
+        "distinctKeys": 12,
+        "size": 50,
+        "trials": 200,
+        "recorded": 200,
+        "timeouts": 0,
+        "mean": 14.025,
+        "p50": 1.355,
+        "p95": 75.873,
+        "max": 283.17,
+        "min": 0.048,
+        "exactFalse": 0,
+        "exactFalseRate": 0,
+        "meanSwaps": 30.56,
+        "minSwaps": 26,
+        "meanMismatched": 45.7
+      },
+      "16": {
+        "distinctKeyCount": 16,
+        "distinctKeys": 16,
+        "size": 50,
+        "trials": 200,
+        "recorded": 200,
+        "timeouts": 0,
+        "mean": 64.625,
+        "p50": 10.298,
+        "p95": 257.712,
+        "max": 1037.105,
+        "min": 0.142,
+        "exactFalse": 3,
+        "exactFalseRate": 0.015,
+        "meanSwaps": 33.26,
+        "minSwaps": 29,
+        "meanMismatched": 46.7
+      },
+      "20": {
+        "distinctKeyCount": 20,
+        "distinctKeys": 20,
+        "size": 50,
+        "trials": 200,
+        "recorded": 200,
+        "timeouts": 0,
+        "mean": 34.94,
+        "p50": 9.9,
+        "p95": 185.11,
+        "max": 491.733,
+        "min": 0.127,
+        "exactFalse": 0,
+        "exactFalseRate": 0,
+        "meanSwaps": 35.41,
+        "minSwaps": 31,
+        "meanMismatched": 47.48
+      },
+      "25": {
+        "distinctKeyCount": 25,
+        "distinctKeys": 25,
+        "size": 50,
+        "trials": 200,
+        "recorded": 200,
+        "timeouts": 0,
+        "mean": 6.488,
+        "p50": 3,
+        "p95": 21.375,
+        "max": 68.162,
+        "min": 0.125,
+        "exactFalse": 0,
+        "exactFalseRate": 0,
+        "meanSwaps": 37.7,
+        "minSwaps": 33,
+        "meanMismatched": 47.96
+      },
+      "50": {
+        "distinctKeyCount": 50,
+        "distinctKeys": 50,
+        "size": 50,
+        "trials": 200,
+        "recorded": 200,
+        "timeouts": 0,
+        "mean": 0.061,
+        "p50": 0.043,
+        "p95": 0.07,
+        "max": 2.383,
+        "min": 0.035,
+        "exactFalse": 0,
+        "exactFalseRate": 0,
+        "meanSwaps": 45.44,
+        "minSwaps": 39,
+        "meanMismatched": 48.92
+      }
+    }
+  },
+  "combos": {
+    "calls": 200,
+    "ops": {
+      "findActiveCombos(demo.current, 50)": {
+        "calls": 200,
+        "mean": 0.108,
+        "p50": 0.095,
+        "p95": 0.154,
+        "max": 0.28,
+        "min": 0.063,
+        "resultSize": 0
+      },
+      "comboAvailability(COMBOS[0], demo.current, 50)": {
+        "calls": 200,
+        "mean": 0.004,
+        "p50": 0.002,
+        "p95": 0.008,
+        "max": 0.157,
+        "min": 0.002,
+        "resultSize": null
+      }
+    }
+  },
+  "natro": {
+    "cases": {
+      "typicalNatroJson": {
+        "label": "typical natro json",
+        "inputBytes": 53,
+        "ms": 0.346,
+        "ok": true,
+        "format": "natro-json",
+        "error": null,
+        "total": 16,
+        "expectedTotal": 16,
+        "totalMatchesExpected": true
+      },
+      "jsonArray20k": {
+        "label": "20k-entry JSON array",
+        "inputBytes": 849476,
+        "ms": 5.665,
+        "ok": true,
+        "format": "json",
+        "error": null,
+        "total": 20000,
+        "expectedTotal": 20000,
+        "totalMatchesExpected": true
+      },
+      "textList50": {
+        "label": "50-line text list",
+        "inputBytes": 488,
+        "ms": 0.284,
+        "ok": true,
+        "format": "text",
+        "error": null,
+        "total": 99,
+        "expectedTotal": 99,
+        "totalMatchesExpected": true
+      }
+    }
+  },
+  "recognize": {
+    "templatesCount": 24,
+    "distinctBeesCovered": 46,
+    "gameTemplateBeesCount": 14,
+    "fallbackCount": 46,
+    "fallbackBeesCount": 46,
+    "templatesBytes": 68020,
+    "fallbackBytes": 76671,
+    "beeCount": 46,
+    "beesWithoutGameTemplate": [
+      "Baby",
+      "Brave",
+      "Bucko",
+      "Buoyant",
+      "Carpenter",
+      "Cobalt",
+      "Commander",
+      "Cool",
+      "Crimson",
+      "Demo",
+      "Demon",
+      "Diamond",
+      "Exhausted",
+      "Festive",
+      "Fire",
+      "Frosty",
+      "Fuzzy",
+      "Gummy",
+      "Lion",
+      "Looker",
+      "Ninja",
+      "Puppy",
+      "Rad",
+      "Rage",
+      "Rascal",
+      "Shocked",
+      "Shy",
+      "Spicy",
+      "Stubborn",
+      "Tabby",
+      "Vicious",
+      "Windy"
+    ],
+    "analyticOps": {
+      "SHIFT_FRACTIONS": 7,
+      "EDGE_SHIFTS": 3,
+      "gameTemplates": 24,
+      "shapeTemplates": 46,
+      "shiftGridSize": 49,
+      "patches": 58,
+      "templatesPerCellOps": 5701632
+    }
+  }
+}
