@@ -545,7 +545,7 @@
                 `Recognizing bees… ${progressPct}%`,
               )}
             </div>
-            <div class="h-[7px] overflow-hidden rounded-full bg-white/[0.08]">
+            <div class="h-[7px] overflow-hidden rounded-full bg-panel-3">
               <div
                 class="h-full rounded-full bg-gold transition-[width] duration-150"
                 style="width:{progressPct}%"

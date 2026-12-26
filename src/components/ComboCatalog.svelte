@@ -679,8 +679,8 @@
                 onclick={() => onApply(c.code)}
                 title={fits
                   ? tr(
-                      "Собрать фигуру в целевом хайве (выгодное размещение подберётся автоматически)",
-                      "Stamp the shape into the target hive (the best placement is picked automatically)",
+                      "Собрать фигуру в целевом хайве (размещение подберётся автоматически)",
+                      "Stamp the shape into the target hive (a placement is picked automatically)",
                     )
                   : tr(
                       "Фигура не помещается в хайв на " + size + " слотов",
