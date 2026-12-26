@@ -18,6 +18,7 @@
     canUndo: boolean;
     canCopyFromCurrent: boolean;
     hint?: SwapHint | null;
+    boardMaxScale?: number;
     possibleCombosCount?: number;
     onShowPossibleCombos?: () => void;
     onUndo: () => void;
@@ -48,6 +49,7 @@
     canUndo,
     canCopyFromCurrent,
     hint = null,
+    boardMaxScale = 1,
     possibleCombosCount = 0,
     onShowPossibleCombos,
     onUndo,
@@ -85,7 +87,7 @@
 </script>
 
 <section
-  class="kraft-card relative min-w-0 scroll-mt-[86px] p-3 pb-3 {accent === 'current' ? '-rotate-[0.4deg]' : 'rotate-[0.4deg]'}"
+  class="kraft-card relative min-w-0 scroll-mt-[86px] p-3 pb-3 {accent === 'current' ? '-rotate-[0.4deg] xl:[grid-area:current]' : 'rotate-[0.4deg] xl:[grid-area:target]'}"
   id="{id}-hive-card"
   aria-label={title}
 >
@@ -214,6 +216,7 @@
       combos={activeCombos}
       interactive
       bind:selected={selectedIdx}
+      maxScale={boardMaxScale}
       {hint}
       {onCellClick}
       {onCellContextMenu}
@@ -226,32 +229,25 @@
     />
   </div>
 
-  <div class="mt-1 mb-[9px] text-center text-[11.5px] leading-[1.35] text-paper-ink-soft">
-    {tr(
-      'Клик — поставить кисть · ПКМ — стереть · перетащите пчёлку на другую ячейку, чтобы поменять местами',
-      'Click — paint with brush · RMB — erase · drag a bee onto another cell to swap them',
-    )}
-  </div>
-
-  <footer class="mt-2.5 border-t border-paper-ink/20 pt-2.5 flex flex-col gap-[7px]">
+  <footer class="mt-2 border-t border-paper-ink/20 pt-2 flex flex-col gap-1.5">
     {#if activeCombos.length === 0}
       <div class="flex items-center gap-2 text-[12.5px] text-paper-ink-soft">
         <span class="size-2 rounded-full border border-paper-ink/40 bg-paper-2/70"></span>
         {t('hive.noActiveCombos')}
       </div>
     {:else}
-      <div class="font-hand text-[20px] font-semibold leading-none text-paper-ink-soft tabular-nums">
+      <div class="font-hand text-[17px] font-semibold leading-none text-paper-ink-soft tabular-nums">
         {tr(`Активные комбо · ${activeCombos.length}`, `Active combos · ${activeCombos.length}`)}
       </div>
       <div class="flex flex-wrap gap-1.5">
         {#each activeCombos as c (c.code)}
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-[8px] border border-paper-ink/35 bg-paper-2/80 px-2 py-1 text-[12px] font-bold text-paper-ink shadow-[0_1px_0_rgba(51,36,26,0.25)] hover:border-marker-pink/70 min-h-11 md:min-h-7"
+            class="inline-flex items-center gap-1 rounded-[7px] border border-paper-ink/35 bg-paper-2/80 px-1.5 py-0.5 text-[11.5px] font-bold text-paper-ink shadow-[0_1px_0_rgba(51,36,26,0.25)] hover:border-marker-pink/70 min-h-11 md:min-h-6"
             onclick={() => onOpenCombo(c.code)}
             title="{c.combo.name} ({c.code}) — {c.combo.effect.join('; ')}"
           >
-            <span class="size-[9px] rounded-full" style:background={c.color}></span>
+            <span class="size-[7px] rounded-full" style:background={c.color}></span>
             <span>{c.combo.name}</span>
           </button>
         {/each}
