@@ -1,5 +1,5 @@
 import type { Cell } from "./hive";
-import { EMPTY_KEY, cellKey, cloneCells } from "./hive";
+import { EMPTY_KEY, cellKey, cloneCell } from "./hive";
 
 export interface SwapStep {
   /** 0-based cell indices. */
@@ -812,7 +812,7 @@ export function applySwaps(
   swaps: SwapStep[],
   upTo = swaps.length,
 ): Cell[] {
-  const out = cloneCells(cells);
+  const out = cells.map(cloneCell);
   const n = Math.min(upTo, swaps.length);
   for (let i = 0; i < n; i++) {
     const { a, b } = swaps[i];
@@ -825,8 +825,8 @@ export function applySwaps(
 
 /** State of the hive after each swap: states[k] = current after k swaps. */
 export function simulateStates(cells: Cell[], swaps: SwapStep[]): Cell[][] {
-  const states: Cell[][] = [cloneCells(cells)];
-  let cur = cloneCells(cells);
+  const states: Cell[][] = [cells.map(cloneCell)];
+  let cur = cells.map(cloneCell);
   for (const { a, b } of swaps) {
     const next = cur.slice();
     const tmp = next[a];
