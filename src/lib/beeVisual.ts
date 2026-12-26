@@ -10,7 +10,11 @@ export const RARITY_COLOR: Record<Rarity, string> = {
   Event: '#2dd4bf',
 };
 
-/** Cell background for a bee: event = mint, blue = lilac, red = coral, colorless = honey. */
+/**
+ * Planner UI cell background for a bee: event = mint, blue = lilac, red = coral, colorless = honey.
+ * UI-only legend — NOT the in-game hive box colour truth. Recognition uses measured template
+ * colours instead; see src/data/templates.NOTICE.txt for the empirical taxonomy verdict.
+ */
 export function cellBackground(beeId: string): string {
   const bee = BEE_BY_ID[beeId];
   if (!bee) return 'linear-gradient(160deg,#ffe78f,#ffd257)';
@@ -31,8 +35,19 @@ export const MUTATION_COLORS: Record<string, string> = {
   'Ability Rate': '#14b8a6',
 };
 
-export function beeLabel(beeId: string | null | undefined): string {
-  if (!beeId) return 'Пусто';
-  const b = BEE_BY_ID[beeId];
-  return b ? `${b.ru} (${b.id})` : beeId;
-}
+/**
+ * In-game level-number colours per mutation, keyed by MUTATION_GROUPS ids.
+ * Source: Bee Swarm Simulator Wiki, "Mutation" (https://beeswarmsimulatorwiki.com/wiki/Mutation).
+ * Used for recognizer mutation hints (level-number colour in hive screenshots);
+ * distinct from MUTATION_COLORS, the planner's app badge palette.
+ */
+export const GAME_MUTATION_COLORS: Record<string, string> = {
+  'Convert Rate': '#feca41',
+  Attack: '#e83a36',
+  'Gather Amount': '#ceff80',
+  Energy: '#ac8c58',
+  'Instant Conversion': '#f3fe1e',
+  Movespeed: '#4fb8f0',
+  'Critical Chance': '#47cf72',
+  'Ability Rate': '#b8a5ed',
+};
