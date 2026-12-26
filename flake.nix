@@ -1,5 +1,5 @@
 {
-  description = "HiveSwap dev shell — Bun 1.5.0";
+  description = "HiveSwap dev shell — Bun 1.5.0 + Python/Pillow";
   inputs = { nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable"; };
   outputs = { self, nixpkgs }:
     let
@@ -24,7 +24,15 @@
     in {
       packages = forAllSystems (system: let pkgs = nixpkgs.legacyPackages.${system}; in { bun = bun150 pkgs; default = bun150 pkgs; });
       devShells = forAllSystems (system: let pkgs = nixpkgs.legacyPackages.${system}; in {
-        default = pkgs.mkShell { packages = [ (bun150 pkgs) ]; };
+        default = pkgs.mkShell {
+          packages = [
+            (bun150 pkgs)
+            (pkgs.python3.withPackages (ps: [ ps.pillow ]))
+          ];
+          shellHook = ''
+            echo "bun $(bun --version) | python $(python3 --version) | Pillow $(python3 -c 'import PIL; print(PIL.__version__)')"
+          '';
+        };
       });
     };
 }
