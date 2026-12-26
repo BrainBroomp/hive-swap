@@ -1,5 +1,4 @@
 import templatesJson from '../data/templates.json';
-import { cellCenter } from './hive';
 import type { Cell } from './hive';
 import {
   COLOR_MID,
@@ -11,6 +10,7 @@ import {
   colorCheckForBeeCore,
   defaultGrid,
   isGold,
+  recognizeCellsCore,
   recognizePatchCore,
   summarizeRecognition as summarizeRecognitionCore,
 } from './recognizeCore';
@@ -29,6 +29,7 @@ import type {
 export {
   COLOR_MID,
   COLOR_OK,
+  recognizeCellsCore,
   clampGrid,
   colorCheckBucket,
   defaultGrid,
@@ -127,11 +128,13 @@ export async function recognizeGrid(
   onProgress?: (done: number, total: number) => void,
 ): Promise<RecognitionOutcome> {
   await ensureRecognizerLoaded();
-  const rows = Math.round(size / 5);
+  // Hive-wide inference (score matrix, masked rescoring, EM prior, cluster tying)
+  // runs in the pure core; yield once so the UI can paint before the heavy pass.
+  await new Promise((r) => setTimeout(r, 0));
+  const coreRecs = recognizeCellsCore(rgbaFromImage(img), grid, size, gameTemplates);
   const recs: (CellRecognition | null)[] = new Array(50).fill(null);
   for (let idx = 0; idx < size; idx++) {
-    const { x, y } = cellCenter(idx, rows, grid);
-    recs[idx] = recognizeCell(img, x, y, grid.ch);
+    recs[idx] = coreRecs[idx];
     if (onProgress) onProgress(idx + 1, size);
     if (idx % 3 === 2) await new Promise((r) => setTimeout(r, 0));
   }

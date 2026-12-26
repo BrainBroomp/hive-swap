@@ -5,7 +5,13 @@
  * host that can produce pixels.
  */
 
+import { BEES } from '../data/bees';
+import { cellCenter, hexPoints } from './hive';
 import type { Cell } from './hive';
+
+/** Canonical 46-bee ids, in the order used by score vectors. */
+export const BEE_IDS: readonly string[] = BEES.map((b) => b.id);
+const BEE_INDEX = new Map<string, number>(BEE_IDS.map((id, i) => [id, i]));
 
 export const N = 32;
 const NPIX = N * N;
@@ -43,6 +49,8 @@ export interface PatchDesc {
 export interface GameTemplate extends PatchDesc {
   bee: string;
   src: number;
+  /** Decoded 32x32 RGBA patch, kept for masked residual rescoring. */
+  rgba?: Uint8ClampedArray;
 }
 
 export interface Suggestion {
@@ -62,6 +70,19 @@ export interface CellRecognition {
   colorSim?: number;
   /** True when the cell looks like an empty (solid-fill) hive slot. */
   empty?: boolean;
+  /**
+   * Score vector aligned to BEE_IDS (BEES order, 46 entries).
+   * Evaluated (top-PRUNE_TOP_K) bees carry the full shift-searched score;
+   * pruned bees carry a conservative cheap box/inner-histogram score
+   * (0.5 * (boxSim + innerHist) - 0.05, mapped onto the full-score scale).
+   */
+  scores?: Float64Array;
+  /** Probability of a gifted gold hex ring, 0..1 (hive-wide inference). */
+  giftedProb?: number;
+  /** Probability that the lower-left digit is a mutation, 0..1. */
+  mutationProb?: number;
+  /** Nearest mutation group by hue and its confidence, when likely mutated. */
+  mutationHint?: { group: string; confidence: number };
 }
 
 /** Colour-check thresholds: >= OK means matching, < MID means clearly different. */
@@ -312,7 +333,7 @@ export function samplePatch(
 }
 
 export function buildTemplatesFromPatches(patches: TemplatePatch[]): GameTemplate[] {
-  return patches.map((p) => ({ bee: p.bee, src: p.src, ...descriptorFromRgba(p.rgba) }));
+  return patches.map((p) => ({ bee: p.bee, src: p.src, rgba: p.rgba, ...descriptorFromRgba(p.rgba) }));
 }
 
 // --------------------------------------------------------------- scoring
@@ -321,9 +342,30 @@ const W_RGB = 0.6;
 const W_EDGE = 0.26;
 const W_COLOR = 0.14;
 /** A template must beat the runner-up by this margin to count as confident. */
-const OK_SCORE = 0.68;
-const OK_MARGIN = 0.035;
+export const OK_SCORE = 0.68;
+export const OK_MARGIN = 0.035;
 const MIN_SCORE = 0.4;
+/** Hive-wide EM: score adjustment = score + LAMBDA_EM * log(pi[b]).
+ *  log(pi) is roughly -1..-4 for 46 bees, so 0.06 shifts scores by a few
+ *  hundredths (small relative to the 0..1 score scale, enough to break ties
+ *  toward frequent bees without overriding a clear visual match). */
+export const LAMBDA_EM = 0.06;
+/** Final hive-wide status thresholds, applied to the EM-adjusted top-1 score.
+ *  A uniform prior contributes LAMBDA_EM*log(1/46) ~= -0.23 to every bee, so
+ *  the raw OK_SCORE / MIN_SCORE thresholds are offset by that same constant to
+ *  preserve the original confidence semantics. */
+export const EM_OK_SCORE = OK_SCORE + LAMBDA_EM * Math.log(1 / 46);
+export const EM_OK_MARGIN = OK_MARGIN;
+const EM_MIN_SCORE = MIN_SCORE + LAMBDA_EM * Math.log(1 / 46);
+const EM_ALPHA = 0.5;
+const EM_ROUNDS = 3;
+const EM_TEMP = 0.04;
+/** Cosine threshold for visual cluster tying (identical/near-identical cells). */
+export const CLUSTER_COS_MIN = 0.92;
+/** Masked rescoring: weight of the full score vs the outlier-masked NCC. */
+const MASKED_FULL_W = 0.7;
+const MASKED_WORST_FRAC = 0.3;
+const MASKED_MAX_FRAC = 0.45;
 
 function histIntersection(a: Float32Array, b: Float32Array): number {
   let hue = 0;
@@ -475,14 +517,24 @@ export function recognizePatchCore(
   const empty = isPatchEmpty(emptyMetricsFromRgba(centerRgba, center));
 
   // Cheap pre-filter: box colour + inner icon histogram from the centre crop.
-  const ranked = templates
-    .map((tpl) => ({
-      tpl,
-      cheap: boxColorSimilarity(center, tpl) + innerHistIntersection(center.innerHist, tpl.innerHist),
-    }))
+  // Keep the cheap score for ALL 46 bees so hive-wide inference has a full
+  // score matrix; only the top PRUNE_TOP_K bees get the expensive shift search.
+  const cheap = new Float64Array(BEE_IDS.length);
+  const rankedScored = templates.map((tpl) => {
+    const c = boxColorSimilarity(center, tpl) + innerHistIntersection(center.innerHist, tpl.innerHist);
+    const bi = BEE_INDEX.get(tpl.bee);
+    if (bi !== undefined && c > cheap[bi]) cheap[bi] = c;
+    return { tpl, cheap: c };
+  });
+  const ranked = rankedScored
     .sort((a, b) => b.cheap - a.cheap)
     .slice(0, PRUNE_TOP_K)
     .map((x) => x.tpl);
+
+  const scores = new Float64Array(BEE_IDS.length);
+  // 0.5 * (boxSim + innerHist) - 0.05 maps the 0..2 cheap sum onto the 0..1
+  // full-score scale and keeps pruned bees conservative (below a real match).
+  for (let b = 0; b < BEE_IDS.length; b++) scores[b] = 0.5 * cheap[b] - 0.05;
 
   const gameScores = new Map<string, number>();
   const gameColor = new Map<string, number>();
@@ -527,16 +579,20 @@ export function recognizePatchCore(
   }
 
   const all: Suggestion[] = [];
-  for (const [bee, g] of gameScores) all.push({ bee, score: g, source: 'game', colorSim: gameColor.get(bee) });
+  for (const [bee, g] of gameScores) {
+    const bi = BEE_INDEX.get(bee);
+    if (bi !== undefined) scores[bi] = g;
+    all.push({ bee, score: g, source: 'game', colorSim: gameColor.get(bee) });
+  }
   all.sort((a, b) => b.score - a.score);
   const top = all.slice(0, 4);
   const best = top[0];
   const second = top[1];
   if (empty && (!best || best.score < PALE_BEE_SCORE_MIN)) {
-    return { bee: null, score: best?.score ?? 0, status: 'empty', top: top.slice(0, 3), empty: true };
+    return { bee: null, score: best?.score ?? 0, status: 'empty', top: top.slice(0, 3), empty: true, scores };
   }
   if (!best || best.score < MIN_SCORE) {
-    return { bee: null, score: best?.score ?? 0, status: 'none', top: top.slice(0, 3), empty: false };
+    return { bee: null, score: best?.score ?? 0, status: 'none', top: top.slice(0, 3), empty: false, scores };
   }
   const ok = best.score >= OK_SCORE && (!second || best.score - second.score >= OK_MARGIN);
   return {
@@ -546,7 +602,149 @@ export function recognizePatchCore(
     top: top.slice(0, 3),
     colorSim: gameColor.get(best.bee),
     empty: false,
+    scores,
   };
+}
+
+/**
+ * Outlier-masked RGB + edge NCC between a 32x32 patch and a template patch.
+ * Residuals are the per-pixel L1 RGB difference; the worst MASKED_WORST_FRAC
+ * pixels (occlusions, beequips, mutation digits) are excluded from a second
+ * mean-centered NCC. Returns null when masking is degenerate or too large.
+ */
+export function maskedNcc(
+  patchRgba: Uint8ClampedArray | Uint8Array,
+  tplRgba: Uint8ClampedArray | Uint8Array,
+): { score: number; maskedFrac: number } | null {
+  const res = new Float64Array(NPIX);
+  for (let i = 0; i < NPIX; i++) {
+    const o = i * 4;
+    res[i] =
+      Math.abs(patchRgba[o] - tplRgba[o]) +
+      Math.abs(patchRgba[o + 1] - tplRgba[o + 1]) +
+      Math.abs(patchRgba[o + 2] - tplRgba[o + 2]);
+  }
+  const sorted = Float64Array.from(res).sort();
+  const thr = sorted[Math.floor(NPIX * (1 - MASKED_WORST_FRAC))];
+  const mask = new Uint8Array(NPIX);
+  let masked = 0;
+  for (let i = 0; i < NPIX; i++) {
+    if (res[i] > thr) {
+      mask[i] = 1;
+      masked++;
+    }
+  }
+  const maskedFrac = masked / NPIX;
+  if (maskedFrac < 0.05 || maskedFrac > MASKED_MAX_FRAC) return null;
+
+  let pr = 0, pg = 0, pb = 0, tr = 0, tg = 0, tb = 0;
+  const gp = new Float32Array(NPIX);
+  const gt = new Float32Array(NPIX);
+  for (let i = 0; i < NPIX; i++) {
+    const o = i * 4;
+    gp[i] = (0.299 * patchRgba[o] + 0.587 * patchRgba[o + 1] + 0.114 * patchRgba[o + 2]) / 255;
+    gt[i] = (0.299 * tplRgba[o] + 0.587 * tplRgba[o + 1] + 0.114 * tplRgba[o + 2]) / 255;
+    if (!mask[i]) {
+      pr += patchRgba[o] / 255; pg += patchRgba[o + 1] / 255; pb += patchRgba[o + 2] / 255;
+      tr += tplRgba[o] / 255; tg += tplRgba[o + 1] / 255; tb += tplRgba[o + 2] / 255;
+    }
+  }
+  const cnt = NPIX - masked;
+  const pm = [pr / cnt, pg / cnt, pb / cnt];
+  const tm = [tr / cnt, tg / cnt, tb / cnt];
+  let num = 0, np = 0, nt = 0;
+  for (let i = 0; i < NPIX; i++) {
+    if (mask[i]) continue;
+    const o = i * 4;
+    const a0 = patchRgba[o] / 255 - pm[0], a1 = patchRgba[o + 1] / 255 - pm[1], a2 = patchRgba[o + 2] / 255 - pm[2];
+    const b0 = tplRgba[o] / 255 - tm[0], b1 = tplRgba[o + 1] / 255 - tm[1], b2 = tplRgba[o + 2] / 255 - tm[2];
+    num += a0 * b0 + a1 * b1 + a2 * b2;
+    np += a0 * a0 + a1 * a1 + a2 * a2;
+    nt += b0 * b0 + b1 * b1 + b2 * b2;
+  }
+  const rgb = num / (Math.sqrt(np * nt) || 1);
+
+  // Sobel magnitudes on the full patches, mean-centred and normalized over
+  // unmasked pixels only (masked pixels contribute neither mean nor norm).
+  const magP = new Float32Array(NPIX);
+  const magT = new Float32Array(NPIX);
+  for (let y = 1; y < N - 1; y++) {
+    for (let x = 1; x < N - 1; x++) {
+      const i = y * N + x;
+      const gxP = -gp[i - N - 1] - 2 * gp[i - 1] - gp[i + N - 1] + gp[i - N + 1] + 2 * gp[i + 1] + gp[i + N + 1];
+      const gyP = -gp[i - N - 1] - 2 * gp[i - N] - gp[i - N + 1] + gp[i + N - 1] + 2 * gp[i + N] + gp[i + N + 1];
+      const gxT = -gt[i - N - 1] - 2 * gt[i - 1] - gt[i + N - 1] + gt[i - N + 1] + 2 * gt[i + 1] + gt[i + N + 1];
+      const gyT = -gt[i - N - 1] - 2 * gt[i - N] - gt[i - N + 1] + gt[i + N - 1] + 2 * gt[i + N] + gt[i + N + 1];
+      magP[i] = Math.hypot(gxP, gyP);
+      magT[i] = Math.hypot(gxT, gyT);
+    }
+  }
+  let mp = 0, mt = 0;
+  for (let i = 0; i < NPIX; i++) if (!mask[i]) { mp += magP[i]; mt += magT[i]; }
+  mp /= cnt; mt /= cnt;
+  let en = 0, ep = 0, et = 0;
+  for (let i = 0; i < NPIX; i++) {
+    if (mask[i]) continue;
+    const a = magP[i] - mp, b = magT[i] - mt;
+    en += a * b; ep += a * a; et += b * b;
+  }
+  const edge = en / (Math.sqrt(ep * et) || 1);
+  return { score: (W_RGB * rgb + W_EDGE * edge) / (W_RGB + W_EDGE), maskedFrac };
+}
+
+/** Best (coarse + fine) shift of a single bee's templates, with RGBA patches. */
+function bestShiftForBee(
+  img: RgbaImage,
+  cx: number,
+  cy: number,
+  ch: number,
+  bee: string,
+  templates: GameTemplate[],
+): { fx: number; fy: number; patchRgba: Uint8ClampedArray; tplRgba: Uint8ClampedArray } | null {
+  const tpls = templates.filter((t) => t.bee === bee && t.rgba);
+  if (!tpls.length) return null;
+  let best: { fx: number; fy: number; patchRgba: Uint8ClampedArray; tplRgba: Uint8ClampedArray; score: number } | null = null;
+  const evalShift = (fx: number, fy: number): void => {
+    const patchRgba = samplePatch(img, cx, cy, ch, fx, fy);
+    const p = descriptorFromRgba(patchRgba);
+    for (const tpl of tpls) {
+      const s =
+        W_RGB * dot(p.rgb, tpl.rgb, NPIX * 3) +
+        W_EDGE * dot(p.edge, tpl.edge, NPIX) +
+        W_COLOR * colorSimilarity(p, tpl);
+      if (!best || s > best.score) best = { fx, fy, patchRgba, tplRgba: tpl.rgba!, score: s };
+    }
+  };
+  for (const fy of COARSE_SHIFTS) for (const fx of COARSE_SHIFTS) evalShift(fx, fy);
+  const base = best!;
+  for (const dy of FINE_OFFSETS) for (const dx of FINE_OFFSETS) evalShift(base.fx + dx, base.fy + dy);
+  return best;
+}
+
+/** Masked rescoring of the top-3 bees per cell; writes blended scores back. */
+function maskedRescoreTop3(
+  rec: CellRecognition,
+  scores: Float64Array,
+  img: RgbaImage,
+  cx: number,
+  cy: number,
+  ch: number,
+  templates: GameTemplate[],
+): void {
+  for (const s of rec.top.slice(0, 3)) {
+    const bi = BEE_INDEX.get(s.bee);
+    if (bi === undefined) continue;
+    const shift = bestShiftForBee(img, cx, cy, ch, s.bee, templates);
+    if (!shift) continue;
+    const m = maskedNcc(shift.patchRgba, shift.tplRgba);
+    if (!m) continue;
+    scores[bi] = MASKED_FULL_W * scores[bi] + (1 - MASKED_FULL_W) * m.score;
+    s.score = scores[bi];
+  }
+  if (rec.bee) {
+    const bi = BEE_INDEX.get(rec.bee);
+    if (bi !== undefined) rec.score = scores[bi];
+  }
 }
 
 export function colorCheckBucket(beeSim: number, boxSim: number): ColorBucket {
@@ -615,6 +813,169 @@ export function colorCheckForBeeCore(
   };
 }
 
+// --------------------------------------------------------------- hive-wide inference
+
+/** Concatenated 0.7*RGB + 0.3*edge descriptor, L2-normalized, for cluster tying. */
+function clusterVector(d: PatchDesc): Float32Array {
+  const v = new Float32Array(NPIX * 4);
+  for (let i = 0; i < NPIX * 3; i++) v[i] = 0.7 * d.rgb[i];
+  for (let i = 0; i < NPIX; i++) v[NPIX * 3 + i] = 0.3 * d.edge[i];
+  let norm = 0;
+  for (let i = 0; i < v.length; i++) norm += v[i] * v[i];
+  norm = Math.sqrt(norm) || 1;
+  for (let i = 0; i < v.length; i++) v[i] /= norm;
+  return v;
+}
+
+/**
+ * Recognizes all cells of a hive with hive-wide inference:
+ *  1. per-cell score matrix over all 46 bees (cheap score for pruned bees,
+ *     full shift-searched score for evaluated bees);
+ *  2. outlier-masked RGB+edge rescoring of each cell's top-3 bees;
+ *  3. 3 rounds of EM with a smoothed frequency prior pi (alpha=0.5) and
+ *     adjusted = score + LAMBDA_EM * log(pi[b]);
+ *  4. conservative visual cluster tying: cells with descriptor cosine > 0.92
+ *     are unioned; a 'check' cell in a cluster with an 'ok' anchor adopts the
+ *     anchor bee if it is already in the cell's top-3 (status stays 'check').
+ * Fully deterministic (no RNG).
+ */
+export function recognizeCellsCore(
+  img: RgbaImage,
+  grid: GridParams,
+  size: number,
+  templates: GameTemplate[],
+): CellRecognition[] {
+  const rows = Math.round(size / 5);
+  const recs: CellRecognition[] = new Array(size);
+  const scores: Float64Array[] = new Array(size);
+  const centers: { x: number; y: number }[] = new Array(size);
+  const vectors: (Float32Array | null)[] = new Array(size).fill(null);
+
+  for (let i = 0; i < size; i++) {
+    const { x, y } = cellCenter(i, rows, grid);
+    centers[i] = { x, y };
+    const r = recognizePatchCore(img, x, y, grid.ch, templates);
+    const sc = r.scores ? Float64Array.from(r.scores) : new Float64Array(BEE_IDS.length).fill(-1);
+    scores[i] = sc;
+    recs[i] = r;
+    if (r.status !== 'empty' && !r.empty) {
+      maskedRescoreTop3(r, sc, img, x, y, grid.ch, templates);
+      vectors[i] = clusterVector(descriptorFromRgba(samplePatch(img, x, y, grid.ch, 0, 0)));
+    }
+  }
+
+  // --- EM frequency prior -------------------------------------------------
+  const nb = BEE_IDS.length;
+  const counts = new Float64Array(nb);
+  let labeled = 0;
+  for (const r of recs) {
+    if (r.status === 'empty' || r.empty || !r.bee) continue;
+    const bi = BEE_INDEX.get(r.bee);
+    if (bi !== undefined) { counts[bi] += 1; labeled++; }
+  }
+  const prior = (c: Float64Array, total: number): Float64Array => {
+    const p = new Float64Array(nb);
+    for (let b = 0; b < nb; b++) p[b] = (c[b] + EM_ALPHA) / (total + EM_ALPHA * nb);
+    return p;
+  };
+  let pi = prior(counts, labeled);
+  const adjusted: Float64Array[] = new Array(size);
+  for (let round = 0; round < EM_ROUNDS; round++) {
+    const soft = new Float64Array(nb);
+    for (let i = 0; i < size; i++) {
+      const adj = new Float64Array(nb);
+      if (recs[i].status === 'empty' || recs[i].empty) {
+        adjusted[i] = adj;
+        continue;
+      }
+      let max = -Infinity;
+      for (let b = 0; b < nb; b++) {
+        adj[b] = scores[i][b] + LAMBDA_EM * Math.log(pi[b]);
+        if (adj[b] > max) max = adj[b];
+      }
+      adjusted[i] = adj;
+      // Soft posterior counts (temperature EM_TEMP) keep near-ties informative.
+      for (let b = 0; b < nb; b++) soft[b] += Math.exp((adj[b] - max) / EM_TEMP);
+    }
+    let softTotal = 0;
+    for (let b = 0; b < nb; b++) softTotal += soft[b];
+    pi = prior(soft, softTotal);
+  }
+
+  // Final adjusted top-1 / status, preserving colourSim from the raw match.
+  for (let i = 0; i < size; i++) {
+    const r = recs[i];
+    if (r.status === 'empty' || r.empty) continue;
+    const adj = adjusted[i];
+    let b1 = -1, b2 = -1;
+    for (let b = 0; b < nb; b++) {
+      if (b1 < 0 || adj[b] > adj[b1]) { b2 = b1; b1 = b; }
+      else if (b2 < 0 || adj[b] > adj[b2]) b2 = b;
+    }
+    const s1 = b1 >= 0 ? adj[b1] : 0;
+    const s2 = b2 >= 0 ? adj[b2] : 0;
+    const colorByBee = new Map<string, number | undefined>();
+    for (const t of r.top) colorByBee.set(t.bee, t.colorSim);
+    const order = Array.from({ length: nb }, (_, b) => b).sort((a, b) => adj[a] - adj[b]);
+    r.top = order.slice(-3).reverse().map((b) => ({
+      bee: BEE_IDS[b],
+      score: adj[b],
+      source: 'game' as const,
+      colorSim: colorByBee.get(BEE_IDS[b]),
+    }));
+    r.score = s1;
+    r.bee = s1 >= EM_MIN_SCORE && b1 >= 0 ? BEE_IDS[b1] : null;
+    r.status = s1 < EM_MIN_SCORE ? 'none' : (s1 >= EM_OK_SCORE && s1 - s2 >= EM_OK_MARGIN ? 'ok' : 'check');
+    r.colorSim = r.bee ? colorByBee.get(r.bee) : undefined;
+    r.empty = false;
+    r.scores = adj;
+  }
+
+  // --- Visual cluster tying (union-find) ----------------------------------
+  const parent = Array.from({ length: size }, (_, i) => i);
+  const find = (a: number): number => {
+    while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; }
+    return a;
+  };
+  const union = (a: number, b: number): void => { parent[find(a)] = find(b); };
+  for (let i = 0; i < size; i++) {
+    const vi = vectors[i];
+    if (!vi) continue;
+    for (let j = i + 1; j < size; j++) {
+      const vj = vectors[j];
+      if (!vj) continue;
+      if (dot(vi, vj, vi.length) > CLUSTER_COS_MIN) union(i, j);
+    }
+  }
+  const clusters = new Map<number, number[]>();
+  for (let i = 0; i < size; i++) {
+    if (!vectors[i]) continue;
+    const root = find(i);
+    const list = clusters.get(root);
+    if (list) list.push(i); else clusters.set(root, [i]);
+  }
+  for (const list of clusters.values()) {
+    const anchors = list.filter((i) => recs[i].status === 'ok' && recs[i].bee);
+    if (!anchors.length) continue;
+    const tally = new Map<string, number>();
+    for (const i of anchors) tally.set(recs[i].bee!, (tally.get(recs[i].bee!) ?? 0) + 1);
+    let anchorBee = recs[anchors[0]].bee!;
+    let bestCount = 0;
+    for (const [bee, n] of tally) {
+      if (n > bestCount) { bestCount = n; anchorBee = bee; }
+    }
+    for (const i of list) {
+      const r = recs[i];
+      if (r.status !== 'check' || r.bee === anchorBee) continue;
+      if (r.top.slice(0, 3).some((s) => s.bee === anchorBee)) {
+        r.bee = anchorBee; // keep score; status stays 'check'
+      }
+    }
+  }
+
+  return recs;
+}
+
 // --------------------------------------------------------------- grid math
 
 /**
@@ -681,10 +1042,15 @@ export function downscaleRgba(img: RgbaImage, dw: number, dh: number): RgbaImage
  * fitting the hex grid (cx, cy, cw, ch) to the blob centroids with a robust
  * least-squares regression. Exported for future calibration ("Snap") buttons.
  */
-export function refineGridByIconsCore(img: RgbaImage, rows: number, init: GridParams): GridParams {
+/** Internal refinement that also reports the final inlier observation count. */
+function refineGridByIconsWithCountCore(
+  img: RgbaImage,
+  rows: number,
+  init: GridParams,
+): { grid: GridParams; inliers: number } {
   const W = img.width;
   const H = img.height;
-  if (!W || !H) return init;
+  if (!W || !H) return { grid: init, inliers: 0 };
   const sw = 480;
   const sh = Math.max(1, Math.round((H / W) * sw));
   const small = downscaleRgba(img, sw, sh);
@@ -808,7 +1174,7 @@ export function refineGridByIconsCore(img: RgbaImage, rows: number, init: GridPa
   // grid so clipping at window edges does not bias the centroids.
   let cur = init;
   let obs0 = observe(cur);
-  if (obs0.length < Math.max(8, rows * 2)) return init;
+  if (obs0.length < Math.max(8, rows * 2)) return { grid: init, inliers: obs0.length };
   let fitted: GridParams | null = null;
   for (let round = 0; round < 2; round++) {
     fitted = fit(obs0, cur);
@@ -816,8 +1182,13 @@ export function refineGridByIconsCore(img: RgbaImage, rows: number, init: GridPa
     cur = fitted;
     obs0 = observe(cur);
   }
-  if (!fitted) return init;
-  return clampGrid(fitted, W, H);
+  if (!fitted) return { grid: init, inliers: obs0.length };
+  return { grid: clampGrid(fitted, W, H), inliers: obs0.length };
+}
+
+/** Public refinement (same signature as before); returns only the grid. */
+export function refineGridByIconsCore(img: RgbaImage, rows: number, init: GridParams): GridParams {
+  return refineGridByIconsWithCountCore(img, rows, init).grid;
 }
 
 /**
@@ -912,7 +1283,7 @@ export function autoDetectGridCore(img: RgbaImage, rows: number): GridParams {
   }
   const targetAspect = 5.767 / (rows + 0.5);
   const minArea = sw * sh * 0.015;
-  let best: { c: (typeof comps)[number]; score: number } | null = null;
+  const candidates: { c: (typeof comps)[number]; score: number }[] = [];
   for (const c of comps) {
     if (c.area < minArea) continue;
     const w = c.x1 - c.x0 + 1;
@@ -923,54 +1294,68 @@ export function autoDetectGridCore(img: RgbaImage, rows: number): GridParams {
     if (ratio < 0.62 || ratio > 1.55) continue;
     let score = c.area * Math.exp(-Math.abs(Math.log(ratio)) * 1.2);
     if (touchesSide) score *= 0.25;
-    if (!best || score > best.score) best = { c, score };
+    candidates.push({ c, score });
   }
-  if (!best) return refineGridByIconsCore(img, rows, defaultGrid(W, H, rows));
+  candidates.sort((a, b) => b.score - a.score);
+  if (!candidates.length) return refineGridByIconsCore(img, rows, defaultGrid(W, H, rows));
 
   const sx = W / sw;
   const sy = H / sh;
-  const c = best.c;
-  const wC = c.x1 - c.x0 + 1;
-  const hC = c.y1 - c.y0 + 1;
-  // Trim low-coverage border rows/columns (golden HUD pieces, ground, etc.).
-  const rowThr = Math.max(2, wC * 0.25);
-  const colThr = Math.max(2, hC * 0.2);
-  let ty0 = c.y0;
-  let ty1 = c.y1;
-  let tx0 = c.x0;
-  let tx1 = c.x1;
-  while (ty0 < ty1 && c.rowGold[ty0] < rowThr) ty0++;
-  while (ty1 > ty0 && c.rowGold[ty1] < rowThr) ty1--;
-  while (tx0 < tx1 && c.colGold[tx0] < colThr) tx0++;
-  while (tx1 > tx0 && c.colGold[tx1] < colThr) tx1--;
-  if (tx1 - tx0 < wC * 0.5 || ty1 - ty0 < hC * 0.6) {
-    tx0 = c.x0;
-    tx1 = c.x1;
-    ty0 = c.y0;
-    ty1 = c.y1;
+  // Multi-hypothesis-lite: refine up to the top 3 CCs and pick the grid with
+  // the most inlier icon observations (tie-break by CC shape score).
+  let bestGrid: GridParams | null = null;
+  let bestInliers = -1;
+  let bestScore = -Infinity;
+  for (const cand of candidates.slice(0, 3)) {
+    const c = cand.c;
+    const wC = c.x1 - c.x0 + 1;
+    const hC = c.y1 - c.y0 + 1;
+    // Trim low-coverage border rows/columns (golden HUD pieces, ground, etc.).
+    const rowThr = Math.max(2, wC * 0.25);
+    const colThr = Math.max(2, hC * 0.2);
+    let ty0 = c.y0;
+    let ty1 = c.y1;
+    let tx0 = c.x0;
+    let tx1 = c.x1;
+    while (ty0 < ty1 && c.rowGold[ty0] < rowThr) ty0++;
+    while (ty1 > ty0 && c.rowGold[ty1] < rowThr) ty1--;
+    while (tx0 < tx1 && c.colGold[tx0] < colThr) tx0++;
+    while (tx1 > tx0 && c.colGold[tx1] < colThr) tx1--;
+    if (tx1 - tx0 < wC * 0.5 || ty1 - ty0 < hC * 0.6) {
+      tx0 = c.x0;
+      tx1 = c.x1;
+      ty0 = c.y0;
+      ty1 = c.y1;
+    }
+    const bx0 = tx0 * sx;
+    const bx1 = (tx1 + 1) * sx;
+    const by0 = ty0 * sy;
+    const by1 = (ty1 + 1) * sy;
+    const bw = bx1 - bx0;
+    const bh = by1 - by0;
+    const chH = bh / (rows + 0.5);
+    const cwW = bw / 5.3333;
+    let ch = chH;
+    let cw = cwW;
+    // If one dimension looks implausible, derive both from the other one.
+    if (!(cw / ch > 0.85 && cw / ch < 1.3)) {
+      ch = (chH + cwW / 1.0814) / 2;
+      cw = ch * 1.0814;
+    }
+    const rough: GridParams = {
+      cx: bx0 + 0.667 * cw,
+      cy: by0 + ch,
+      cw,
+      ch,
+    };
+    const { grid, inliers } = refineGridByIconsWithCountCore(img, rows, rough);
+    if (inliers > bestInliers || (inliers === bestInliers && cand.score > bestScore)) {
+      bestGrid = grid;
+      bestInliers = inliers;
+      bestScore = cand.score;
+    }
   }
-  const bx0 = tx0 * sx;
-  const bx1 = (tx1 + 1) * sx;
-  const by0 = ty0 * sy;
-  const by1 = (ty1 + 1) * sy;
-  const bw = bx1 - bx0;
-  const bh = by1 - by0;
-  const chH = bh / (rows + 0.5);
-  const cwW = bw / 5.3333;
-  let ch = chH;
-  let cw = cwW;
-  // If one dimension looks implausible, derive both from the other one.
-  if (!(cw / ch > 0.85 && cw / ch < 1.3)) {
-    ch = (chH + cwW / 1.0814) / 2;
-    cw = ch * 1.0814;
-  }
-  const rough: GridParams = {
-    cx: bx0 + 0.667 * cw,
-    cy: by0 + ch,
-    cw,
-    ch,
-  };
-  return refineGridByIconsCore(img, rows, rough);
+  return bestGrid!;
 }
 
 export function summarizeRecognition(

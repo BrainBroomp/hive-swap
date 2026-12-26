@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { cellCenter } from './hive';
 import fixturesJson from './recognize.fixtures.json';
 import {
   COLOR_MID,
@@ -16,12 +17,14 @@ import {
   emptyMetricsFromRgba,
   isGold,
   isPatchEmpty,
+  maskedNcc,
+  recognizeCellsCore,
   recognizePatchCore,
   refineGridByIconsCore,
   samplePatch,
   summarizeRecognition,
 } from './recognizeCore';
-import type { RgbaImage, TemplatePatch } from './recognizeCore';
+import type { GridParams, RgbaImage, TemplatePatch } from './recognizeCore';
 
 interface Fixture {
   bee: string;
@@ -200,5 +203,167 @@ describe('recognizeCore fixtures', () => {
     ];
     const edited = [{ bee: 'Basic', gifted: false, mutation: null }, null, null, null];
     expect(summarizeRecognition(recs, edited, 4)).toEqual({ ok: 1, check: 1, none: 2, empty: 1 });
+  });
+});
+/** Renders a 32x32 template patch into a cell at (cx, cy) with nearest sampling. */
+function pastePatch(
+  img: RgbaImage,
+  patch: Uint8ClampedArray,
+  cx: number,
+  cy: number,
+  ch: number,
+  rowsRange?: [number, number],
+): void {
+  const srcSize = 0.72 * ch;
+  const x0 = cx - srcSize / 2;
+  const y0 = cy - srcSize / 2;
+  const step = srcSize / 32;
+  const [r0, r1] = rowsRange ?? [0, 32];
+  for (let py = r0; py < r1; py++) {
+    for (let px = 0; px < 32; px++) {
+      const tx = Math.floor(x0 + (px + 0.5) * step);
+      const ty = Math.floor(y0 + (py + 0.5) * step);
+      if (tx < 0 || tx >= img.width || ty < 0 || ty >= img.height) continue;
+      const o = (ty * img.width + tx) * 4;
+      const s = (py * 32 + px) * 4;
+      img.data[o] = patch[s];
+      img.data[o + 1] = patch[s + 1];
+      img.data[o + 2] = patch[s + 2];
+      img.data[o + 3] = 255;
+    }
+  }
+}
+
+function solidFill(img: RgbaImage, x0: number, y0: number, x1: number, y1: number, rgb: [number, number, number]): void {
+  for (let y = Math.max(0, Math.floor(y0)); y < Math.min(img.height, Math.ceil(y1)); y++) {
+    for (let x = Math.max(0, Math.floor(x0)); x < Math.min(img.width, Math.ceil(x1)); x++) {
+      const o = (y * img.width + x) * 4;
+      img.data[o] = rgb[0];
+      img.data[o + 1] = rgb[1];
+      img.data[o + 2] = rgb[2];
+      img.data[o + 3] = 255;
+    }
+  }
+}
+
+function hiveImage(rows: number, ch: number, margin = 8): { img: RgbaImage; grid: GridParams } {
+  const cw = ch * 1.0814;
+  const W = Math.ceil(5 * cw + 2 * margin);
+  const H = Math.ceil((rows + 0.5) * ch + 2 * margin);
+  const img: RgbaImage = { width: W, height: H, data: new Uint8ClampedArray(W * H * 4) };
+  solidFill(img, 0, 0, W, H, [205, 205, 195]);
+  const grid: GridParams = { cx: cw / 2 + margin, cy: ch / 2 + margin + ch / 2, cw, ch };
+  return { img, grid };
+}
+
+describe('recognizeCellsCore hive-wide inference', () => {
+  test('synthetic 5x10 hive: repeated bees, singletons, empties and occlusion', () => {
+    const ch = 64;
+    const rows = 10;
+    const size = rows * 5;
+    const { img, grid } = hiveImage(rows, ch);
+    const byBee = (bee: string): TemplatePatch[] => patches.filter((p) => p.bee === bee);
+    const vector = byBee('Vector');
+    const precise = byBee('Precise');
+    const singletons = ['Basic', 'Bear', 'Bomber', 'Bumble', 'Hasty', 'Honey', 'Music', 'Riley'].map(byBee);
+    const expected: (string | null)[] = new Array(size).fill(null);
+    let k = 0;
+    for (let n = 0; n < 10; n++) {
+      const p = vector[n % vector.length];
+      const { x, y } = cellCenter(k, rows, grid);
+      pastePatch(img, p.rgba, x, y, ch);
+      expected[k] = p.bee;
+      k++;
+    }
+    for (let n = 0; n < 6; n++) {
+      const p = precise[n % precise.length];
+      const { x, y } = cellCenter(k, rows, grid);
+      pastePatch(img, p.rgba, x, y, ch);
+      expected[k] = p.bee;
+      k++;
+    }
+    for (const list of singletons) {
+      const p = list[0];
+      const { x, y } = cellCenter(k, rows, grid);
+      pastePatch(img, p.rgba, x, y, ch);
+      expected[k] = p.bee;
+      k++;
+    }
+    // Occluded Vector: top 40% of the patch replaced by Riley pixels.
+    const occludedIdx = k++;
+    {
+      const { x, y } = cellCenter(occludedIdx, rows, grid);
+      pastePatch(img, vector[0].rgba, x, y, ch);
+      pastePatch(img, byBee('Riley')[0].rgba, x, y, ch, [0, 13]);
+      expected[occludedIdx] = 'Vector';
+    }
+    // Remaining cells are solid empty slots (including at least 2 explicit checks).
+    const emptyChecks: number[] = [];
+    for (; k < size; k++) {
+      const { x, y } = cellCenter(k, rows, grid);
+      solidFill(img, x - grid.cw * 0.5, y - grid.ch * 0.5, x + grid.cw * 0.5, y + grid.ch * 0.5, [205, 205, 195]);
+      expected[k] = null;
+      if (emptyChecks.length < 2) emptyChecks.push(k);
+    }
+
+    const recs = recognizeCellsCore(img, grid, size, templates);
+    let correct = 0;
+    let total = 0;
+    const misses: string[] = [];
+    for (let i = 0; i < size; i++) {
+      if (!expected[i]) {
+        expect(recs[i].status).toBe('empty');
+        expect(recs[i].bee).toBeNull();
+        continue;
+      }
+      total++;
+      if (recs[i].top[0]?.bee === expected[i]) correct++;
+      else misses.push(`slot${i}:${expected[i]}->${recs[i].top[0]?.bee ?? '-'}`);
+    }
+    console.log(`synthetic hive top1=${correct}/${total} misses=${misses.join(', ')}`);
+    expect(correct / total).toBeGreaterThanOrEqual(0.9);
+    expect(recs[occludedIdx].top[0]?.bee).toBe('Vector');
+    for (const i of emptyChecks) expect(recs[i].status).toBe('empty');
+    for (const r of recs) expect(r.giftedProb ?? 0).toBeLessThan(0.01);
+    expect(recs.every((r) => r.scores?.length === 46)).toBe(true);
+  });
+
+  test('EM non-degradation on all 56 fixture patches in a synthetic hive', () => {
+    const ch = 64;
+    const rows = 12;
+    const size = rows * 5;
+    const { img, grid } = hiveImage(rows, ch);
+    for (let i = 0; i < patches.length; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      pastePatch(img, patches[i].rgba, x, y, ch);
+    }
+    const recs = recognizeCellsCore(img, grid, size, templates);
+    let real = 0, realTotal = 0, synth = 0, synthTotal = 0;
+    const misses: string[] = [];
+    for (let i = 0; i < patches.length; i++) {
+      const hit = recs[i].top[0]?.bee === patches[i].bee;
+      if (patches[i].src < 1000) { realTotal++; if (hit) real++; }
+      else { synthTotal++; if (hit) synth++; }
+      if (!hit) misses.push(`${patches[i].bee}(${patches[i].src})->${recs[i].top[0]?.bee ?? '-'}`);
+    }
+    console.log(`EM hive self-match real=${real}/${realTotal} synth=${synth}/${synthTotal} misses=${misses.join(', ')}`);
+    expect(real).toBe(24);
+    expect(synth).toBeGreaterThanOrEqual(30);
+  });
+
+  test('maskedNcc ignores a strong occlusion block', () => {
+    const clean = patches.find((p) => p.bee === 'Vector' && p.src < 1000)!.rgba;
+    const occluded = new Uint8ClampedArray(clean);
+    for (let y = 0; y < 10; y++) {
+      for (let x = 0; x < 10; x++) {
+        const o = (y * 32 + x) * 4;
+        occluded[o] = 255; occluded[o + 1] = 0; occluded[o + 2] = 0;
+      }
+    }
+    const m = maskedNcc(occluded, clean)!;
+    expect(m).not.toBeNull();
+    expect(m.maskedFrac).toBeGreaterThanOrEqual(0.05);
+    expect(m.maskedFrac).toBeLessThanOrEqual(0.45);
+    expect(m.score).toBeGreaterThan(0.8);
   });
 });
