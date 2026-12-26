@@ -1,0 +1,352 @@
+<script lang="ts" module>
+  let seq = 0;
+</script>
+
+<script lang="ts">
+  import { COLS, cellCenter, hexPoints } from '../lib/hive';
+  import { t, tr } from '../lib/i18n.svelte';
+  import { clampGrid } from '../lib/recognize';
+  import type { GridParams } from '../lib/recognize';
+
+  interface Props {
+    imgUrl: string;
+    grid: GridParams;
+    rows: number;
+    busy: boolean;
+    onGridChange: (g: GridParams) => void;
+    onSnap: () => void;
+    onAutoDetect: () => void;
+    onCenter: () => void;
+    onRun: () => void;
+    onClose: () => void;
+  }
+
+  let {
+    imgUrl,
+    grid,
+    rows,
+    busy,
+    onGridChange,
+    onSnap,
+    onAutoDetect,
+    onCenter,
+    onRun,
+    onClose,
+  }: Props = $props();
+
+  /** Natural cw / ch ratio used by defaultGrid() and Hive View screenshots. */
+  const ASPECT = 1.0814;
+  const uid = ++seq;
+  const cwId = `cal-cw-${uid}`;
+  const chId = `cal-ch-${uid}`;
+
+  let imgEl: HTMLImageElement | undefined = $state();
+  let svgEl: SVGSVGElement | undefined = $state();
+  let natural = $state({ w: 0, h: 0 });
+  let aspectLocked = $state(true);
+
+  interface DragState {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    cx0: number;
+    cy0: number;
+    rectW: number;
+    rectH: number;
+  }
+  let drag: DragState | null = null;
+
+  function syncNatural() {
+    if (!imgEl) return;
+    const w = imgEl.naturalWidth;
+    const h = imgEl.naturalHeight;
+    if (w !== natural.w || h !== natural.h) natural = { w, h };
+  }
+
+  // Cached images can finish loading before bind:this assigns the element.
+  $effect(() => {
+    void imgUrl;
+    syncNatural();
+  });
+
+  const cwRange = $derived({
+    min: Math.max(8, natural.w * 0.012),
+    max: Math.max(40, natural.w * 0.22),
+    step: 0.5,
+  });
+  const chRange = $derived({
+    min: Math.max(8, natural.h * 0.018),
+    max: Math.max(40, natural.h * 0.28),
+    step: 0.5,
+  });
+
+  const overlayCells = $derived.by(() => {
+    const W = grid.cw / 0.75;
+    const H = grid.ch;
+    const out: { idx: number; points: string; x: number; y: number }[] = [];
+    for (let idx = 0; idx < rows * COLS; idx++) {
+      const { x, y } = cellCenter(idx, rows, grid);
+      out.push({ idx, points: hexPoints(x, y, W, H), x, y });
+    }
+    return out;
+  });
+
+  function commit(next: GridParams) {
+    onGridChange(natural.w > 0 && natural.h > 0 ? clampGrid(next, natural.w, natural.h) : next);
+  }
+
+  function setSize(axis: 'cw' | 'ch', raw: number) {
+    if (natural.w <= 0 || natural.h <= 0) {
+      onGridChange({ ...grid, [axis]: raw });
+      return;
+    }
+    let next: GridParams;
+    if (aspectLocked) {
+      const ch = axis === 'ch' ? raw : raw / ASPECT;
+      const cw = ch * ASPECT;
+      next = clampGrid({ ...grid, cw, ch }, natural.w, natural.h);
+      // Re-assert cw = ASPECT * ch inside clampGrid's bounds after clamping.
+      const lo = Math.max(natural.h * 0.03, (natural.w * 0.02) / ASPECT);
+      const hi = Math.min(natural.h * 0.2, (natural.w * 0.12) / ASPECT);
+      if (lo <= hi) {
+        const lockedCh = Math.max(lo, Math.min(hi, ch));
+        next = clampGrid({ ...grid, ch: lockedCh, cw: lockedCh * ASPECT }, natural.w, natural.h);
+      }
+    } else {
+      next = clampGrid({ ...grid, [axis]: raw }, natural.w, natural.h);
+    }
+    onGridChange(next);
+  }
+
+  function onPointerDown(e: PointerEvent) {
+    if (busy || e.button !== 0 || !svgEl || natural.w <= 0 || natural.h <= 0) return;
+    const rect = svgEl.getBoundingClientRect();
+    svgEl.setPointerCapture(e.pointerId);
+    drag = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      cx0: grid.cx,
+      cy0: grid.cy,
+      rectW: rect.width,
+      rectH: rect.height,
+    };
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    const d = drag;
+    if (!d || d.pointerId !== e.pointerId || d.rectW <= 0 || d.rectH <= 0) return;
+    const dx = ((e.clientX - d.startX) / d.rectW) * natural.w;
+    const dy = ((e.clientY - d.startY) / d.rectH) * natural.h;
+    commit({ ...grid, cx: d.cx0 + dx, cy: d.cy0 + dy });
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    if (drag?.pointerId === e.pointerId) drag = null;
+  }
+
+  function nudge(dx: number, dy: number, e: MouseEvent) {
+    const step = e.shiftKey ? 10 : 1;
+    commit({ ...grid, cx: grid.cx + dx * step, cy: grid.cy + dy * step });
+  }
+
+  const btnBase =
+    'inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-150 hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11';
+  const btnPrimary =
+    btnBase + ' bg-[linear-gradient(180deg,#ffd65a,#f6aa22)] text-gold-ink shadow-gold hover:not-disabled:-translate-y-px';
+  const btnGhost =
+    btnBase + ' border-line-2 bg-white/[0.045] text-[#e8ddf2] hover:not-disabled:bg-white/10 hover:not-disabled:border-gold/30';
+  const btnGhostSm = btnGhost + ' px-[11px] py-1.5 text-[12.5px] rounded-[10px]';
+  const nudgeBtn =
+    'grid size-11 place-items-center rounded-[10px] border border-line-2 bg-white/[0.05] text-[15px] font-extrabold text-[#e8ddf2] transition duration-150 hover:not-disabled:border-gold/40 hover:not-disabled:bg-gold/10 hover:not-disabled:text-gold-soft disabled:opacity-45 disabled:cursor-not-allowed';
+</script>
+
+<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_318px]">
+  <div class="flex min-w-0 flex-col items-center gap-2">
+    <div class="relative inline-block max-w-full overflow-hidden rounded-[14px] border border-line-2 bg-bg leading-none">
+      <img
+        bind:this={imgEl}
+        src={imgUrl}
+        alt={t('import.screenshotAlt')}
+        draggable="false"
+        onload={syncNatural}
+        class="block h-auto w-auto max-w-full max-h-[52vh] select-none pointer-events-none lg:max-h-[66vh] [@media(max-height:720px)]:max-h-[50vh]"
+      />
+      <svg
+        bind:this={svgEl}
+        aria-hidden="true"
+        role="presentation"
+        class="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
+        viewBox={`0 0 ${natural.w} ${natural.h}`}
+        preserveAspectRatio="none"
+        onpointerdown={onPointerDown}
+        onpointermove={onPointerMove}
+        onpointerup={onPointerUp}
+        onpointercancel={onPointerUp}
+      >
+        {#each overlayCells as { idx, points, x, y } (idx)}
+          <g>
+            <polygon
+              {points}
+              fill="rgba(255, 216, 74, 0.10)"
+              stroke="rgba(255,255,255,0.92)"
+              stroke-width={2}
+              vector-effect="non-scaling-stroke"
+              stroke-linejoin="round"
+            />
+            <circle
+              cx={x}
+              cy={y}
+              r={Math.max(2, grid.ch * 0.045)}
+              fill="rgba(255, 216, 74, 0.95)"
+              stroke="#1c1206"
+              stroke-width={1}
+              vector-effect="non-scaling-stroke"
+            />
+            <text
+              {x}
+              y={y - grid.ch * 0.22}
+              text-anchor="middle"
+              font-size={Math.max(9, grid.ch * 0.2)}
+              fill="#fff"
+              stroke="#1c1206"
+              stroke-width={Math.max(2, grid.ch * 0.045)}
+              paint-order="stroke"
+              font-weight={700}
+              style="pointer-events: none; user-select: none"
+            >
+              {idx + 1}
+            </text>
+          </g>
+        {/each}
+      </svg>
+    </div>
+    <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs leading-[1.4] text-muted">
+      {#if natural.w > 0}
+        <span>{natural.w}×{natural.h} px</span>
+      {/if}
+      <span>
+        {tr(
+          'тяните сетку по картинке, точная настройка — ползунками и стрелками',
+          'drag the grid on the image, fine-tune with the sliders and arrows',
+        )}
+      </span>
+    </div>
+  </div>
+
+  <aside class="flex min-w-0 flex-col gap-3">
+    <div class="rounded-[13px] border border-gold/25 bg-gold/[0.09] px-3 py-2.5 text-[12.5px] leading-[1.5] text-[#f0e4c8]">
+      {tr('Двигайте ', 'Drag the ')}<b class="text-gold-soft">{tr('всю сетку', 'whole grid')}</b>{tr(
+        ' по картинке: белые шестиугольники должны лечь ровно на золотые соты хайва. Номера — это номера слотов (1 — нижний левый).',
+        ' by pulling the picture: the white hexagons should sit right on the golden hive cells. Numbers are slot numbers (1 — bottom-left).',
+      )}
+    </div>
+
+    <ul class="flex flex-col gap-1 rounded-[13px] border border-line-2 bg-white/[0.035] px-3 py-2 text-[12px] leading-[1.4] text-[#cdc1dc]">
+      <li><b class="text-gold-soft">✓</b> {tr('Войдите в просмотр хайва (Hive View)', 'Use Hive View')}</li>
+      <li><b class="text-gold-soft">✓</b> {tr('Снимите все биквипы с пчёл', 'Take off all beequips')}</li>
+      <li><b class="text-gold-soft">✓</b> {tr('Лучше всего — скриншот всего экрана', 'Full-screen screenshot is best')}</li>
+    </ul>
+
+    <button
+      type="button"
+      aria-pressed={aspectLocked}
+      data-active={aspectLocked}
+      onclick={() => (aspectLocked = !aspectLocked)}
+      class="chip self-start [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold/60 data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft"
+    >
+      <span aria-hidden="true">{aspectLocked ? '🔒' : '🔓'}</span>
+      {tr('Пропорции 1 : 1.0814', 'Aspect lock 1 : 1.0814')}
+    </button>
+
+    <label for={cwId} class="flex flex-col gap-[5px] text-[12.5px] text-muted">
+      <span>{tr('Шаг колонок', 'Column step')} <b class="text-gold-soft">{grid.cw.toFixed(1)} px</b></span>
+      <input
+        id={cwId}
+        type="range"
+        min={cwRange.min}
+        max={cwRange.max}
+        step={cwRange.step}
+        value={Math.min(cwRange.max, Math.max(cwRange.min, grid.cw))}
+        disabled={busy}
+        oninput={(e) => setSize('cw', Number(e.currentTarget.value))}
+        class="accent-gold w-full min-h-11 md:min-h-0"
+      />
+    </label>
+
+    <label for={chId} class="flex flex-col gap-[5px] text-[12.5px] text-muted">
+      <span>{tr('Шаг рядов', 'Row step')} <b class="text-gold-soft">{grid.ch.toFixed(1)} px</b></span>
+      <input
+        id={chId}
+        type="range"
+        min={chRange.min}
+        max={chRange.max}
+        step={chRange.step}
+        value={Math.min(chRange.max, Math.max(chRange.min, grid.ch))}
+        disabled={busy}
+        oninput={(e) => setSize('ch', Number(e.currentTarget.value))}
+        class="accent-gold w-full min-h-11 md:min-h-0"
+      />
+    </label>
+
+    <div class="flex flex-col gap-1.5">
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label={tr('Сдвинуть сетку', 'Nudge grid')}>
+        <button
+          type="button"
+          class={nudgeBtn}
+          disabled={busy}
+          aria-label={tr('Сдвинуть сетку влево', 'Move grid left')}
+          title={tr('Влево на 1 px (Shift — 10 px)', 'Left 1 px (Shift = 10 px)')}
+          onclick={(e) => nudge(-1, 0, e)}
+        >←</button>
+        <button
+          type="button"
+          class={nudgeBtn}
+          disabled={busy}
+          aria-label={tr('Сдвинуть сетку вправо', 'Move grid right')}
+          title={tr('Вправо на 1 px (Shift — 10 px)', 'Right 1 px (Shift = 10 px)')}
+          onclick={(e) => nudge(1, 0, e)}
+        >→</button>
+        <button
+          type="button"
+          class={nudgeBtn}
+          disabled={busy}
+          aria-label={tr('Сдвинуть сетку вверх', 'Move grid up')}
+          title={tr('Вверх на 1 px (Shift — 10 px)', 'Up 1 px (Shift = 10 px)')}
+          onclick={(e) => nudge(0, -1, e)}
+        >↑</button>
+        <button
+          type="button"
+          class={nudgeBtn}
+          disabled={busy}
+          aria-label={tr('Сдвинуть сетку вниз', 'Move grid down')}
+          title={tr('Вниз на 1 px (Shift — 10 px)', 'Down 1 px (Shift = 10 px)')}
+          onclick={(e) => nudge(0, 1, e)}
+        >↓</button>
+      </div>
+      <span class="text-[11.5px] text-muted">
+        {tr('Точный сдвиг: 1 px · с Shift: 10 px', 'Fine nudge: 1 px · with Shift: 10 px')}
+      </span>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class={btnGhostSm} disabled={busy} onclick={onSnap}>{t('import.snap')}</button>
+      <button type="button" class={btnGhostSm} disabled={busy} onclick={onAutoDetect}>{t('import.autoDetect')}</button>
+      <button type="button" class={btnGhostSm} disabled={busy} onclick={onCenter}>{t('import.center')}</button>
+    </div>
+
+    <div class="text-[11.5px] leading-[1.45] text-muted">
+      {tr(
+        'Подсказка: если хайв на 25–45 слотов, закройте окно и выберите нужное число слотов вверху планировщика — сетка построится по нижним рядам.',
+        'Tip: if the hive has 25–45 slots, close the window and pick the slot count at the top of the planner — the grid is built from the bottom rows.',
+      )}
+    </div>
+
+    <div class="mt-auto flex flex-wrap justify-between gap-2 pt-1">
+      <button type="button" class={btnGhost} disabled={busy} onclick={onClose}>{t('action.close')}</button>
+      <button type="button" class={btnPrimary} disabled={busy} onclick={onRun}>
+        {busy ? t('import.recognizing') : t('import.recognizeBees')}
+      </button>
+    </div>
+  </aside>
+</div>
