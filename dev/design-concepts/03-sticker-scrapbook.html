@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HiveSwap — Sticker Scrapbook (Concept 03)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Patrick+Hand&family=Shantell+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --desk:#2b1d12; --desk2:#3a2817; --kraft:#e8d5ae; --paper:#fdf6dd; --paper2:#fffdf4;
+  --ink:#33241a; --ink-soft:#5d4630; --red:#e05252; --blue:#2a9db8; --pink:#e84e72;
+  --gold:#f2b63d; --honey:#e99a1d;
+  --hl-yellow:rgba(255,214,64,.55); --hl-pink:rgba(255,150,180,.5); --hl-blue:rgba(120,200,230,.45);
+  --hand:'Caveat','Patrick Hand','Comic Sans MS','Segoe Print',cursive;
+  --body:'Patrick Hand','Shantell Sans','Comic Sans MS',cursive;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink); font-family:var(--body);
+  background:
+    radial-gradient(1200px 700px at 50% -10%, rgba(255,190,90,.16), transparent 60%),
+    radial-gradient(closest-side at 50% 40%, transparent 55%, rgba(0,0,0,.55) 100%),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.4) 0 2px, transparent 2px 148px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 3px, transparent 3px 7px),
+    linear-gradient(160deg,#3d2a18 0%, #2b1d12 45%, #21150c 100%);
+  background-color:var(--desk);
+  min-height:100vh; overflow-x:hidden; padding:26px 18px 70px;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:60; opacity:.5; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.34'/%3E%3C/svg%3E");
+}
+::selection{background:var(--hl-yellow)}
+button{font-family:inherit; cursor:pointer; color:inherit}
+button:focus-visible{outline:3px dashed var(--pink); outline-offset:3px; border-radius:6px}
+.tape{
+  position:absolute; width:118px; height:30px; z-index:5; pointer-events:none;
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 6px, transparent 6px 12px),
+    linear-gradient(100deg, rgba(245,230,163,.82), rgba(245,230,163,.62) 60%, rgba(245,230,163,.8));
+  box-shadow:0 2px 5px rgba(60,35,10,.28), inset 0 0 0 1px rgba(255,255,255,.35);
+  clip-path:polygon(2% 12%, 6% 0, 94% 6%, 100% 20%, 98% 88%, 93% 100%, 4% 94%, 0 80%);
+  opacity:.92; overflow:hidden; animation:peelShimmer 3.6s ease-in-out infinite;
+}
+.tape::after{
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(105deg, transparent 30%, rgba(255,255,255,.8) 48%, transparent 62%);
+  transform:translateX(-115%);
+}
+@keyframes peelShimmer{0%,55%{transform:translateX(-115%) rotate(0deg)}80%,100%{transform:translateX(115%) rotate(0deg)}}
+.tape.blue{background:repeating-linear-gradient(45deg, rgba(255,255,255,.22) 0 6px, transparent 6px 12px),linear-gradient(100deg, rgba(168,216,232,.85), rgba(168,216,232,.6))}
+.tape.pink{background:repeating-linear-gradient(45deg, rgba(255,255,255,.22) 0 6px, transparent 6px 12px),linear-gradient(100deg, rgba(246,195,207,.88), rgba(246,195,207,.62))}
+.tape.l{top:-14px; left:26px; transform:rotate(-38deg)}
+.tape.r{top:-14px; right:26px; transform:rotate(36deg)}
+.tape.top{top:-15px; left:50%; transform:translateX(-50%) rotate(-2deg); width:150px}
+.card:hover .tape.l{animation:tapeLiftL 2.4s ease-in-out infinite}
+.card:hover .tape.r{animation:tapeLiftR 2.4s ease-in-out infinite}
+@keyframes tapeLiftL{0%,100%{rotate:0deg}50%{rotate:5deg; translate:0 -3px}}
+@keyframes tapeLiftR{0%,100%{rotate:0deg}50%{rotate:-5deg; translate:0 -3px}}
+.card{
+  position:relative; background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)' opacity='0.12'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(120,85,40,.05) 0 2px, transparent 2px 5px),
+    linear-gradient(168deg, var(--paper2), var(--paper) 70%, #f3e7c3);
+  box-shadow:4px 10px 0 rgba(0,0,0,.28), 0 22px 38px rgba(0,0,0,.45);
+  border:2px solid rgba(51,36,26,.75);
+  border-radius:255px 18px 225px 18px/18px 225px 18px 255px;
+  padding:26px 24px 22px;
+}
+.card.torn{
+  clip-path:polygon(0 0,100% 0,100% 97.5%,97% 99%,93% 97.8%,88% 99.2%,82% 98%,76% 99.2%,70% 97.9%,63% 99.3%,56% 98.1%,49% 99.2%,42% 97.8%,35% 99.1%,28% 98%,21% 99.3%,15% 97.9%,9% 99.1%,4% 98%,0 99%);
+  padding-bottom:36px;
+}
+.card.kraft{
+  background:
+    repeating-linear-gradient(0deg, rgba(90,60,25,.07) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 2px, transparent 2px 6px),
+    linear-gradient(165deg,#e5cd9c,#d9bd85 75%,#cdb078);
+  box-shadow:inset 0 0 60px rgba(120,80,30,.35), 4px 10px 0 rgba(0,0,0,.28), 0 22px 38px rgba(0,0,0,.45);
+}
+.lined{
+  background:
+    linear-gradient(90deg, transparent 44px, rgba(224,82,82,.55) 44px, rgba(224,82,82,.55) 46px, transparent 46px),
+    repeating-linear-gradient(0deg, transparent 0 30px, rgba(80,130,180,.35) 30px 31px),
+    linear-gradient(170deg,#fffdf4,#fdf3d0);
+}
+h1,h2,h3{font-family:var(--hand); margin:0; line-height:.95}
+.hl{padding:0 .18em; border-radius:3px 10px 3px 12px/10px 3px 12px 3px; box-decoration-break:clone; -webkit-box-decoration-break:clone}
+.hl-y{background:linear-gradient(100deg, transparent 1%, var(--hl-yellow) 6%, var(--hl-yellow) 94%, transparent 99%)}
+.hl-p{background:linear-gradient(100deg, transparent 1%, var(--hl-pink) 6%, var(--hl-pink) 94%, transparent 99%)}
+.hl-b{background:linear-gradient(100deg, transparent 1%, var(--hl-blue) 6%, var(--hl-blue) 94%, transparent 99%)}
+header{max-width:1180px; margin:6px auto 8px; position:relative; z-index:2}
+.title-wrap{display:inline-block; position:relative; transform:rotate(-1.6deg)}
+header h1{font-size:clamp(44px,7vw,76px); font-weight:700; letter-spacing:.5px; color:#fdf3d0; text-shadow:2px 3px 0 rgba(0,0,0,.45)}
+header h1 .swap-word{color:var(--honey); text-shadow:2px 2px 0 #fff, 4px 4px 0 rgba(51,36,26,.25)}
+.tagline{font-family:var(--hand); font-size:clamp(20px,2.6vw,27px); color:#f3e2b8; transform:rotate(.6deg); margin-top:8px}
+.tagline .hl{color:var(--ink)}
+.concept-chip{
+  display:inline-flex; gap:8px; align-items:center; margin-left:14px; vertical-align:middle;
+  background:var(--pink); color:#fff; font-family:var(--hand); font-weight:700; font-size:19px;
+  padding:4px 14px 6px; transform:rotate(3deg); border:2px solid #fff;
+  box-shadow:2px 3px 0 rgba(0,0,0,.35); border-radius:255px 14px 225px 14px/14px 225px 14px 255px;
+}
+.sticky-note{
+  position:absolute; right:6px; top:-8px; width:172px; padding:26px 14px 12px; z-index:6;
+  background:linear-gradient(170deg,#ffe066,#ffd23d); color:#4a3205; transform:rotate(5deg);
+  font-family:var(--hand); font-size:20px; line-height:1.05; text-align:center;
+  box-shadow:3px 6px 12px rgba(0,0,0,.4);
+  clip-path:polygon(0 3%,4% 0,96% 1%,100% 5%,99% 97%,95% 100%,3% 99%,0 96%);
+}
+.sticky-note b{font-size:26px}
+.sticky-note::before{content:""; position:absolute; top:0; left:0; right:0; height:16px; background:rgba(0,0,0,.09)}
+.doodle{position:absolute; pointer-events:none; z-index:1}
+.doodle path{fill:none; stroke-linecap:round; stroke-linejoin:round}
+.sparkle{animation:twinkle 2.2s ease-in-out infinite; transform-origin:center}
+@keyframes twinkle{0%,100%{transform:scale(.7) rotate(0deg); opacity:.5}50%{transform:scale(1.15) rotate(20deg); opacity:1}}
+main{max-width:1180px; margin:18px auto 0; display:grid; grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr); gap:34px 30px; position:relative; z-index:2}
+.col{display:flex; flex-direction:column; gap:36px; min-width:0}
+.hive-card{transform:rotate(-1.1deg)}
+.hive-card h2{font-size:38px}
+.hive-sub{font-family:var(--hand); font-size:21px; color:var(--ink-soft); margin:2px 0 12px}
+.board-label{font-family:var(--hand); font-size:25px; font-weight:700; display:flex; align-items:center; gap:10px; margin:14px 0 6px}
+.board-label .arrow-mini{color:var(--red)}
+.hexgrid{display:grid; grid-template-columns:repeat(5,1fr); gap:10px 9px; max-width:520px}
+.hexgrid.offset{margin-left:26px}
+.hex-wrap{position:relative; aspect-ratio:1/0.92; border:0; background:none; padding:0; transform:rotate(var(--rot,0deg))}
+.hex-wrap:hover{z-index:4}
+.hex{position:absolute; inset:0; display:grid; place-items:center; clip-path:polygon(25% 2%,75% 2%,98% 50%,75% 98%,25% 98%,2% 50%); transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
+.hex.white-ring{background:#fffef8; transform:scale(1.09)}
+.hex.inner{inset:4.5%; box-shadow:inset 0 -6px 0 rgba(0,0,0,.14), inset 0 3px 0 rgba(255,255,255,.5)}
+.hex svg.bee{width:74%; height:auto; pointer-events:none}
+.hex-wrap:hover .hex.inner{transform:scale(1.1) rotate(-2deg)}
+.hex-wrap:hover{animation:wiggle .45s ease-in-out infinite}
+@keyframes wiggle{0%,100%{rotate:0deg}25%{rotate:-2.6deg}55%{rotate:2.2deg}80%{rotate:-1deg}}
+.hex-wrap:active .hex.inner{transform:scale(.92)}
+.hex-wrap .slot-no{position:absolute; left:50%; bottom:-8px; transform:translateX(-50%) rotate(-2deg); z-index:3; font-family:var(--hand); font-size:13px; font-weight:700; color:var(--ink-soft); background:rgba(255,253,244,.9); padding:0 5px; border-radius:8px 2px 8px 2px}
+.hex-wrap.empty .hex.inner{background:repeating-linear-gradient(45deg,#e9dfc2 0 6px,#ded0a8 6px 12px)!important}
+.sticker-pop{animation:popIn .55s cubic-bezier(.34,1.8,.5,1) both; animation-delay:calc(var(--i,0)*38ms)}
+@keyframes popIn{0%{opacity:0; scale:.3; rotate:14deg}70%{scale:1.14}100%{opacity:1; scale:1; rotate:0deg}}
+.stamp-in{animation:stampIn .4s cubic-bezier(.34,1.7,.6,1)}
+@keyframes stampIn{0%{scale:1.7; rotate:-10deg; opacity:.4}100%{scale:1; rotate:0deg; opacity:1}}
+.gifted-star{position:absolute; top:-5px; right:-3px; z-index:4; width:42px; height:42px; transform:rotate(var(--gr,-8deg)); filter:drop-shadow(1px 2px 1px rgba(0,0,0,.3)); animation:starSpin 5s ease-in-out infinite; pointer-events:none}
+@keyframes starSpin{0%,100%{rotate:0deg}50%{rotate:14deg}}
+.letter-sticker{position:absolute; top:-7px; left:-5px; z-index:5; width:27px; height:27px; display:grid; place-items:center; font-family:var(--hand); font-weight:700; font-size:18px; color:#fff; border:2.5px solid #fff; box-shadow:1px 2px 3px rgba(0,0,0,.35); border-radius:58% 42% 55% 45%/48% 56% 44% 52%; transform:rotate(var(--lr,-8deg)); opacity:.4; scale:.8; transition:all .25s cubic-bezier(.34,1.8,.6,1); pointer-events:none}
+.letter-sticker.a{background:var(--blue)}
+.letter-sticker.b{background:var(--pink)}
+.hex-wrap.hl-a .hex.inner,.hex-wrap.hl-b .hex.inner{animation:hlPulse .8s ease-in-out infinite}
+.hex-wrap.hl-a .hex.white-ring{background:var(--blue); transform:scale(1.24)}
+.hex-wrap.hl-b .hex.white-ring{background:var(--pink); transform:scale(1.24)}
+.hex-wrap.hl-a .letter-sticker.a,.hex-wrap.hl-b .letter-sticker.b{opacity:1; scale:1.35; rotate:10deg}
+@keyframes hlPulse{0%,100%{filter:brightness(1.12)}50%{filter:brightness(1.34)}}
+.hex-wrap.dimmed{opacity:.4; filter:saturate(.45)}
+.board-divider{border:0; border-top:3px dashed rgba(93,70,48,.45); margin:18px 0 2px}
+.plan-card{transform:rotate(1.3deg); padding-left:58px}
+.plan-card h2{font-size:36px}
+.plan-card .steps{list-style:none; margin:12px 0 0; padding:0; display:flex; flex-direction:column; gap:6px}
+.step{position:relative; display:flex; gap:12px; align-items:flex-start; width:100%; text-align:left; background:transparent; border:0; padding:5px 6px 5px 2px; border-radius:10px 4px 12px 4px; font-size:19px; line-height:1.15; min-height:48px}
+.step:hover{background:rgba(255,214,64,.22)}
+.step.active{background:var(--hl-yellow); box-shadow:2px 2px 0 rgba(51,36,26,.25); transform:rotate(-.5deg)}
+.step .check{flex:0 0 26px; width:26px; height:26px; margin-top:1px; position:relative; border:2.5px solid var(--ink); border-radius:55% 45% 52% 48%/46% 54% 48% 52%; background:#fffef6}
+.step .check svg{position:absolute; inset:-5px -4px; width:34px; height:32px; overflow:visible}
+.step .check path{fill:none; stroke:var(--red); stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:40; stroke-dashoffset:40}
+.step.done .check path{animation:drawCheck .45s ease forwards}
+@keyframes drawCheck{to{stroke-dashoffset:0}}
+.step.done .step-text{color:var(--ink-soft)}
+.step.done .step-text s{text-decoration-color:var(--red); text-decoration-thickness:3px}
+.chip-a,.chip-b{display:inline-grid; place-items:center; width:22px; height:22px; font-family:var(--hand); font-weight:700; font-size:15px; color:#fff; border:2px solid #fff; box-shadow:1px 1px 2px rgba(0,0,0,.3); vertical-align:-4px; margin:0 1px; border-radius:58% 42% 55% 45%/48% 56% 44% 52%}
+.chip-a{background:var(--blue)} .chip-b{background:var(--pink)}
+.slot-tag{font-family:var(--hand); color:var(--ink-soft); font-size:16px}
+.plan-progress{margin-top:14px; font-family:var(--hand); font-size:21px; display:flex; align-items:center; gap:10px}
+.progress-bar{flex:1; height:14px; border:2px solid var(--ink); border-radius:12px 3px 12px 3px; overflow:hidden; background:#fffef6; transform:rotate(-.6deg)}
+.progress-bar i{display:block; height:100%; width:0%; background:repeating-linear-gradient(45deg,#f2b63d 0 8px,#e99a1d 8px 16px); transition:width .5s cubic-bezier(.34,1.4,.6,1)}
+.draw-arrow{position:absolute; pointer-events:none; overflow:visible; z-index:6}
+.draw-arrow path{fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:var(--len,220); stroke-dashoffset:var(--len,220); animation:drawLoop 3.4s ease-in-out infinite}
+@keyframes drawLoop{0%{stroke-dashoffset:var(--len,220)}45%,70%{stroke-dashoffset:0}100%{stroke-dashoffset:calc(var(--len,220) * -1)}}
+.arrow-note{position:absolute; font-family:var(--hand); font-size:19px; font-weight:700; pointer-events:none; z-index:6}
+.combo-card{transform:rotate(-2.4deg); background:linear-gradient(160deg,#ffe9f3,#ffd9e8 70%,#ffc7da); text-align:center}
+.combo-card h2{font-size:33px}
+.combo-card p{margin:6px 0 10px; font-size:18px}
+.combo-hexes{display:flex; justify-content:center; gap:2px; margin:8px 0 4px; position:relative}
+.mini-hex{width:44px; height:40px; display:grid; place-items:center; clip-path:polygon(25% 2%,75% 2%,98% 50%,75% 98%,25% 98%,2% 50%); background:#fff; padding:2px; transform:rotate(var(--r,-4deg)); transition:transform .2s}
+.mini-hex i{display:grid; place-items:center; width:100%; height:100%; clip-path:polygon(25% 2%,75% 2%,98% 50%,75% 98%,25% 98%,2% 50%); font-style:normal}
+.mini-hex:hover{transform:rotate(6deg) scale(1.18); z-index:2}
+.mini-hex svg{width:70%}
+.starburst{position:absolute; top:-26px; right:-14px; width:104px; height:104px; z-index:6; transform:rotate(12deg); display:grid; place-items:center; text-align:center; font-family:var(--hand); font-weight:700; font-size:17px; line-height:1; color:#5a3a00; animation:burstPulse 2.6s ease-in-out infinite}
+.starburst svg{position:absolute; inset:0; width:100%; height:100%}
+.starburst span{position:relative; padding:0 16px}
+@keyframes burstPulse{0%,100%{scale:1; rotate:0deg}50%{scale:1.08; rotate:4deg}}
+.btn-stamp{font-family:var(--hand); font-size:22px; font-weight:700; background:var(--pink); color:#fff; border:2px solid #fff; box-shadow:2px 3px 0 rgba(51,36,26,.5); padding:5px 20px 7px; border-radius:255px 14px 225px 14px/14px 225px 14px 255px; transform:rotate(-2deg); transition:transform .15s}
+.btn-stamp:hover{transform:rotate(2deg) scale(1.07)}
+.btn-stamp:active{transform:scale(.94)}
+.palette-wrap{grid-column:1/-1; transform:rotate(.7deg); position:relative; z-index:3}
+.palette-card{padding:22px 22px 16px}
+.palette-card::before,.palette-card::after{content:""; position:absolute; left:0; right:0; height:12px; pointer-events:none; background-image:radial-gradient(circle at 8px 6px, #2b1d12 4.5px, transparent 5.5px); background-size:26px 12px; opacity:.85}
+.palette-card::before{top:4px} .palette-card::after{bottom:4px}
+.sheet-head{display:flex; flex-wrap:wrap; align-items:baseline; gap:10px 18px; margin:2px 4px 12px}
+.sheet-head h2{font-size:34px}
+.sheet-head .hint{font-family:var(--hand); font-size:20px; color:var(--red); transform:rotate(-1deg)}
+.dock{display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end}
+.bee-sticker{position:relative; width:76px; padding:7px 4px 5px; background:#fffef8; border:0; clip-path:polygon(3% 4%, 96% 0, 100% 94%, 94% 100%, 2% 97%, 0 8%); box-shadow:2px 3px 0 rgba(0,0,0,.25); transform:rotate(var(--rot,-3deg)); transition:transform .18s cubic-bezier(.34,1.8,.6,1)}
+.bee-sticker svg{width:56px; height:48px}
+.bee-sticker .nm{display:block; font-family:var(--hand); font-weight:700; font-size:16px; line-height:1; margin-top:1px}
+.bee-sticker .rar{position:absolute; top:4px; right:6px; width:11px; height:11px; border-radius:50% 46% 52% 48%; border:1.5px solid #fff; box-shadow:0 1px 1px rgba(0,0,0,.3); z-index:2}
+.bee-sticker:hover{transform:rotate(3deg) translateY(-6px) scale(1.08); z-index:3}
+.bee-sticker:hover svg{animation:wiggle .4s ease-in-out infinite}
+.bee-sticker.selected{transform:rotate(-5deg) translateY(-9px) scale(1.14); background:var(--hl-yellow)}
+.bee-sticker.selected::after{content:"peeled! ↑"; position:absolute; top:-19px; left:50%; transform:translateX(-50%) rotate(-5deg); font-family:var(--hand); font-weight:700; font-size:14px; color:var(--red); white-space:nowrap}
+.tool-sticker{width:86px; padding:9px 6px 7px; font-family:var(--hand); font-weight:700; font-size:18px; border:2.5px dashed var(--ink); background:var(--paper2); border-radius:14px 4px 16px 5px/5px 16px 4px 14px; transition:all .18s}
+.tool-sticker:hover{transform:rotate(-3deg) translateY(-5px)}
+.tool-sticker.selected{background:var(--hl-pink); border-style:solid; transform:rotate(-4deg) translateY(-7px) scale(1.08)}
+.tool-sticker .big{display:block; font-size:26px; line-height:1}
+.toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%,180%) rotate(-2deg); z-index:80; background:linear-gradient(170deg,#ffe066,#ffd23d); color:#4a3205; font-family:var(--hand); font-size:22px; font-weight:700; padding:13px 24px 11px; box-shadow:3px 7px 16px rgba(0,0,0,.45); clip-path:polygon(0 6%,3% 0,97% 2%,100% 8%,99% 95%,96% 100%,3% 99%,0 94%); transition:transform .45s cubic-bezier(.34,1.6,.6,1); max-width:88vw; text-align:center}
+.toast.show{transform:translate(-50%,0) rotate(-2deg)}
+.burst-star{position:fixed; z-index:90; pointer-events:none; animation:burstFly .9s ease-out forwards}
+@keyframes burstFly{0%{transform:scale(.4) rotate(0deg); opacity:1}100%{transform:scale(1.3) rotate(140deg) translate(var(--tx),var(--ty)); opacity:0}}
+footer{max-width:1180px; margin:34px auto 0; text-align:center; font-family:var(--hand); font-size:20px; color:#cdb078; transform:rotate(-.5deg); position:relative; z-index:2}
+footer .hl{color:var(--ink)}
+@media (max-width:900px){ main{grid-template-columns:1fr} .sticky-note{display:none} .hexgrid{max-width:430px} }
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation-duration:.001s!important; animation-iteration-count:1!important; transition-duration:.001s!important} }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wobble"><feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4"/></filter>
+    <symbol id="goldstar" viewBox="0 0 40 40">
+      <path d="M20 2 L24.5 14 L37 15 L27 23 L30.5 35.5 L20 28.5 L9.5 35.5 L13 23 L3 15 L15.5 14 Z" fill="#f2b63d" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M20 7 L22.6 15 L31 15.8 L24.5 21 L26.6 29 L20 24.4 L13.4 29 L15.5 21 L9 15.8 L17.4 15 Z" fill="#ffd970"/>
+    </symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M12 1 L14 9 L23 12 L14 15 L12 23 L10 15 L1 12 L10 9 Z" fill="#ffd23d" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <svg class="doodle sparkle" style="left:-6px; top:44px" width="42" height="42" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg>
+  <svg class="doodle" style="left:330px; top:4px" width="54" height="34" viewBox="0 0 54 34" aria-hidden="true"><path d="M4 26 C 16 6, 34 4, 48 16 M48 16 L40 13 M48 16 L45 24" stroke="#f2b63d" stroke-width="3" fill="none"/></svg>
+  <div class="title-wrap">
+    <div class="tape" style="top:-15px; left:38%; width:130px; transform:rotate(-3deg)"></div>
+    <h1>The <span class="swap-word">HiveSwap</span> Scrapbook!</h1>
+  </div>
+  <span class="concept-chip">concept 03 · sticker edition ★</span>
+  <p class="tagline">same clever maths, stuck down with <span class="hl hl-y">washi tape</span> &amp; <span class="hl hl-p">too many stickers</span> ✂</p>
+  <div class="sticky-note" aria-hidden="true">only <b>3 swaps</b> needed!<br>(not 7 — checked twice ✓)</div>
+</header>
+
+<main>
+  <section class="card kraft torn hive-card" aria-label="Hive board">
+    <div class="tape l pink"></div><div class="tape r"></div>
+    <h2>my hive, <span class="hl hl-y">cut &amp; pasted</span> ✂</h2>
+    <p class="hive-sub">click a plan step → the A &amp; B stickers light up. pick a bee below &amp; stamp it into the <b>target</b> hive!</p>
+    <div class="board-label">now <span class="arrow-mini">⟶</span> <span class="hl hl-p">before</span> <span style="font-size:18px; color:var(--ink-soft)">(the messy reality)</span></div>
+    <div class="hexgrid" id="board-current" role="group" aria-label="Current hive, 25 slots"></div>
+    <div style="position:relative"><hr class="board-divider">
+    <svg class="draw-arrow" style="left:8px; top:-14px; width:74px; height:40px" viewBox="0 0 74 44" aria-hidden="true"><path style="--len:120" d="M6 6 C 30 34, 48 36, 64 22 M64 22 L52 20 M64 22 L59 32" stroke="#e05252" stroke-width="3.5"/></svg>
+    <span class="arrow-note" style="left:88px; top:-8px; color:var(--red); transform:rotate(-3deg)">swap-a-roo!</span></div>
+    <div class="board-label">after <span class="arrow-mini">⟶</span> <span class="hl hl-b">target</span> <span style="font-size:18px; color:var(--ink-soft)">(the dream hive, ★ = gifted)</span></div>
+    <div class="hexgrid offset" id="board-target" role="group" aria-label="Target hive, 25 slots"></div>
+  </section>
+
+  <div class="col">
+    <section class="card lined plan-card" aria-label="Swap plan checklist">
+      <div class="tape blue top"></div>
+      <h2>the plan 📋<br><span style="font-size:24px">(tick each one off in-game!)</span></h2>
+      <ol class="steps" id="steps"></ol>
+      <div class="plan-progress">
+        <span aria-hidden="true">✂</span>
+        <div class="progress-bar" role="progressbar" aria-label="Swaps done" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" id="progress-bar"><i id="progress-fill"></i></div>
+        <span id="progress-text">0 / 3 stuck down!</span>
+      </div>
+      <svg class="draw-arrow" style="right:16px; top:-44px; width:80px; height:52px" viewBox="0 0 86 60" aria-hidden="true"><path style="--len:170" d="M80 8 C 44 4, 18 20, 14 46 M14 46 L10 32 M14 46 L26 41" stroke="#e05252" stroke-width="3.5"/></svg>
+      <span class="arrow-note" style="right:96px; top:-42px; color:#ff8f8f; transform:rotate(4deg)">do these!</span>
+      <svg class="doodle sparkle" style="left:10px; bottom:-16px" width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg>
+    </section>
+
+    <section class="card combo-card" aria-label="Featured combo sticker">
+      <div class="tape pink" style="top:-13px; left:12px; transform:rotate(-24deg); width:96px"></div>
+      <div class="starburst" aria-hidden="true">
+        <svg viewBox="0 0 100 100"><path d="M50 2 L60 16 L76 7 L79 24 L95 22 L90 38 L102 46 L90 56 L97 71 L81 73 L82 90 L66 83 L56 97 L46 84 L32 95 L28 79 L12 83 L16 67 L2 59 L14 47 L4 33 L20 31 L19 14 L35 20 Z" fill="#f2b63d" stroke="#fff" stroke-width="3" stroke-linejoin="round" filter="url(#wobble)"/></svg>
+        <span>204<br>combos!</span>
+      </div>
+      <h2>combo of the day ★</h2>
+      <div class="combo-hexes" id="combo-hexes" aria-hidden="true"></div>
+      <p><b>Vector’s Cross</b> — five mythics in a plus.<br>stamp it straight onto your target hive!</p>
+      <button class="btn-stamp" id="stamp-combo" type="button">stamp it! ♥</button>
+    </section>
+
+    <section class="card" style="transform:rotate(1.8deg); padding:18px 20px" aria-label="How it works note">
+      <div class="tape blue" style="top:-13px; right:18px; transform:rotate(28deg); width:92px"></div>
+      <h3 style="font-size:27px">how to read the stickers</h3>
+      <p style="margin:7px 0 0; font-size:17.5px; line-height:1.35"><span class="hl hl-y">★ gold star</span> = gifted bee · <span class="hl hl-b">A / B letter blob</span> = the two slots that swap · <span class="hl hl-p">wobbly border</span> = “don’t worry, it’s a draft” ✏</p>
+    </section>
+  </div>
+
+  <section class="palette-wrap" aria-label="Bee palette sticker sheet">
+    <div class="card palette-card">
+      <div class="tape" style="top:-14px; left:60px; transform:rotate(-9deg)"></div>
+      <div class="tape pink" style="top:-14px; right:70px; transform:rotate(7deg)"></div>
+      <div class="sheet-head"><h2>sticker sheet 🎨</h2><span class="hint">← peel a bee, then poke a hex! (click again to un-peel)</span></div>
+      <div class="dock" id="dock" role="group" aria-label="Bee palette and tools"></div>
+    </div>
+  </section>
+</main>
+
+<footer>made with <span class="hl hl-y">glue sticks</span>, maths &amp; an unreasonable number of star stickers ★ — HiveSwap concept 03</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+var BEE_DEFS = {
+  Basic:{body:'#ffd23d', stripe:'#33241a', face:'happy', rar:'#e5d28a'},
+  Brave:{body:'#ffb03a', stripe:'#33241a', face:'brave', rar:'#a8d0f0'},
+  Cool:{body:'#6ec3e8', stripe:'#2a5a78', face:'cool', rar:'#a8d0f0'},
+  Bomber:{body:'#f2b63d', stripe:'#33241a', face:'brave', rar:'#a8d0f0'},
+  Hasty:{body:'#ffd76e', stripe:'#8a5a20', face:'happy', rar:'#a8d0f0'},
+  Bubble:{body:'#9adcff', stripe:'#2a5a78', face:'sleepy', rar:'#d3a6e8'},
+  Bucko:{body:'#4f9fd8', stripe:'#1e3f5c', face:'cool', rar:'#d3a6e8'},
+  Frosty:{body:'#bfe9ff', stripe:'#3a7ca5', face:'cool', rar:'#d3a6e8'},
+  Rage:{body:'#ff7a5c', stripe:'#7a2415', face:'brave', rar:'#d3a6e8'},
+  Fire:{body:'#ff9a3d', stripe:'#7a3a10', face:'brave', rar:'#d3a6e8'},
+  Honey:{body:'#ffcf3d', stripe:'#8a5a10', face:'sleepy', rar:'#d3a6e8'},
+  Commander:{body:'#f2b63d', stripe:'#33241a', face:'brave', rar:'#d3a6e8'},
+  Vector:{body:'#7ae0a3', stripe:'#1e5c3a', face:'cool', rar:'#ff9ad5'},
+  Precise:{body:'#ff9ad5', stripe:'#7a2a5c', face:'happy', rar:'#ff9ad5'},
+  Puppy:{body:'#e8b08a', stripe:'#6b3f22', face:'sleepy', rar:'#ffb347'},
+  Precious:{body:'#c9a6ff', stripe:'#4a2a7a', face:'happy', rar:'#ff9ad5'}
+};
+var CURRENT = ['Basic','Brave','Bubble','Cool','Bomber','Hasty','Frosty','Basic','Rage','Bumble','Looker','Bucko','Basic','Fire','Stubborn','Rad','Basic','Demo','Honey','Riley','Basic','Commander','Exhausted','Rascal','Basic'];
+var SWAPS = [[6,13],[3,18],[11,22]];
+var target = CURRENT.slice();
+SWAPS.forEach(function(p){ var t=target[p[0]]; target[p[0]]=target[p[1]]; target[p[1]]=t; });
+var targetGifted = new Set([6,12,19]);
+var slotStep = new Map();
+SWAPS.forEach(function(p,i){ slotStep.set(p[0],{step:i,letter:'a'}); slotStep.set(p[1],{step:i,letter:'b'}); });
+var ROT = [-3,2,-1,4,-2,1,-4,3,0,-2,3,-3,1,4,-1,2,-4,0,3,-2,1,-3,4,-1,2];
+var FACES = {
+  happy:'<circle cx="26" cy="29" r="2.6" fill="#33241a"/><circle cx="38" cy="29" r="2.6" fill="#33241a"/><path d="M28 34 Q32 37.5 36 34" stroke="#33241a" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+  brave:'<circle cx="26" cy="29" r="2.6" fill="#33241a"/><circle cx="38" cy="29" r="2.6" fill="#33241a"/><path d="M28.5 35.5 Q32 33.5 35.5 35.5" stroke="#33241a" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M22 24 L29 26.5 M42 24 L35 26.5" stroke="#33241a" stroke-width="2.2" stroke-linecap="round"/>',
+  cool:'<rect x="20" y="25" width="24" height="7" rx="3.5" fill="#33241a"/><path d="M29 35 Q32 37 35 35" stroke="#33241a" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  sleepy:'<path d="M23 29 Q26 31.5 29 29 M35 29 Q38 31.5 41 29" stroke="#33241a" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M30 35 Q32 34 34 35" stroke="#33241a" stroke-width="2" fill="none" stroke-linecap="round"/>'
+};
+function beeSVG(name){
+  var d = BEE_DEFS[name] || {body:'#ffd23d', stripe:'#33241a', face:'happy', rar:'#e5d28a'};
+  return '<svg class="bee" viewBox="0 0 64 52" aria-hidden="true">'
+    + '<ellipse cx="22" cy="14" rx="11" ry="6.5" fill="#dff4ff" opacity=".9" transform="rotate(-24 22 14)"/>'
+    + '<ellipse cx="42" cy="14" rx="11" ry="6.5" fill="#dff4ff" opacity=".9" transform="rotate(20 42 14)"/>'
+    + '<path d="M30 12 Q28 5 23 3 M34 12 Q36 5 41 3" stroke="#33241a" stroke-width="2" fill="none" stroke-linecap="round"/>'
+    + '<circle cx="23" cy="3" r="2.2" fill="#33241a"/><circle cx="41" cy="3" r="2.2" fill="#33241a"/>'
+    + '<ellipse cx="32" cy="30" rx="21" ry="15.5" fill="'+d.body+'" stroke="#fffef8" stroke-width="3.4"/>'
+    + '<path d="M14.5 31 Q32 38 49.5 31 L47 38.5 Q32 44 17 38.5 Z" fill="'+d.stripe+'" opacity=".5"/>'
+    + '<path d="M21 39.5 Q32 43.5 43 39.5 L40.5 44 Q32 46.5 23.5 44 Z" fill="'+d.stripe+'" opacity=".5"/>'
+    + '<ellipse cx="32" cy="30" rx="21" ry="15.5" fill="none" stroke="'+d.stripe+'" stroke-opacity=".35" stroke-width="1.4"/>'
+    + (FACES[d.face]||FACES.happy)
+    + '<circle cx="21.5" cy="31" r="2.6" fill="#ff9a9a" opacity=".75"/><circle cx="42.5" cy="31" r="2.6" fill="#ff9a9a" opacity=".75"/>'
+    + '</svg>';
+}
+var starSVG = '<svg class="gifted-star" viewBox="0 0 40 40" aria-hidden="true"><use href="#goldstar"/></svg>';
+function renderBoard(el, hive, giftedSet, boardId, i0){
+  el.innerHTML = hive.map(function(name,i){
+    var s = slotStep.get(i);
+    var letter = s ? '<span class="letter-sticker '+s.letter+'" style="--lr:'+(s.letter==='a'?-10:9)+'deg">'+s.letter.toUpperCase()+'</span>' : '';
+    var gift = giftedSet.has(i) ? starSVG : '';
+    var empty = !name;
+    var rar = (BEE_DEFS[name]||{}).rar || '#e5d28a';
+    return '<button type="button" class="hex-wrap sticker-pop'+(empty?' empty':'')+'" data-board="'+boardId+'" data-slot="'+i+'" style="--i:'+(i0+i)+'; --rot:'+ROT[i%ROT.length]+'deg" aria-label="Slot '+(i+1)+': '+(empty?'empty':name)+(giftedSet.has(i)?', gifted':'')+'">'
+      + letter + gift
+      + '<span class="hex white-ring"></span>'
+      + '<span class="hex inner" style="background:'+(empty?'':rar)+'">'+(empty?'':beeSVG(name))+'</span>'
+      + '<span class="slot-no">'+(i+1)+'</span></button>';
+  }).join('');
+}
+var curEl = document.getElementById('board-current');
+var tgtEl = document.getElementById('board-target');
+renderBoard(curEl, CURRENT, new Set(), 'current', 0);
+renderBoard(tgtEl, target, targetGifted, 'target', 25);
+var state = { active:-1, done:new Set(), brush:null, mode:'brush' };
+var stepsEl = document.getElementById('steps');
+SWAPS.forEach(function(p,i){
+  var a=p[0], b=p[1];
+  var li=document.createElement('li');
+  li.innerHTML = '<button type="button" class="step" data-step="'+i+'" aria-pressed="false">'
+    + '<span class="check" aria-hidden="true"><svg viewBox="0 0 34 32"><path d="M5 18 L13 26 L29 6"/></svg></span>'
+    + '<span class="step-text"><span class="chip-a">A</span> slot <b>'+(a+1)+'</b> <span class="slot-tag">('+CURRENT[a]+' → '+target[a]+')</span> ⇄ <span class="chip-b">B</span> slot <b>'+(b+1)+'</b> <span class="slot-tag">('+CURRENT[b]+' → '+target[b]+')</span></span></button>';
+  stepsEl.appendChild(li);
+});
+var toastTimer;
+function toast(msg){
+  var t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove('show'); },3200);
+}
+function setActiveStep(i, announce){
+  state.active=i;
+  document.querySelectorAll('.step').forEach(function(el){
+    var on = +el.dataset.step===i;
+    el.classList.toggle('active', on); el.setAttribute('aria-pressed', on);
+  });
+  var pair = i>=0 ? SWAPS[i] : null;
+  document.querySelectorAll('.hex-wrap').forEach(function(w){
+    var slot=+w.dataset.slot;
+    var s=slotStep.get(slot);
+    var isA = pair && slot===pair[0], isB = pair && slot===pair[1];
+    w.classList.toggle('hl-a', !!isA);
+    w.classList.toggle('hl-b', !!isB);
+    w.classList.toggle('dimmed', !!pair && !isA && !isB);
+    w.classList.toggle('is-a', !!(s&&s.letter==='a'));
+    w.classList.toggle('is-b', !!(s&&s.letter==='b'));
+  });
+  if(announce && pair) toast('swap '+(i+1)+': '+CURRENT[pair[0]]+' ⇄ '+CURRENT[pair[1]]+' — watch the A/B stickers!');
+}
+function updateProgress(){
+  var n=state.done.size;
+  document.getElementById('progress-fill').style.width=(n/3*100)+'%';
+  document.getElementById('progress-bar').setAttribute('aria-valuenow', n);
+  document.getElementById('progress-text').textContent=n+' / 3 stuck down!';
+  if(n===3) toast('all 3 swaps done — glue stick down, hive = perfect! ★★★');
+}
+stepsEl.addEventListener('click', function(e){
+  var btn=e.target.closest('.step'); if(!btn) return;
+  var i=+btn.dataset.step;
+  setActiveStep(state.active===i ? -1 : i, true);
+  btn.classList.toggle('done');
+  if(state.done.has(i)) state.done.delete(i); else state.done.add(i);
+  updateProgress();
+  if(state.done.has(i)) toast('ticked off! '+state.done.size+' of 3 swaps stuck down ✂');
+});
+var dock=document.getElementById('dock');
+var PALETTE=['Basic','Brave','Cool','Bubble','Frosty','Rage','Honey','Bucko','Vector','Precise','Puppy','Precious'];
+PALETTE.forEach(function(name,i){
+  var d=BEE_DEFS[name];
+  var b=document.createElement('button');
+  b.type='button'; b.className='bee-sticker sticker-pop'; b.dataset.bee=name;
+  b.style.cssText='--i:'+(30+i)+'; --rot:'+[-4,3,-2,5,-3,2,-5,4,-1,3,-4,2][i%12]+'deg';
+  b.setAttribute('aria-pressed','false');
+  b.setAttribute('aria-label','Peel '+name+' sticker');
+  b.innerHTML='<span class="rar" style="background:'+d.rar+'"></span>'+beeSVG(name)+'<span class="nm">'+name+'</span>';
+  dock.appendChild(b);
+});
+[{id:'gifted',big:'★',label:'gifted star',color:'#f2b63d'},{id:'eraser',big:'⌫',label:'peel off',color:'#e05252'}].forEach(function(t,i){
+  var b=document.createElement('button');
+  b.type='button'; b.className='tool-sticker sticker-pop'; b.dataset.tool=t.id;
+  b.style.cssText='--i:'+(44+i);
+  b.setAttribute('aria-pressed','false');
+  b.innerHTML='<span class="big" style="color:'+t.color+'">'+t.big+'</span>'+t.label;
+  dock.appendChild(b);
+});
+function clearBrush(){
+  state.brush=null; state.mode='brush';
+  document.querySelectorAll('.bee-sticker,.tool-sticker').forEach(function(el){ el.classList.remove('selected'); el.setAttribute('aria-pressed','false'); });
+}
+function setBrush(btn){
+  var was=btn.classList.contains('selected');
+  clearBrush();
+  if(was){ toast('stuck it back on the sheet ↩'); return; }
+  btn.classList.add('selected'); btn.setAttribute('aria-pressed','true');
+  if(btn.dataset.bee){ state.brush=btn.dataset.bee; toast('peeled '+btn.dataset.bee+'! now poke a target hex ★'); }
+  else { state.mode=btn.dataset.tool; toast(btn.dataset.tool==='gifted' ? 'gold star in hand — poke a bee to gift it!' : 'eraser out — poke a hex to peel it clean'); }
+}
+dock.addEventListener('click', function(e){ var btn=e.target.closest('button'); if(btn) setBrush(btn); });
+function applyToHex(wrap){
+  var slot=+wrap.dataset.slot;
+  var isTarget = wrap.dataset.board==='target';
+  var name = isTarget ? target[slot] : CURRENT[slot];
+  if(!state.brush && state.mode==='brush'){
+    var s=slotStep.get(slot);
+    if(s) setActiveStep(s.step,false);
+    toast('slot '+(slot+1)+': '+(name||'empty')+((isTarget&&targetGifted.has(slot))?' ★ gifted':'')+' — peel a sticker below to change the target!');
+    return;
+  }
+  if(!isTarget){ toast('careful — that\u2019s the \u201cbefore\u201d hive! stickers go on the target →'); return; }
+  if(state.mode==='gifted'){
+    if(targetGifted.has(slot)) targetGifted.delete(slot); else targetGifted.add(slot);
+    var has=targetGifted.has(slot);
+    var old=wrap.querySelector('.gifted-star'); if(old) old.remove();
+    if(has) wrap.insertAdjacentHTML('afterbegin', starSVG);
+    wrap.setAttribute('aria-label','Slot '+(slot+1)+': '+(target[slot]||'empty')+(has?', gifted':''));
+    toast(has ? '★ gifted! slot '+(slot+1)+' gets a gold star' : 'star peeled off slot '+(slot+1));
+  } else if(state.mode==='eraser'){
+    target[slot]='';
+    wrap.classList.add('empty');
+    var inner0=wrap.querySelector('.hex.inner'); inner0.innerHTML=''; inner0.style.background='';
+    toast('peeled slot '+(slot+1)+' clean — blank canvas!');
+  } else if(state.brush){
+    target[slot]=state.brush;
+    var inner=wrap.querySelector('.hex.inner');
+    inner.style.background=BEE_DEFS[state.brush].rar;
+    inner.innerHTML=beeSVG(state.brush);
+    wrap.classList.remove('empty');
+    inner.classList.remove('stamp-in'); void inner.offsetWidth; inner.classList.add('stamp-in');
+    wrap.setAttribute('aria-label','Slot '+(slot+1)+': '+state.brush+(targetGifted.has(slot)?', gifted':''));
+    toast('stamped '+state.brush+' into slot '+(slot+1)+'! ✂');
+  }
+}
+function peekStep(slotIdx){ var s=slotStep.get(slotIdx); if(s) setActiveStep(s.step,false); }
+document.querySelectorAll('.hex-wrap').forEach(function(w){
+  w.addEventListener('click', function(){ applyToHex(w); });
+  w.addEventListener('mouseenter', function(){ peekStep(+w.dataset.slot); });
+  w.addEventListener('focus', function(){ peekStep(+w.dataset.slot); });
+});
+var comboEl=document.getElementById('combo-hexes');
+[['Precise',0],['Vector',-10],['Precious',8],['Precise',12],['Vector',-6]].forEach(function(pair){
+  var d=document.createElement('span'); d.className='mini-hex'; d.style.setProperty('--r', pair[1]+'deg');
+  d.innerHTML='<i style="background:'+BEE_DEFS[pair[0]].rar+'">'+beeSVG(pair[0])+'</i>';
+  comboEl.appendChild(d);
+});
+function burstStars(x,y,n){
+  for(var i=0;i<n;i++){
+    var s=document.createElement('span'); s.className='burst-star';
+    s.innerHTML='<svg width="'+(18+Math.random()*16)+'" height="20" viewBox="0 0 24 24"><use href="#spark"/></svg>';
+    var ang=Math.random()*Math.PI*2, dist=60+Math.random()*110;
+    s.style.cssText='left:'+x+'px; top:'+y+'px; --tx:'+(Math.cos(ang)*dist)+'px; --ty:'+(Math.sin(ang)*dist-30)+'px';
+    document.body.appendChild(s); setTimeout(function(el){ return function(){ el.remove(); }; }(s), 950);
+  }
+}
+document.getElementById('stamp-combo').addEventListener('click', function(e){
+  var rect=e.currentTarget.getBoundingClientRect();
+  burstStars(rect.left+rect.width/2, rect.top, 10);
+  [[6,'Precise'],[11,'Vector'],[12,'Precious'],[13,'Precise'],[17,'Vector']].forEach(function(pair,k){
+    setTimeout(function(){
+      target[pair[0]]=pair[1];
+      var wrap=tgtEl.querySelector('[data-slot="'+pair[0]+'"]'); if(!wrap) return;
+      var inner=wrap.querySelector('.hex.inner');
+      inner.style.background=BEE_DEFS[pair[1]].rar; inner.innerHTML=beeSVG(pair[1]);
+      wrap.classList.remove('empty'); inner.classList.remove('stamp-in'); void inner.offsetWidth; inner.classList.add('stamp-in');
+    }, k*130);
+  });
+  toast('combo stamped! ★ (slots 7·12·13·14·18 — go peek!)');
+  setActiveStep(-1,false);
+});
+setActiveStep(0,false);
+setTimeout(function(){ toast('welcome to the scrapbook! hover a sticker — they wiggle ✂'); }, 700);
+</script>
+</body>
+</html>
