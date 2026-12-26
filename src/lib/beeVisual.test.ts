@@ -20,6 +20,27 @@ describe('beeVisual', () => {
   test('cellBackground returns a string for an unknown bee', () => {
     expect(typeof cellBackground('NoSuchBee')).toBe('string');
     expect(cellBackground('NoSuchBee')).toBe(cellBackground(''));
+    expect(cellBackground('NoSuchBee')).toBe(
+      'linear-gradient(160deg,#ffe78f,#ffd257)',
+    );
+  });
+
+  test('cellBackground distinguishes Event, Blue, Red and colorless bees', () => {
+    // Event wins over color (Bear is Event/None; Cobalt is Event/Blue).
+    expect(cellBackground('Bear')).toBe(
+      'linear-gradient(160deg,#c4f7ea 0%,#9aebd8 60%,#7cdcc8 100%)',
+    );
+    expect(cellBackground('Cobalt')).toBe(cellBackground('Bear'));
+
+    expect(cellBackground('Bumble')).toBe(
+      'linear-gradient(160deg,#d2ccff 0%,#b7aff8 55%,#9e95ee 100%)',
+    );
+    expect(cellBackground('Rad')).toBe(
+      'linear-gradient(160deg,#ffc19e 0%,#ff9f74 60%,#f78a5f 100%)',
+    );
+    expect(cellBackground('Basic')).toBe(
+      'linear-gradient(160deg,#ffe995 0%,#ffd666 55%,#f7c544 100%)',
+    );
   });
 
   test('RARITY_COLOR covers all Rarities', () => {

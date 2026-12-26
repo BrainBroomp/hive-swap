@@ -249,6 +249,21 @@ describe("exact minimality vs BFS", () => {
     }
   });
 
+  it("sorts tied diff counts by key", () => {
+    const cur = [mk("A"), mk("B")];
+    const tgt = [mk("C"), mk("D")];
+    const p = planSwaps(cur, tgt, 2);
+    expect(p.feasible).toBe(false);
+    expect(p.diff.missing.map((d) => d.key)).toEqual([
+      cellKey(mk("C")),
+      cellKey(mk("D")),
+    ]);
+    expect(p.diff.extra.map((d) => d.key)).toEqual([
+      cellKey(mk("A")),
+      cellKey(mk("B")),
+    ]);
+  });
+
   it("reports gifted/mutation differences in the infeasible diff", () => {
     const cur = [mk("A", true, "Attack"), mk("B", false, null)];
     const tgt = [mk("A", false, "Attack"), mk("B", false, null)];
@@ -394,4 +409,56 @@ describe("heuristic fallback contract", () => {
     expect(forced.exact).toBe(false);
     expect(forced.swaps.length).toBeGreaterThan(0);
   });
+
+  it("runs bounded 2-opt local improvement inside the heuristic fallback", () => {
+    const [current, target] = makeKeyedCase(50, 8, 2607);
+    const optimal = check(50, current, target, "2opt-reference");
+    const forced = check(50, current, target, "2opt-heuristic", {
+      exactBudget: 1,
+      timeBudgetMs: 100,
+    });
+    expect(forced.exact).toBe(false);
+    expect(forced.swaps.length).toBeGreaterThanOrEqual(optimal.swaps.length);
+  });
+
+  it("aborts cycle enumeration cleanly across scaled time budgets", () => {
+    // Scale budgets to the machine's own exact-search duration so the deadline
+    // lands inside cycle enumeration on both fast and slow CI runners.
+    for (const seed of [92011, 92014]) {
+      const [current, target] = makeKeyedCase(50, 20, seed);
+      planSwaps(current, target, 50, { timeBudgetMs: 1000, exactBudget: 1e9 });
+      const t0 = performance.now();
+      planSwaps(current, target, 50, { timeBudgetMs: 1000, exactBudget: 1e9 });
+      const baseline = performance.now() - t0;
+      let sawFallback = false;
+      for (let i = 1; i <= 8; i++) {
+        const plan = check(50, current, target, `enum-deadline-${seed}-${i}`, {
+          timeBudgetMs: baseline * (i / 8),
+          exactBudget: 1e9,
+        });
+        if (!plan.exact) sawFallback = true;
+      }
+      expect(sawFallback, `seed ${seed}: expected at least one budget abort`).toBe(
+        true,
+      );
+    }
+  });
 });
+
+/** Seeded 50-cell hive with `distinct` distinct key types. */
+function makeKeyedCase(
+  n: number,
+  distinct: number,
+  seed: number,
+): [Cell[], Cell[]] {
+  const keyCells: Cell[] = Array.from({ length: distinct }, (_, i) => ({
+    bee: "K" + i,
+    gifted: i % 3 === 0,
+    mutation: i % 4 === 0 ? "Attack" : null,
+  }));
+  const current: Cell[] = Array.from(
+    { length: n },
+    (_, j) => keyCells[j % distinct],
+  );
+  return [current, shuffle(current, mulberry32(seed))];
+}
