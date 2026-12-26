@@ -322,10 +322,11 @@ function listHives(db: Database, params: URLSearchParams): PublicHive[] {
   const where: string[] = [];
   const sqlParams: (string | number)[] = [];
 
-  const size = parseIntParam(params.get("size"), "size");
-  if (size !== null) {
-    where.push("size = ?");
-    sqlParams.push(size);
+  // Single `size` is an exact match; repeated `size` params select any of them.
+  const sizes = params.getAll("size").map((raw) => parseIntParam(raw, "size"));
+  if (sizes.length > 0) {
+    where.push("size IN (" + sizes.map(() => "?").join(", ") + ")");
+    sqlParams.push(...sizes);
   }
   const minLikes = parseIntParam(params.get("minLikes"), "minLikes");
   if (minLikes !== null) {

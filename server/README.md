@@ -66,7 +66,7 @@ so `sort=new` is deterministic even for same-millisecond publishes.
 All filters are combinable; `bee`, `giftedOnly`, `mutation` and `color` apply to `cells`
 (the current hive), not `targetCells`.
 
-- `size=<int>` — exact hive size.
+- `size=<int>` — exact hive size (may be repeated, e.g. `size=25&size=30`, to match any of several sizes).
 - `bee=<id>` — any cell with `cell.bee == id`.
 - `giftedOnly=1` (or `true`) — at least one gifted cell.
 - `mutation=<name>` — any cell with `cell.mutation == name`.

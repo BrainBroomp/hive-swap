@@ -318,6 +318,9 @@ describe("filters, sort, paging", () => {
     expect(ids((await (await get("/hives?size=30")).json()).hives)).toEqual([
       blue.id,
     ]);
+    expect(
+      ids((await (await get("/hives?size=25&size=30")).json()).hives),
+    ).toEqual(ids([red, blue, mixed, colorless]));
     expect(ids((await (await get("/hives?bee=Cool")).json()).hives)).toEqual(
       ids([blue, mixed]),
     );
