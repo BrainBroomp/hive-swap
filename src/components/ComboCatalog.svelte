@@ -65,7 +65,7 @@
   const inputCls =
     "rounded-control border border-line-2 bg-input px-3 py-2 text-[13px] text-text placeholder:text-placeholder outline-none focus:border-gold";
   const chipCls =
-    "chip [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5 data-[active=true]:border-gold data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft";
+    "chip-paper [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-paper-ink";
 
   let query = $state("");
   let sizeFilter = $state(0);
@@ -220,7 +220,7 @@
           "Catalog · December 25, 2026 update",
         )}
       </div>
-      <h2 class="font-display text-section text-text-bright mt-1 font-bold">
+      <h2 class="font-hand -rotate-[0.6deg] text-[clamp(32px,3.6vw,44px)] leading-[0.95] font-bold text-paper">
         Hive Combo · {t("catalog.shapes204")}
       </h2>
       <p class="text-muted mt-2 max-w-[800px] text-sm leading-[1.55]">
@@ -240,35 +240,35 @@
     </div>
     <div class="flex flex-wrap items-stretch gap-2">
       <div
-        class="rounded-control border-line bg-panel flex min-w-[86px] flex-col items-center justify-center border px-[13px] py-2"
+        class="flex min-w-[86px] -rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-paper-ink/50 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-display text-gold-soft text-[21px] leading-[1.15] font-bold tabular-nums"
+          class="font-hand text-[27px] leading-[1.05] font-bold tabular-nums text-[#8a5a00]"
           >204</b
         >
-        <span class="text-muted max-w-32 text-center text-[11px] leading-[1.25]"
+        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
           >{tr("комбо", "combos")}</span
         >
       </div>
       <div
-        class="rounded-control border-gold/45 bg-panel flex min-w-[86px] flex-col items-center justify-center border px-[13px] py-2"
+        class="flex min-w-[86px] rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-gold-deep/70 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-display text-gold-soft text-[21px] leading-[1.15] font-bold tabular-nums"
+          class="font-hand text-[27px] leading-[1.05] font-bold tabular-nums text-[#8a5a00]"
           >{buildableCount}</b
         >
-        <span class="text-muted max-w-32 text-center text-[11px] leading-[1.25]"
+        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
           >{t("catalog.buildableFromYourBees")}</span
         >
       </div>
       <div
-        class="rounded-control border-line bg-panel flex min-w-[86px] flex-col items-center justify-center border px-[13px] py-2"
+        class="flex min-w-[86px] -rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-paper-ink/50 bg-paper-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
       >
         <b
-          class="font-display text-gold-soft text-[21px] leading-[1.15] font-bold tabular-nums"
+          class="font-hand text-[27px] leading-[1.05] font-bold tabular-nums text-[#8a5a00]"
           >{activeTargetCodes.size}</b
         >
-        <span class="text-muted max-w-32 text-center text-[11px] leading-[1.25]"
+        <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
           >{tr("активны в цели", "active in target")}</span
         >
       </div>
@@ -278,7 +278,9 @@
     </div>
   </div>
 
-  <div class="panel-card rounded-card flex flex-col gap-3 p-3">
+  <div class="kraft-card relative flex flex-col gap-3 p-3 pt-4">
+    <span aria-hidden="true" class="tape-strip absolute -top-3 left-8 z-[6] h-[24px] w-[104px] -rotate-[5deg]"></span>
+    <span aria-hidden="true" class="tape-strip tape-strip-pink absolute -top-3 right-8 z-[6] h-[24px] w-[104px] rotate-[4deg]"></span>
     <div class="flex flex-wrap gap-2">
       <div class="relative min-w-[220px] flex-1">
         <svg
@@ -320,7 +322,7 @@
     <div class="flex flex-wrap items-start gap-x-[22px] gap-y-2.5">
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="text-eyebrow text-[11px] font-extrabold tracking-[0.07em] whitespace-nowrap uppercase"
+          class="font-hand text-[20px] leading-none font-bold whitespace-nowrap text-paper-ink-soft"
           >{t("catalog.size")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -337,7 +339,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="text-eyebrow text-[11px] font-extrabold tracking-[0.07em] whitespace-nowrap uppercase"
+          class="font-hand text-[20px] leading-none font-bold whitespace-nowrap text-paper-ink-soft"
           >{t("catalog.gifted")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -366,7 +368,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="text-eyebrow text-[11px] font-extrabold tracking-[0.07em] whitespace-nowrap uppercase"
+          class="font-hand text-[20px] leading-none font-bold whitespace-nowrap text-paper-ink-soft"
           >{t("label.mutation")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -395,7 +397,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="text-eyebrow text-[11px] font-extrabold tracking-[0.07em] whitespace-nowrap uppercase"
+          class="font-hand text-[20px] leading-none font-bold whitespace-nowrap text-paper-ink-soft"
           >{tr("Наличие", "Availability")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -495,10 +497,10 @@
 
   {#if filtered.length === 0}
     <div
-      class="hex-texture rounded-card border-line bg-panel flex flex-col items-center gap-2 border border-dashed px-5 py-[30px] text-center"
+      class="flex -rotate-[0.5deg] flex-col items-center gap-2 rounded-[255px_18px_225px_18px/18px_225px_18px_255px] border-2 border-dashed border-paper-ink/50 bg-paper px-5 py-[30px] text-center text-paper-ink shadow-[3px_5px_0_rgba(0,0,0,0.3)]"
     >
       <svg
-        class="text-muted size-8"
+        class="size-8 text-paper-ink-soft"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -508,10 +510,10 @@
       >
         <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
       </svg>
-      <h3 class="font-display text-base font-bold">
+      <h3 class="font-hand text-[26px] leading-none font-bold text-paper-ink">
         {t("catalog.nothingFound")}
       </h3>
-      <p class="text-muted text-[13px]">
+      <p class="text-[13px] text-paper-ink-soft">
         {tr(
           "Попробуйте изменить запрос или сбросить фильтры.",
           "Try changing the query or resetting the filters.",
@@ -539,13 +541,14 @@
         )}
         <article
           id="combo-card-{c.code}"
-          class="panel-card rounded-card data-[highlight=true]:border-gold data-[target=true]:border-green/60 flex min-w-0 scroll-mt-[90px] flex-col gap-2.5 p-3"
+          class="paper-card relative flex min-w-0 scroll-mt-[90px] flex-col gap-2.5 p-3 data-[highlight=true]:-rotate-[0.6deg] data-[highlight=true]:outline-3 data-[highlight=true]:outline-marker-pink data-[target=true]:outline-2 data-[target=true]:outline-green-700"
           data-highlight={highlight === c.code}
           data-target={inTarget}
         >
+          <span aria-hidden="true" class="tape-strip absolute -top-2 right-5 z-[5] h-[20px] w-[76px] rotate-[24deg]"></span>
           <div class="flex flex-col gap-3 md:flex-row md:items-start">
             <div
-              class="rounded-control border-line-2 bg-input flex min-h-[92px] w-full flex-[0_0_126px] items-center justify-center border p-1 md:w-auto"
+              class="flex min-h-[92px] w-full flex-[0_0_126px] items-center justify-center rounded-control border-2 border-paper-ink/40 bg-input p-1 shadow-[inset_0_0_0_2px_rgba(255,253,244,0.15)] md:w-auto"
               style="--cc: {b.color}"
             >
               <ComboShape
@@ -558,13 +561,13 @@
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span
-                  class="border-gold/40 bg-gold/10 text-gold-pale rounded-[7px] border px-[7px] py-0.5 text-[11px] font-extrabold tabular-nums"
+                  class="rounded-[7px] border border-gold-deep/60 bg-gold/25 px-[7px] py-0.5 text-[11px] font-extrabold tabular-nums text-[#8a5a00]"
                   >{c.code}</span
                 >
-                <h3 class="text-[14.5px] leading-[1.28]">{c.name}</h3>
+                <h3 class="font-hand text-[22px] leading-[1.05] font-bold text-paper-ink">{c.name}</h3>
               </div>
               <div class="mt-1.5 flex flex-wrap gap-[5px]">
-                <span class="chip !cursor-default tabular-nums"
+                <span class="chip-paper !cursor-default tabular-nums"
                   >{plural(
                     i18n.lang,
                     c.slots.length,
@@ -573,13 +576,13 @@
                 >
                 {#if needGifted}
                   <span
-                    class="chip border-gold/40 bg-gold/10 text-gold-pale !cursor-default"
+                    class="chip-paper border-gold-deep/60 bg-gold/25 !cursor-default"
                     >★ {t("label.giftedRequired")}</span
                   >
                 {/if}
                 {#if mut}
                   <span
-                    class="chip border-violet-2/40 text-violet-soft !cursor-default"
+                    class="chip-paper border-violet-700/40 bg-violet-100 !cursor-default !text-violet-900"
                     title={tr(
                       "Требуется мутация группы «" +
                         mut.ru +
@@ -594,19 +597,19 @@
                 {/if}
                 {#if inCurrent}
                   <span
-                    class="chip border-cyan/40 text-mint-soft !cursor-default"
+                    class="chip-paper border-marker-blue/50 bg-sky-100 !cursor-default !text-sky-900"
                     >{t("label.activeNow")}</span
                   >
                 {/if}
                 {#if inTarget}
                   <span
-                    class="chip border-green/40 text-green-soft !cursor-default"
+                    class="chip-paper border-green-700/40 bg-green-100 !cursor-default !text-green-900"
                     >✓ {t("label.inTarget")}</span
                   >
                 {/if}
               </div>
               <ul
-                class="text-text marker:text-gold mt-2 list-disc pl-4 text-[12.5px] leading-[1.45]"
+                class="mt-2 list-disc pl-4 text-[12.5px] leading-[1.45] text-paper-ink-soft marker:text-gold-deep"
                 lang="en"
               >
                 {#each c.effect as e}
@@ -616,7 +619,7 @@
             </div>
           </div>
 
-          <div class="border-line-2 flex flex-col gap-2 border-t pt-2">
+          <div class="flex flex-col gap-2 border-t border-paper-ink/25 pt-2">
             <div class="flex flex-wrap gap-[5px]">
               {#each needs as n (n.bee + "|" + n.gifted)}
                 {const miss = $derived(
@@ -625,8 +628,8 @@
                 <span
                   class="inline-flex items-center gap-1 rounded-[9px] border py-0.5 pr-1.5 pl-[3px] text-[11px] font-bold whitespace-nowrap tabular-nums {miss >
                   0
-                    ? 'border-hazard/55 bg-panel-2 text-hazard-soft'
-                    : 'border-line-2 bg-input text-text'}"
+                    ? 'border-amber-700/50 bg-amber-100 text-amber-900'
+                    : 'border-paper-ink/30 bg-paper-2 text-paper-ink'}"
                   title={comboNeedsLabel(n, i18n.lang) +
                     (miss > 0
                       ? tr(" · не хватает " + miss, " · missing " + miss)
@@ -649,7 +652,7 @@
               {#if hasCurrent}
                 {#if av.buildable}
                   <span
-                    class="text-green-soft text-[11.5px] leading-[1.3] font-bold"
+                    class="text-[11.5px] leading-[1.3] font-bold text-green-800"
                     title={tr(
                       "Все нужные пчёлы есть в текущем хайве",
                       "All required bees are in the current hive",
@@ -659,7 +662,7 @@
                   </span>
                 {:else}
                   <span
-                    class="text-hazard-soft text-[11.5px] leading-[1.3] font-bold"
+                    class="text-[11.5px] leading-[1.3] font-bold text-[#8a5a00]"
                     title={av.missing
                       .map((m) => comboNeedsLabel(m, i18n.lang))
                       .join(", ")}

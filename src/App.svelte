@@ -599,15 +599,15 @@
   const iconBtn =
     "grid place-items-center size-11 md:size-8 rounded-[10px] border border-line-2 bg-panel-2 text-muted hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright disabled:opacity-35";
   const toastDot: Record<"info" | "warn" | "error", string> = {
-    info: "bg-cyan text-cyan",
-    warn: "bg-hazard text-hazard",
-    error: "bg-danger text-danger",
+    info: "bg-marker-blue text-marker-blue",
+    warn: "bg-gold-deep text-gold-deep",
+    error: "bg-marker-red text-marker-red",
   };
 </script>
 
 <div class="font-body text-text min-h-screen">
   <header
-    class="border-line sticky top-0 z-[300] border-b bg-bg"
+    class="border-paper-ink/40 sticky top-0 z-[300] border-b-2 bg-desk-2/95 shadow-[0_2px_0_rgba(0,0,0,0.25)] backdrop-blur-sm"
   >
     <div
       class="max-xs:flex-wrap mx-auto flex min-h-[66px] max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 max-md:flex-nowrap max-md:gap-x-3.5 max-md:px-3"
@@ -637,7 +637,7 @@
         </span>
         <span class="flex flex-col">
           <span
-            class="font-display text-text-bright text-[17px] leading-none font-extrabold"
+            class="font-hand -rotate-1 text-[27px] leading-none font-bold text-paper"
           >
             Hive<span class="text-gold">Swap</span>
           </span>
@@ -648,7 +648,7 @@
       </button>
 
       <div
-        class="border-line-2 max-xs:order-3 max-xs:w-full inline-flex gap-1 rounded-[14px] border bg-panel-2 p-1"
+        class="max-xs:order-3 max-xs:w-full inline-flex -rotate-[0.5deg] gap-1 rounded-[10px] border-2 border-paper-ink/60 bg-paper-2 p-1 shadow-[2px_3px_0_rgba(0,0,0,0.4)]"
         aria-label={t("app.sections")}
         role="tablist"
       >
@@ -659,14 +659,14 @@
             role="tab"
             aria-selected={tab === tb}
             data-active={tab === tb}
-            class="text-muted hover:text-text data-[active=true]:text-gold-ink max-xs:flex-1 max-xs:justify-center inline-flex items-center gap-1.5 rounded-[10px] border-0 bg-transparent px-[15px] py-2 text-[13.5px] font-bold transition hover:bg-white/5 max-md:min-h-11 data-[active=true]:bg-gold"
+            class="text-paper-ink-soft hover:text-paper-ink data-[active=true]:text-gold-ink max-xs:flex-1 max-xs:justify-center inline-flex items-center gap-1.5 rounded-[10px] border-0 bg-transparent px-[15px] py-2 text-[13.5px] font-bold transition hover:bg-gold/15 max-md:min-h-11 data-[active=true]:bg-gold"
             onclick={() => (tb === "combos" ? openCatalog() : switchTab(tb))}
             onkeydown={(e) => onTabKeydown(e, i)}
           >
             {t(`tab.${tb}`)}
             {#if tb === "combos"}
               <span
-                class="rounded-full bg-black/20 px-1.5 py-px text-[10.5px] font-extrabold tabular-nums"
+                class="rounded-full bg-paper-ink/15 px-1.5 py-px text-[10.5px] font-extrabold tabular-nums"
               >
                 {COMBOS.length}
               </span>
@@ -725,7 +725,7 @@
           <div class="min-w-0 flex-1">
             <div class="eyebrow">{t("app.eyebrow")}</div>
             <h1
-              class="font-display text-hero text-text-bright mt-1 font-extrabold"
+              class="font-hand mt-1 -rotate-[0.8deg] text-[clamp(38px,4.5vw,56px)] leading-[0.95] font-bold text-paper drop-shadow-[2px_3px_0_rgba(0,0,0,0.45)]"
             >
               {#if i18n.lang === "ru"}
                 Минимум свапов до <span
@@ -810,9 +810,10 @@
 
               {#if confirmReset}
                 <div
-                  class="border-rose/50 bg-panel-2 inline-flex flex-wrap items-center gap-1.5 rounded-[10px] border px-2 py-1"
+                  class="relative inline-flex -rotate-1 flex-wrap items-center gap-1.5 rounded-[6px] border border-paper-ink/50 bg-sticky px-2 py-1 shadow-[2px_3px_0_rgba(0,0,0,0.4)]"
                 >
-                  <span class="text-rose-soft text-[12px] font-bold"
+                  <span aria-hidden="true" class="tape-strip absolute -top-2 left-1/2 h-[15px] w-[54px] -translate-x-1/2 -rotate-2"></span>
+                  <span class="text-[12px] font-bold text-paper-ink"
                     >{t("app.resetAll")}?</span
                   >
                   <button
@@ -976,15 +977,15 @@
         </div>
 
         <div
-          class="border-line mt-3.5 rounded-card border border-dashed bg-panel px-4 py-[11px] text-[13px] leading-[1.5] text-muted"
+          class="mt-3.5 -rotate-[0.3deg] rounded-[255px_14px_225px_14px/14px_225px_14px_255px] border-2 border-dashed border-paper-ink/50 bg-paper px-4 py-[11px] text-[13px] leading-[1.5] text-paper-ink-soft shadow-[3px_4px_0_rgba(0,0,0,0.3)]"
         >
           {#if i18n.lang === "ru"}
             Целевой хайв можно собрать из комбо: откройте вкладку <b
-              class="text-gold-soft">«Комбо»</b
+              class="text-[#8a5a00]">«Комбо»</b
             > и нажмите «+ В цель» у нужной фигуры — HiveSwap поставит её в целевой хайв. Или нажмите «↑ Взять из текущего» и переставьте пчёл.
           {:else}
             You can build the target from combos: open the <b
-              class="text-gold-soft">Combos</b
+              class="text-[#8a5a00]">Combos</b
             > tab and press “+ To target” on a shape — HiveSwap stamps it into the target hive. Or press “↑ Take from current” and rearrange the bees.
           {/if}
         </div>
@@ -1061,19 +1062,20 @@
   >
     {#each toasts as tm (tm.id)}
       <div
-        class="text-text shadow-toast animate-toast-in pointer-events-auto flex items-start gap-2 rounded-[13px] border bg-panel-2 px-[13px] py-2.5 text-[13px] leading-[1.4] {tm.kind === 'error' ? 'border-danger/50' : 'border-line'}"
+        class="animate-toast-in pointer-events-auto relative flex rotate-[1.2deg] items-start gap-2 rounded-[4px] px-[13px] pt-3.5 pb-2.5 text-paper-ink shadow-[3px_5px_0_rgba(0,0,0,0.4)] {tm.kind === 'error' ? 'border-2 border-marker-red bg-sticky' : 'border border-paper-ink/40 bg-sticky'}"
         role={tm.kind === "error" ? "alert" : "status"}
       >
+        <span aria-hidden="true" class="tape-strip absolute -top-2 left-1/2 h-[16px] w-[66px] -translate-x-1/2 -rotate-2"></span>
         <span
-          class="mt-[5px] size-2 flex-none rounded-full {toastDot[
+          class="mt-[5px] size-2 flex-none rounded-full border border-paper-ink/50 {toastDot[
             tm.kind
-          ]} "
+          ]}"
           aria-hidden="true"
         ></span>
-        <span class="min-w-0 flex-1">{tm.msg}</span>
+        <span class="font-hand min-w-0 flex-1 text-[19px] leading-[1.1] font-semibold">{tm.msg}</span>
         <button
           type="button"
-          class="text-muted hover:text-text grid size-8 flex-none place-items-center rounded [@media(pointer:coarse)]:size-11"
+          class="text-paper-ink-soft hover:text-paper-ink grid size-8 flex-none place-items-center rounded [@media(pointer:coarse)]:size-11"
           onclick={() => dismissToast(tm.id)}
           aria-label={t("action.clear")}
         >

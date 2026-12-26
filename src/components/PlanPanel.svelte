@@ -70,7 +70,7 @@
   const btnPrimary =
     btnBase + " border-gold bg-gold text-gold-ink hover:brightness-105";
   const btnGhost =
-    btnBase + " border-line-2 bg-panel-2 text-text hover:border-gold/50";
+    btnBase + " border-paper-ink/40 bg-paper-2/80 text-paper-ink shadow-[0_1px_0_rgba(51,36,26,0.3)] hover:border-gold-deep";
   const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-[10px]";
   const btnPrimarySm = btnPrimary + " px-2.5 py-1.5 text-[12px] rounded-[10px]";
 
@@ -340,13 +340,15 @@
 </script>
 
 <aside
-  class="panel-card rounded-panel flex min-w-0 flex-col gap-3 p-4 xl:sticky xl:top-[82px] xl:max-h-[calc(100dvh-98px)] xl:overflow-y-auto [&>*]:flex-none"
+  class="ruled-paper relative flex min-w-0 rotate-[0.4deg] flex-col gap-3 rounded-[255px_18px_225px_18px/18px_225px_18px_255px] border-2 border-paper-ink/70 py-4 pr-4 pb-4 pl-[54px] text-paper-ink shadow-[4px_10px_0_rgba(0,0,0,0.28)] xl:sticky xl:top-[82px] xl:max-h-[calc(100dvh-98px)] xl:overflow-y-auto [&>*]:flex-none"
   aria-label={t("plan.swapPlan")}
 >
+  <span aria-hidden="true" class="tape-strip tape-strip-pink absolute -top-2 left-[18%] z-[6] h-[24px] w-[118px] -rotate-[3deg]"></span>
+  <span aria-hidden="true" class="tape-strip absolute -top-2 right-[10%] z-[6] h-[24px] w-[118px] rotate-[2deg]"></span>
   <div class="flex flex-wrap items-start justify-between gap-2">
     <div>
       <div class="eyebrow">{t("plan.result")}</div>
-      <h2 class="font-display mt-[3px] text-[19px]">{t("plan.swapPlan")}</h2>
+      <h2 class="font-hand mt-[3px] -rotate-[0.5deg] text-[32px] leading-none text-paper-ink">{t("plan.swapPlan")}</h2>
     </div>
     <button
       type="button"
@@ -398,7 +400,7 @@
         </svg>
         {t("plan.combosFromMyBeesCount", { count: possibleCombosCount })}
       </button>
-      <span class="text-muted text-[12.5px] font-semibold">
+      <span class="text-paper-ink-soft text-[12.5px] font-semibold">
         {tr(
           "только из текущих пчёл — ничего не добавляя и не убирая",
           "from your current bees only — nothing added or removed",
@@ -409,10 +411,10 @@
 
   {#if bothEmpty}
     <div
-      class="hex-texture rounded-card border-line flex flex-col items-start gap-[9px] border border-dashed px-3 py-3"
+      class="rounded-card flex flex-col items-start gap-[9px] border-2 border-dashed border-paper-ink/40 bg-paper-2/60 px-3 py-3"
     >
       <svg
-        class="text-gold size-8"
+        class="size-8 text-gold-deep"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -424,17 +426,17 @@
           d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5"
         />
       </svg>
-      <h3 class="font-display text-base font-bold">
+      <h3 class="font-hand text-[26px] leading-none font-bold text-paper-ink">
         {t("plan.startWithHives")}
       </h3>
-      <p class="text-muted text-[13px] leading-[1.55]">
+      <p class="text-[13px] leading-[1.55] text-paper-ink-soft">
         {#if i18n.lang === "ru"}
-          Слева — ваш <b class="text-gold-soft">текущий</b> хайв, справа —
-          <b class="text-gold-soft">целевой</b>. Заполните их скриншотами или
+          Слева — ваш <b class="text-[#8a5a00]">текущий</b> хайв, справа —
+          <b class="text-[#8a5a00]">целевой</b>. Заполните их скриншотами или
           конструктором, и здесь появится план свапов.
         {:else}
-          Left is your <b class="text-gold-soft">current</b> hive, right is the
-          <b class="text-gold-soft">target</b>. Fill them from screenshots or
+          Left is your <b class="text-[#8a5a00]">current</b> hive, right is the
+          <b class="text-[#8a5a00]">target</b>. Fill them from screenshots or
           build them by hand, and the swap plan will appear here.
         {/if}
       </p>
@@ -463,7 +465,7 @@
           {/if}
         </div>
       {/if}
-      <p class="text-muted text-[12.5px]">{t("plan.quickStart")}</p>
+      <p class="text-[12.5px] text-paper-ink-soft">{t("plan.quickStart")}</p>
       <button type="button" class={btnGhost} onclick={onOpenCatalog}
         >{t("plan.open204Combos")}</button
       >
@@ -715,10 +717,10 @@
       </div>
 
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 class="font-display text-sm">
+        <h3 class="font-hand text-[24px] leading-none font-bold text-paper-ink">
           {tr("Порядок свапов", "Swap order")}
         </h3>
-        <span class="text-muted text-[12.5px] font-semibold">
+        <span class="text-paper-ink-soft text-[12.5px] font-semibold">
           {tr(
             "наведите на шаг — слоты подсветятся на обоих хайвах",
             "hover a step — its slots light up on both hives",
@@ -755,7 +757,7 @@
           <button
             type="button"
             data-step-index={i}
-            class="rounded-control border-line-2 bg-panel-2 hover:border-gold/40 data-[active=true]:border-gold data-[active=true]:bg-panel-3 data-[hoverhint=true]:border-gold-pale flex w-full items-center gap-2 border px-2 py-1.5 text-left transition-colors duration-150 data-[done=true]:opacity-75 [@media(pointer:coarse)]:min-h-11"
+            class="rounded-[10px_4px_12px_4px] border border-transparent bg-transparent hover:bg-gold/15 data-[active=true]:border-paper-ink/50 data-[active=true]:bg-gold/25 data-[active=true]:shadow-[2px_2px_0_rgba(51,36,26,0.3)] data-[hoverhint=true]:border-marker-blue/60 flex w-full items-center gap-2 px-2 py-1.5 text-left text-paper-ink transition-colors duration-150 data-[done=true]:opacity-80 [@media(pointer:coarse)]:min-h-11"
             data-active={active}
             data-done={done}
             data-hoverhint={hovered}
@@ -829,26 +831,42 @@
                 ")",
             )}
           >
+            <svg
+              viewBox="0 0 24 24"
+              class="size-[24px] flex-none overflow-visible"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" stroke="var(--color-paper-ink)" stroke-width="2.2" fill="var(--color-paper-2)" />
+              <path
+                d="M7 12.5l3.2 3.2L17 8.5"
+                stroke="var(--color-marker-red)"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="[stroke-dasharray:24] transition-[stroke-dashoffset] duration-300 {done ? '[stroke-dashoffset:0]' : '[stroke-dashoffset:24]'}"
+              />
+            </svg>
             <span
-              class="bg-input grid size-[25px] flex-none place-items-center rounded-lg text-xs font-extrabold tabular-nums {active ||
+              class="grid size-[25px] flex-none place-items-center rounded-lg border text-xs font-extrabold tabular-nums {active ||
               hovered
-                ? 'bg-gold text-gold-ink'
-                : 'text-gold-soft'}"
+                ? 'border-gold-deep bg-gold text-gold-ink'
+                : 'border-paper-ink/35 bg-paper-2/80 text-paper-ink-soft'}"
             >
               {i + 1}
             </span>
             <span class="flex min-w-0 flex-1 items-center gap-[5px]">
               <span
-                class="bg-input flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-[9px] px-1 py-0.5 pl-1 {hovered
-                  ? 'border-hint-a border'
+                class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-[9px] border border-paper-ink/30 bg-paper-2/85 px-1 py-0.5 pl-1 text-paper-ink {hovered
+                  ? 'border-hint-a shadow-[0_0_0_1px_var(--color-hint-a)]'
                   : ''}"
               >
                 <span
-                  class="border-gold-ink text-gold-ink bg-hint-a grid size-[17px] flex-none place-items-center rounded-full border text-[10px] leading-none font-black"
+                  class="grid size-[19px] flex-none -rotate-6 place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 bg-hint-a font-hand text-[14px] leading-none font-bold text-white shadow-[0_1px_2px_rgba(43,29,18,0.4)]"
                   aria-hidden="true">A</span
                 >
                 <span
-                  class="bg-panel-3 text-text border border-line-2 flex-none rounded-md px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums"
+                  class="flex-none rounded-md border border-paper-ink/35 bg-paper px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums text-paper-ink"
                   >{tr("Слот " + (s.a + 1), "Slot " + (s.a + 1))}</span
                 >
                 {#if infoA}
@@ -864,20 +882,20 @@
                 >
               </span>
               <span
-                class="text-gold flex-none text-[15px] font-extrabold"
+                class="flex-none text-[15px] font-extrabold text-marker-red"
                 aria-hidden="true">⇄</span
               >
               <span
-                class="bg-input flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-[9px] px-1 py-0.5 pl-1 {hovered
-                  ? 'border-hint-b border'
+                class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-[9px] border border-paper-ink/30 bg-paper-2/85 px-1 py-0.5 pl-1 text-paper-ink {hovered
+                  ? 'border-hint-b shadow-[0_0_0_1px_var(--color-hint-b)]'
                   : ''}"
               >
                 <span
-                  class="border-gold-ink text-gold-ink bg-hint-b grid size-[17px] flex-none place-items-center rounded-full border text-[10px] leading-none font-black"
+                  class="grid size-[19px] flex-none -rotate-6 place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 bg-hint-b font-hand text-[14px] leading-none font-bold text-white shadow-[0_1px_2px_rgba(43,29,18,0.4)]"
                   aria-hidden="true">B</span
                 >
                 <span
-                  class="bg-panel-3 text-text border border-line-2 flex-none rounded-md px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums"
+                  class="flex-none rounded-md border border-paper-ink/35 bg-paper px-[5px] py-px text-[10.5px] font-extrabold whitespace-nowrap tabular-nums text-paper-ink"
                   >{tr("Слот " + (s.b + 1), "Slot " + (s.b + 1))}</span
                 >
                 {#if infoB}
@@ -899,11 +917,11 @@
     {/if}
 
     <details
-      class="border-line text-muted border-t pt-[9px] text-[12.5px] leading-[1.5]"
+      class="border-paper-ink/25 border-t pt-[9px] text-[12.5px] leading-[1.5] text-paper-ink-soft"
       open={stepsCount > 0 && stepsCount <= 12 && plan.exact}
     >
       <summary
-        class="text-gold-soft cursor-pointer text-[13px] font-extrabold select-none"
+        class="cursor-pointer text-[13px] font-extrabold text-[#8a5a00] select-none"
         >{t("plan.whyMinimal")}</summary
       >
       {#if plan.feasible && plan.exact}
@@ -912,7 +930,7 @@
             "Каждый перемешанный слот — это ребро «стоит пчела A → должна быть B». Так как набор пчёл одинаковый, рёбра распадаются на",
             "Each mismatched slot is an edge “currently bee A → should be B”. Since the bee sets are equal, the edges split into",
           )}{" "}
-          <b class="text-text tabular-nums">
+          <b class="tabular-nums text-paper-ink">
             {plan.cycleCount}
             {plural(i18n.lang, plan.cycleCount, PLURAL_FORMS.cycles[i18n.lang])}
           </b>{" "}
@@ -942,7 +960,7 @@
           )}
         </p>
       {:else if plan.feasible}
-        <p class="text-hazard-soft mt-1.5">{t("plan.budgetNote")}</p>
+        <p class="mt-1.5 font-semibold text-[#8a5a00]">{t("plan.budgetNote")}</p>
       {:else}
         <p class="mt-1.5">
           {tr(
@@ -1087,7 +1105,7 @@
       {/if}
     </div>
 
-    <p class="text-muted text-[12.5px] font-semibold">
+    <p class="text-paper-ink-soft text-[12.5px] font-semibold">
       {tr(
         "Что делать: замените лишних пчёл на недостающих в игре (инкубатор / яйца) — или поправьте целевой хайв под своих пчёл. Если не хватает только подарочности или мутации, отметьте это в целевом хайве (или снимите требование), если для вас это не важно.",
         "What to do: replace extra bees with the missing ones in game (incubator / eggs) — or adjust the target hive to your bees. If only gifted status or a mutation is missing, tick it on the target hive (or drop the requirement) when it does not matter to you.",
@@ -1112,17 +1130,17 @@
   {/if}
 
   {#if filledCur > 0 && filledTgt > 0}
-    <div class="border-line flex flex-col gap-2 border-t pt-[11px]">
+    <div class="flex flex-col gap-2 border-t border-paper-ink/25 pt-[11px]">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="font-display text-sm">{t("plan.activeCombos")}</h3>
+        <h3 class="font-hand text-[24px] leading-none font-bold text-paper-ink">{t("plan.activeCombos")}</h3>
         <span
-          class="font-display border-gold/40 bg-gold/10 text-gold-soft rounded-full border px-[9px] py-0.5 text-xs font-bold tabular-nums"
+          class="rounded-full border border-gold-deep/60 bg-gold/30 px-[9px] py-0.5 text-xs font-bold tabular-nums text-paper-ink"
         >
           {activeCurrent.length} → {activeTarget.length}
         </span>
       </div>
       {#if activeCurrent.length === 0 && activeTarget.length === 0}
-        <p class="text-muted text-[12.5px] font-semibold">
+        <p class="text-paper-ink-soft text-[12.5px] font-semibold">
           {t("plan.noCombosYet")}
         </p>
       {/if}
@@ -1130,10 +1148,10 @@
         {#if group.combos.length}
           <div class="flex flex-col gap-1.5">
             <div
-              class="text-eyebrow text-[11px] font-extrabold tracking-[0.08em] uppercase"
+              class="font-hand text-[19px] leading-none font-bold text-paper-ink-soft"
             >
               {group.title}
-              <span class="text-gold-soft tabular-nums"
+              <span class="tabular-nums text-[#8a5a00]"
                 >{group.sign}{group.combos.length}</span
               >
             </div>
@@ -1141,7 +1159,7 @@
               {#each group.combos as c (c.code)}
                 <button
                   type="button"
-                  class="chip !text-text !font-semibold !normal-case"
+                  class="chip-paper font-semibold"
                   onclick={() => onOpenCombo(c.code)}
                   title={c.combo.name +
                     " (" +
@@ -1161,7 +1179,7 @@
         {/if}
       {/each}
       {#if activeTarget.length > 0 && gained.length === 0 && lost.length === 0}
-        <p class="text-muted text-[12.5px] font-semibold">
+        <p class="text-paper-ink-soft text-[12.5px] font-semibold">
           {t("plan.combosUnchanged")}
         </p>
       {/if}
