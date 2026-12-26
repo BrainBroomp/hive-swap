@@ -813,6 +813,256 @@ export function colorCheckForBeeCore(
   };
 }
 
+// --------------------------------------------------------------- gifted ring & mutation digit
+
+export interface GiftedRingFeatures {
+  /** Fraction of hex-perimeter samples that are bright gold above the inner box. */
+  goldFrac: number;
+  /** Fraction of the 6 hex edges with >= 60% gold samples. */
+  continuity: number;
+  /** Mean V just outside the ring (0.06ch) minus mean V further out (0.22ch). */
+  bloom: number;
+  /** minEdgeGold / maxEdgeGold (0 when no edge has gold). */
+  symmetry: number;
+  /** goldFrac minus the hive-wide median goldFrac (0 for single-cell calls). */
+  relativeGold: number;
+}
+
+/** Logistic weights of the gifted-ring classifier (documented heuristic):
+ *  relativeGold dominates so a hive whose hex borders are all gold does not
+ *  trigger false positives; goldFrac/continuity/symmetry reward a complete,
+ *  evenly lit ring; bloom rewards the gifted glow. */
+const GIFTED_WEIGHTS = {
+  goldFrac: 3.0,
+  continuity: 1.5,
+  symmetry: 1.0,
+  relativeGold: 4.0,
+  bloom: 1.5,
+} as const;
+const GIFTED_BIAS = -5.5;
+/** Minimum cell height for the ring classifier; below this, prob is 0. */
+export const GIFTED_MIN_CH = 40;
+/** Adapter threshold for setting Cell.gifted = true. */
+export const GIFTED_PROB_THRESHOLD = 0.85;
+const RING_SAMPLES_PER_EDGE = 24;
+const RING_GOLD_H_MIN = 32;
+const RING_GOLD_H_MAX = 68;
+
+function logistic(z: number): number {
+  return 1 / (1 + Math.exp(-z));
+}
+
+/** HSV of an RGB triple (r,g,b in 0..255); h in degrees 0..360, s,v in 0..1. */
+function rgbToHsv(r: number, g: number, b: number): { h: number; s: number; v: number } {
+  const rr = r / 255, gg = g / 255, bb = b / 255;
+  const max = Math.max(rr, gg, bb);
+  const min = Math.min(rr, gg, bb);
+  const d = max - min;
+  let h = 0;
+  if (d > 0) {
+    if (max === rr) h = ((gg - bb) / d + (gg < bb ? 6 : 0)) * 60;
+    else if (max === gg) h = ((bb - rr) / d + 2) * 60;
+    else h = ((rr - gg) / d + 4) * 60;
+  }
+  return { h, s: max > 0 ? d / max : 0, v: max };
+}
+
+/** Nearest-pixel RGB sample (out-of-bounds is black). */
+function sampleRgb(img: RgbaImage, x: number, y: number): [number, number, number] {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  if (ix < 0 || ix >= img.width || iy < 0 || iy >= img.height) return [0, 0, 0];
+  const o = (iy * img.width + ix) * 4;
+  return [img.data[o], img.data[o + 1], img.data[o + 2]];
+}
+
+function ringRawFeatures(
+  img: RgbaImage,
+  grid: GridParams,
+  idx: number,
+  rows = 10,
+): Omit<GiftedRingFeatures, 'relativeGold'> {
+  const { x: cx, y: cy } = cellCenter(idx, rows, grid);
+  const ch = grid.ch;
+  const pts = hexPoints(cx, cy, grid.cw * 1.03, ch * 1.03)
+    .split(' ')
+    .map((pair) => pair.split(',').map(Number) as [number, number]);
+  const edgeGold: number[] = [];
+  let totalGold = 0;
+  let bloomSum = 0;
+  let samples = 0;
+  for (let e = 0; e < 6; e++) {
+    const [ax, ay] = pts[e];
+    const [bx, by] = pts[(e + 1) % 6];
+    let gold = 0;
+    for (let k = 0; k < RING_SAMPLES_PER_EDGE; k++) {
+      const t = (k + 0.5) / RING_SAMPLES_PER_EDGE;
+      const px = ax + (bx - ax) * t;
+      const py = ay + (by - ay) * t;
+      const dx = cx - px;
+      const dy = cy - py;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const [r, g, b] = sampleRgb(img, px, py);
+      const hsv = rgbToHsv(r, g, b);
+      const inner = sampleRgb(img, px + ux * 0.18 * ch, py + uy * 0.18 * ch);
+      const innerV = rgbToHsv(inner[0], inner[1], inner[2]).v;
+      if (
+        hsv.h >= RING_GOLD_H_MIN && hsv.h <= RING_GOLD_H_MAX &&
+        hsv.s > 0.5 && hsv.v > 0.7 && hsv.v > innerV + 0.08
+      ) gold++;
+      const near = sampleRgb(img, px - ux * 0.06 * ch, py - uy * 0.06 * ch);
+      const far = sampleRgb(img, px - ux * 0.22 * ch, py - uy * 0.22 * ch);
+      bloomSum += rgbToHsv(near[0], near[1], near[2]).v - rgbToHsv(far[0], far[1], far[2]).v;
+      samples++;
+    }
+    edgeGold.push(gold / RING_SAMPLES_PER_EDGE);
+    totalGold += gold;
+  }
+  const goldFrac = totalGold / samples;
+  const continuity = edgeGold.filter((v) => v >= 0.6).length / 6;
+  const maxEdge = Math.max(...edgeGold);
+  const minEdge = Math.min(...edgeGold);
+  return {
+    goldFrac,
+    continuity,
+    bloom: bloomSum / samples,
+    symmetry: maxEdge > 0 ? minEdge / maxEdge : 0,
+  };
+}
+
+/**
+ * Samples the gifted gold hex ring of one cell at native resolution.
+ * The perimeter follows hexPoints(cellCenter, cw*1.03, ch*1.03), 24 points per
+ * edge; a sample is gold when HSV H in [32,68], S>0.5, V>0.7 and its V exceeds
+ * the box sampled 0.18ch inward by >0.08. relativeGold is goldFrac minus the
+ * hive median (pass 0 for single-cell calls).
+ */
+export function giftedRingFeatures(
+  img: RgbaImage,
+  grid: GridParams,
+  idx: number,
+  medianGoldFrac = 0,
+  rows = 10,
+): GiftedRingFeatures {
+  const raw = ringRawFeatures(img, grid, idx, rows);
+  return { ...raw, relativeGold: raw.goldFrac - medianGoldFrac };
+}
+
+/** Logistic gifted probability from ring features; resolution guard ch<40 -> 0. */
+export function giftedProbFromFeatures(f: GiftedRingFeatures, ch: number): number {
+  if (ch < GIFTED_MIN_CH) return 0;
+  const z =
+    GIFTED_BIAS +
+    GIFTED_WEIGHTS.goldFrac * f.goldFrac +
+    GIFTED_WEIGHTS.continuity * f.continuity +
+    GIFTED_WEIGHTS.symmetry * f.symmetry +
+    GIFTED_WEIGHTS.relativeGold * f.relativeGold +
+    GIFTED_WEIGHTS.bloom * Math.max(-0.2, Math.min(0.4, f.bloom));
+  return logistic(z);
+}
+
+export interface MutationFeatures {
+  brightCount: number;
+  /** Fraction of bright ROI pixels with S > 0.35. */
+  satFrac: number;
+  /** Circular mean hue (degrees) of saturated bright pixels, or -1 if none. */
+  meanHue: number;
+  /** Nearest mutation group by hue, or null when no saturated bright pixels. */
+  hintGroup: string | null;
+  /** Angular distance to the 2nd nearest group minus the 1st (degrees). */
+  hintMargin: number;
+}
+
+export interface MutationHint {
+  group: string;
+  confidence: number;
+}
+
+function hueOfHex(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  return rgbToHsv((n >> 16) & 255, (n >> 8) & 255, n & 255).h;
+}
+
+/** Wiki mutation digit colours, mapped to MUTATION_GROUPS ids in bees.ts. */
+const MUTATION_HUES: { group: string; hue: number }[] = [
+  { group: 'Attack', hue: hueOfHex('#e83a36') },
+  { group: 'Convert Rate', hue: hueOfHex('#feca41') },
+  { group: 'Gather Amount', hue: hueOfHex('#ceff80') },
+  { group: 'Energy', hue: hueOfHex('#ac8c58') },
+  { group: 'Instant Conversion', hue: hueOfHex('#f3fe1e') },
+  { group: 'Movespeed', hue: hueOfHex('#4fb8f0') },
+  { group: 'Critical Chance', hue: hueOfHex('#47cf72') },
+  { group: 'Ability Rate', hue: hueOfHex('#b8a5ed') },
+];
+
+function hueDistance(a: number, b: number): number {
+  const d = Math.abs(a - b) % 360;
+  return Math.min(d, 360 - d);
+}
+
+/** Adapter threshold for setting Cell.mutation from mutationHint. */
+export const MUTATION_HINT_THRESHOLD = 0.75;
+
+/**
+ * Samples the lower-left mutation digit ROI of one cell:
+ * x in [cx-0.38cw, cx+0.06cw], y in [cy+0.16ch, cy+0.50ch].
+ * In a 32x32 template patch (0.72ch square) this maps to roughly x=0..19,
+ * y=23..32 — the bottom-left corner where the level/mutation digit sits.
+ */
+export function mutationFeatures(img: RgbaImage, grid: GridParams, idx: number, rows = 10): MutationFeatures {
+  const { x: cx, y: cy } = cellCenter(idx, rows, grid);
+  const x0 = Math.max(0, Math.floor(cx - 0.38 * grid.cw));
+  const x1 = Math.min(img.width - 1, Math.ceil(cx + 0.06 * grid.cw));
+  const y0 = Math.max(0, Math.floor(cy + 0.16 * grid.ch));
+  const y1 = Math.min(img.height - 1, Math.ceil(cy + 0.50 * grid.ch));
+  let brightCount = 0;
+  let satCount = 0;
+  let sinSum = 0;
+  let cosSum = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const o = (y * img.width + x) * 4;
+      const { h, s, v } = rgbToHsv(img.data[o], img.data[o + 1], img.data[o + 2]);
+      if (v <= 0.65) continue;
+      brightCount++;
+      if (s > 0.35) {
+        satCount++;
+        const rad = (h * Math.PI) / 180;
+        sinSum += Math.sin(rad);
+        cosSum += Math.cos(rad);
+      }
+    }
+  }
+  const satFrac = brightCount > 0 ? satCount / brightCount : 0;
+  const meanHue = satCount > 0
+    ? ((Math.atan2(sinSum, cosSum) * 180) / Math.PI + 360) % 360
+    : -1;
+  let hintGroup: string | null = null;
+  let hintMargin = 0;
+  if (meanHue >= 0) {
+    const ranked = MUTATION_HUES.map((m) => ({ group: m.group, d: hueDistance(meanHue, m.hue) }))
+      .sort((a, b) => a.d - b.d);
+    hintGroup = ranked[0].group;
+    hintMargin = ranked[1].d - ranked[0].d;
+  }
+  return { brightCount, satFrac, meanHue, hintGroup, hintMargin };
+}
+
+/** Logistic mutation probability: high when satFrac > 0.35 and brightCount >= 8;
+ *  brightCount < 4 means unknown -> 0. */
+export function mutationProbFromFeatures(f: MutationFeatures): number {
+  if (f.brightCount < 4) return 0;
+  const z = -4.0 + 9.0 * f.satFrac + (f.brightCount >= 8 ? 0.8 : -2.0);
+  return logistic(z);
+}
+
+/** Hint confidence = mutatedProb * clamp(margin / 30deg, 0, 1). */
+export function mutationHintFromFeatures(f: MutationFeatures, prob: number): MutationHint | null {
+  if (prob <= 0 || !f.hintGroup) return null;
+  return { group: f.hintGroup, confidence: prob * Math.max(0, Math.min(1, f.hintMargin / 30)) };
+}
 // --------------------------------------------------------------- hive-wide inference
 
 /** Concatenated 0.7*RGB + 0.3*edge descriptor, L2-normalized, for cluster tying. */
@@ -971,6 +1221,22 @@ export function recognizeCellsCore(
         r.bee = anchorBee; // keep score; status stays 'check'
       }
     }
+  }
+
+  // --- Gifted ring + mutation digit classifiers --------------------------
+  const goldFracs = new Array<number>(size);
+  for (let i = 0; i < size; i++) goldFracs[i] = ringRawFeatures(img, grid, i, rows).goldFrac;
+  const sortedGold = Float64Array.from(goldFracs).sort();
+  const medianGold = size % 2
+    ? sortedGold[Math.floor(size / 2)]
+    : (sortedGold[size / 2 - 1] + sortedGold[size / 2]) / 2;
+  for (let i = 0; i < size; i++) {
+    const r = recs[i];
+    const gf = giftedRingFeatures(img, grid, i, medianGold, rows);
+    r.giftedProb = giftedProbFromFeatures(gf, grid.ch);
+    const mf = mutationFeatures(img, grid, i, rows);
+    r.mutationProb = mutationProbFromFeatures(mf);
+    r.mutationHint = mutationHintFromFeatures(mf, r.mutationProb) ?? undefined;
   }
 
   return recs;

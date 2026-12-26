@@ -9,7 +9,14 @@ import {
   colorCheckBucket,
   colorCheckForBeeCore,
   defaultGrid,
+  GIFTED_PROB_THRESHOLD,
+  giftedProbFromFeatures,
+  giftedRingFeatures,
   isGold,
+  MUTATION_HINT_THRESHOLD,
+  mutationFeatures,
+  mutationHintFromFeatures,
+  mutationProbFromFeatures,
   recognizeCellsCore,
   recognizePatchCore,
   summarizeRecognition as summarizeRecognitionCore,
@@ -29,8 +36,15 @@ import type {
 export {
   COLOR_MID,
   COLOR_OK,
-  recognizeCellsCore,
+  GIFTED_PROB_THRESHOLD,
+  MUTATION_HINT_THRESHOLD,
   clampGrid,
+  giftedProbFromFeatures,
+  giftedRingFeatures,
+  mutationFeatures,
+  mutationHintFromFeatures,
+  mutationProbFromFeatures,
+  recognizeCellsCore,
   colorCheckBucket,
   defaultGrid,
   isGold,
@@ -96,9 +110,22 @@ export function ensureRecognizerLoaded(): Promise<void> {
   return loadPromise;
 }
 
-/** Recognizes the bee in one hive cell of the screenshot. */
+/**
+ * Recognizes the bee in one hive cell of the screenshot (single-cell mode, no
+ * hive-wide EM). Also computes giftedProb / mutationProb / mutationHint using
+ * the absolute logistic only (relativeGold = 0, no hive median available).
+ */
 export function recognizeCell(img: HTMLImageElement, cx: number, cy: number, ch: number): CellRecognition {
-  return recognizePatchCore(rgbaFromImage(img), cx, cy, ch, gameTemplates);
+  const rgba = rgbaFromImage(img);
+  const r = recognizePatchCore(rgba, cx, cy, ch, gameTemplates);
+  // rows=1 makes cellCenter(0, 1, grid) === (cx, cy).
+  const grid: GridParams = { cx, cy, cw: ch * 1.0814, ch };
+  const gf = giftedRingFeatures(rgba, grid, 0, 0, 1);
+  r.giftedProb = giftedProbFromFeatures(gf, ch);
+  const mf = mutationFeatures(rgba, grid, 0, 1);
+  r.mutationProb = mutationProbFromFeatures(mf);
+  r.mutationHint = mutationHintFromFeatures(mf, r.mutationProb) ?? undefined;
+  return r;
 }
 
 /**
@@ -143,7 +170,10 @@ export async function recognizeGrid(
     const r = recs[i];
     // 'empty' and 'none' both leave the slot unedited (null).
     if (r && r.bee && r.status !== 'none' && r.status !== 'empty') {
-      edited[i] = { bee: r.bee, gifted: false, mutation: null };
+      const gifted = (r.giftedProb ?? 0) >= GIFTED_PROB_THRESHOLD;
+      const hint = r.mutationHint;
+      const mutation = hint && hint.confidence >= MUTATION_HINT_THRESHOLD ? hint.group : null;
+      edited[i] = { bee: r.bee, gifted, mutation };
     }
   }
   return { recs, edited };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { cellCenter } from './hive';
+import { cellCenter, hexPoints } from './hive';
 import fixturesJson from './recognize.fixtures.json';
 import {
   COLOR_MID,
@@ -15,9 +15,14 @@ import {
   defaultGrid,
   descriptorFromRgba,
   emptyMetricsFromRgba,
+  giftedProbFromFeatures,
+  giftedRingFeatures,
   isGold,
   isPatchEmpty,
   maskedNcc,
+  mutationFeatures,
+  mutationHintFromFeatures,
+  mutationProbFromFeatures,
   recognizeCellsCore,
   recognizePatchCore,
   refineGridByIconsCore,
@@ -365,5 +370,138 @@ describe('recognizeCellsCore hive-wide inference', () => {
     expect(m.maskedFrac).toBeGreaterThanOrEqual(0.05);
     expect(m.maskedFrac).toBeLessThanOrEqual(0.45);
     expect(m.score).toBeGreaterThan(0.8);
+  });
+});
+/** Draws a filled rounded rectangle (box) for one cell. */
+function drawBox(img: RgbaImage, cx: number, cy: number, cw: number, ch: number, rgb: [number, number, number]): void {
+  const hw = cw * 0.42;
+  const hh = ch * 0.42;
+  const rad = ch * 0.12;
+  for (let y = Math.max(0, Math.floor(cy - hh)); y <= Math.min(img.height - 1, Math.ceil(cy + hh)); y++) {
+    for (let x = Math.max(0, Math.floor(cx - hw)); x <= Math.min(img.width - 1, Math.ceil(cx + hw)); x++) {
+      const dx = Math.max(Math.abs(x - cx) - (hw - rad), 0);
+      const dy = Math.max(Math.abs(y - cy) - (hh - rad), 0);
+      if (Math.hypot(dx, dy) > rad) continue;
+      const o = (y * img.width + x) * 4;
+      img.data[o] = rgb[0];
+      img.data[o + 1] = rgb[1];
+      img.data[o + 2] = rgb[2];
+      img.data[o + 3] = 255;
+    }
+  }
+}
+
+function drawHexRing(
+  img: RgbaImage,
+  cx: number,
+  cy: number,
+  cw: number,
+  ch: number,
+  edges: number[],
+  rgb: [number, number, number],
+): void {
+  const pts = hexPoints(cx, cy, cw * 1.03, ch * 1.03)
+    .split(' ')
+    .map((pair) => pair.split(',').map(Number) as [number, number]);
+  for (const e of edges) {
+    const [ax, ay] = pts[e];
+    const [bx, by] = pts[(e + 1) % 6];
+    for (let k = 0; k <= 200; k++) {
+      const t = k / 200;
+      const px = Math.round(ax + (bx - ax) * t);
+      const py = Math.round(ay + (by - ay) * t);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = px + dx, y = py + dy;
+          if (x < 0 || x >= img.width || y < 0 || y >= img.height) continue;
+          const o = (y * img.width + x) * 4;
+          img.data[o] = rgb[0];
+          img.data[o + 1] = rgb[1];
+          img.data[o + 2] = rgb[2];
+          img.data[o + 3] = 255;
+        }
+      }
+    }
+  }
+}
+
+describe('gifted ring classifier', () => {
+  test('full gold ring > 0.85 > partial ring > no ring', () => {
+    const W = 465, H = 430, rows = 5, size = 25;
+    const cw = 93, ch = 78;
+    const img: RgbaImage = { width: W, height: H, data: new Uint8ClampedArray(W * H * 4) };
+    solidFill(img, 0, 0, W, H, [90, 80, 60]);
+    const grid: GridParams = { cx: cw / 2, cy: ch, cw, ch };
+    const gold: [number, number, number] = [255, 210, 40];
+    const fullIdx: number[] = [];
+    const partialIdx: number[] = [];
+    const noneIdx: number[] = [];
+    for (let i = 0; i < size; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      drawBox(img, x, y, cw, ch, [150, 170, 180]);
+      if (i % 5 === 0) {
+        drawHexRing(img, x, y, cw, ch, [0, 1, 2, 3, 4, 5], gold);
+        fullIdx.push(i);
+      } else if (i % 5 === 1) {
+        drawHexRing(img, x, y, cw, ch, [0, 1], gold);
+        partialIdx.push(i);
+      } else {
+        noneIdx.push(i);
+      }
+    }
+    const recs = recognizeCellsCore(img, grid, size, templates);
+    const mean = (list: number[]) => list.reduce((a, i) => a + (recs[i].giftedProb ?? 0), 0) / list.length;
+    const pFull = mean(fullIdx), pPartial = mean(partialIdx), pNone = mean(noneIdx);
+    console.log(`gifted probs: full=${pFull.toFixed(4)} partial=${pPartial.toFixed(4)} none=${pNone.toFixed(4)}`);
+    expect(pFull).toBeGreaterThan(0.85);
+    expect(pPartial).toBeLessThan(0.85);
+    expect(pNone).toBeLessThan(pPartial);
+    expect(giftedProbFromFeatures(giftedRingFeatures(img, grid, fullIdx[0], 0, rows), 39)).toBe(0);
+  });
+});
+
+describe('mutation digit classifier', () => {
+  test('white digit -> low prob; red -> Attack; cyan -> Movespeed', () => {
+    const rows = 5, size = 25, ch = 64, cw = ch * 1.0814;
+    const { img, grid } = hiveImage(rows, ch);
+    for (let i = 0; i < size; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      drawBox(img, x, y, cw, ch, [150, 170, 180]);
+    }
+    const paintRoi = (idx: number, rgb: [number, number, number]): void => {
+      const { x: cx, y: cy } = cellCenter(idx, rows, grid);
+      for (let y = Math.floor(cy + 0.16 * ch); y <= Math.ceil(cy + 0.50 * ch); y++) {
+        for (let x = Math.floor(cx - 0.38 * cw); x <= Math.ceil(cx + 0.06 * cw); x++) {
+          if (x < 0 || x >= img.width || y < 0 || y >= img.height) continue;
+          const o = (y * img.width + x) * 4;
+          img.data[o] = rgb[0];
+          img.data[o + 1] = rgb[1];
+          img.data[o + 2] = rgb[2];
+          img.data[o + 3] = 255;
+        }
+      }
+    };
+    paintRoi(0, [255, 255, 255]);
+    paintRoi(1, [232, 58, 54]);
+    paintRoi(2, [79, 184, 240]);
+
+    const fWhite = mutationFeatures(img, grid, 0, rows);
+    const fRed = mutationFeatures(img, grid, 1, rows);
+    const fCyan = mutationFeatures(img, grid, 2, rows);
+    const pWhite = mutationProbFromFeatures(fWhite);
+    const pRed = mutationProbFromFeatures(fRed);
+    const pCyan = mutationProbFromFeatures(fCyan);
+    const hRed = mutationHintFromFeatures(fRed, pRed);
+    const hCyan = mutationHintFromFeatures(fCyan, pCyan);
+    console.log(
+      `mutation: white=${pWhite.toFixed(4)} red=${pRed.toFixed(4)}(${hRed?.group},${hRed?.confidence.toFixed(3)}) cyan=${pCyan.toFixed(4)}(${hCyan?.group},${hCyan?.confidence.toFixed(3)})`,
+    );
+    expect(pWhite).toBeLessThan(0.3);
+    expect(pRed).toBeGreaterThan(0.7);
+    expect(hRed?.group).toBe('Attack');
+    expect(hRed?.confidence).toBeGreaterThanOrEqual(0.75);
+    expect(hCyan?.group).toBe('Movespeed');
+    expect(hCyan?.confidence).toBeGreaterThanOrEqual(0.75);
+    expect(mutationProbFromFeatures({ ...fWhite, brightCount: 2 })).toBe(0);
   });
 });
