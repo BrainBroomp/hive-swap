@@ -1,5 +1,5 @@
 import type { Cell } from "./hive";
-import { EMPTY_KEY, cellKey, cloneCell } from "./hive";
+import { EMPTY_KEY, MAX_SIZE, cellKey, cloneCell } from "./hive";
 
 export interface SwapStep {
   /** 0-based cell indices. */
@@ -57,6 +57,8 @@ const DEFAULT_EXACT_BUDGET = 200_000;
 const MAX_CANDIDATES_PER_STATE = 100_000;
 
 class SearchAborted extends Error {}
+/** Internal sentinel: exact-path integer dual LCM exceeded the safe threshold. */
+class DualOverflow extends SearchAborted {}
 
 interface SearchContext {
   /** Number of distinct cell-key types appearing in mismatched edges. */
@@ -94,6 +96,13 @@ interface SearchContext {
  * budget. `exact` is true only if that search completed; otherwise a valid
  * greedy + bounded 2-opt heuristic plan is returned with `exact: false`.
  * Infeasible cases (multiset mismatch) always return `exact: true`.
+ *
+ * `size` must be an integer in [0, MAX_SIZE] (50) and both arrays must have
+ * at least `size` entries. Arrays longer than `size` are accepted: only the
+ * first `size` cells are considered (callers legitimately pass 50-length
+ * arrays with size 25..50). Every returned plan is post-verified by simulating
+ * its swaps on interned keys; if verification ever fails, a trivially-valid
+ * placement plan is returned with `exact: false`.
  */
 export function planSwaps(
   current: Cell[],
@@ -101,7 +110,17 @@ export function planSwaps(
   size: number,
   options: PlanOptions = {},
 ): PlanResult {
-  const n = Math.max(0, Math.floor(size));
+  if (!Number.isInteger(size) || size < 0 || size > MAX_SIZE) {
+    throw new RangeError(
+      `planSwaps: size must be an integer in [0, ${MAX_SIZE}], got ${size}`,
+    );
+  }
+  if (current.length < size || target.length < size) {
+    throw new RangeError(
+      `planSwaps: current/target arrays must have at least ${size} cells (got ${current.length}/${target.length})`,
+    );
+  }
+  const n = size;
   const curKeys: string[] = new Array(n);
   const tgtKeys: string[] = new Array(n);
   const curCount = new Map<string, number>();
@@ -211,6 +230,15 @@ export function planSwaps(
   const V = typeId.size;
   const totalEdges = initCounts.reduce((a, b) => a + b, 0);
 
+  const sortCycles = (): void => {
+    cyclesOut.sort(
+      (a, b) =>
+        a.positions.length - b.positions.length ||
+        Math.min(...a.positions) - Math.min(...b.positions),
+    );
+  };
+
+  let result: PlanResult;
   if (T > 0) {
     const eu = Int32Array.from(euList);
     const ev = Int32Array.from(evList);
@@ -222,54 +250,71 @@ export function planSwaps(
     const deadline = performance.now() + Math.max(0, timeBudgetMs);
     const maxStates = Math.max(1, Math.floor(exactBudget));
 
-    const ctx = buildContext(V, T, eu, ev, outAdj, deadline, maxStates);
-    const counts = Uint8Array.from(initCounts);
-    const initSum = totalWeight(ctx, counts);
-
-    let typeCycles: number[][];
+    let typeCycles: number[][] | null = null;
     let exact = true;
     try {
+      const ctx = buildContext(V, T, eu, ev, outAdj, deadline, maxStates);
+      const counts = Uint8Array.from(initCounts);
+      const initSum = totalWeight(ctx, counts);
       solveExact(ctx, counts, totalEdges, initSum);
       typeCycles = reconstruct(ctx, counts, totalEdges);
     } catch (e) {
       if (!(e instanceof SearchAborted)) throw e;
       exact = false;
-      typeCycles = heuristicPack(
-        V,
-        T,
-        eu,
-        ev,
-        outAdj,
-        Uint8Array.from(initCounts),
-        totalEdges,
-        deadline,
-      );
-    }
-
-    for (const cyc of typeCycles) {
-      const positions: number[] = [];
-      for (const t of cyc) {
-        const p = bucketOfType[t].pop();
-        if (p === undefined) throw new Error("Swap solver bucket underflow");
-        positions.push(p);
+      try {
+        typeCycles = heuristicPack(
+          V,
+          T,
+          eu,
+          ev,
+          outAdj,
+          Uint8Array.from(initCounts),
+          totalEdges,
+          deadline,
+        );
+      } catch (e2) {
+        if (!(e2 instanceof SearchAborted)) throw e2;
+        typeCycles = null;
       }
-      cyclesOut.push({ positions });
     }
 
-    cyclesOut.sort(
-      (a, b) =>
-        a.positions.length - b.positions.length ||
-        Math.min(...a.positions) - Math.min(...b.positions),
-    );
-    return finish(true, matched, mismatched, cyclesOut, exact);
+    if (typeCycles !== null) {
+      try {
+        for (const cyc of typeCycles) {
+          const positions: number[] = [];
+          for (const t of cyc) {
+            const p = bucketOfType[t].pop();
+            if (p === undefined)
+              throw new SearchAborted("Swap solver bucket underflow");
+            positions.push(p);
+          }
+          cyclesOut.push({ positions });
+        }
+      } catch (e) {
+        if (!(e instanceof SearchAborted)) throw e;
+        cyclesOut.length = 0;
+        typeCycles = null;
+      }
+    }
+
+    if (typeCycles !== null) {
+      sortCycles();
+      result = finish(true, matched, mismatched, cyclesOut, exact);
+    } else {
+      result = placementPlan(curKeys, tgtKeys, n, matched, mismatched);
+    }
+  } else {
+    sortCycles();
+    result = finish(true, matched, mismatched, cyclesOut, true);
   }
 
-  cyclesOut.sort(
-    (a, b) =>
-      a.positions.length - b.positions.length ||
-      Math.min(...a.positions) - Math.min(...b.positions),
-  );
-  return finish(true, matched, mismatched, cyclesOut, true);
+  // Cheap O(n) post-condition: simulate the plan on interned keys and compare
+  // to the target. Never return an invalid plan, even if an upstream packing
+  // step produced a subtly wrong decomposition.
+  if (!verifyPlan(curKeys, tgtKeys, n, result.swaps)) {
+    result = placementPlan(curKeys, tgtKeys, n, matched, mismatched);
+  }
+  return result;
 }
 
 /**
@@ -318,7 +363,11 @@ function buildContext(
     const d = dist[ev[t] * V + eu[t]];
     const L = d >= 0x3fffffff ? 3 : 1 + d; // unreachable cannot occur for balanced graphs
     lens[t] = L;
-    M = lcm(M, L);
+    const next = lcm(M, L);
+    // Keep integer duals exact in Float64; above 2^40 abort the exact path
+    // (internal sentinel caught by planSwaps -> heuristic with exact:false).
+    if (next >= 2 ** 40) throw new DualOverflow();
+    M = next;
   }
   const weight = new Float64Array(T);
   for (let t = 0; t < T; t++) weight[t] = M / lens[t];
@@ -354,8 +403,8 @@ function lcm(a: number, b: number): number {
 
 function packCounts(counts: Uint8Array, buf: Uint16Array): string {
   // One UTF-16 code unit per active edge type: (typeIndex << 6) | count.
-  // Counts <= 50 and type indices <= 2 * size (<= 100 for 50-cell hives),
-  // so the packed value always fits in 16 bits.
+  // The n <= MAX_SIZE (50) entry guard in planSwaps keeps counts <= 50 < 64
+  // and typeIndex < T <= 2 * n <= 100, so (100 << 6) | 50 = 6450 < 65536.
   let len = 0;
   for (let t = 0; t < counts.length; t++) {
     const c = counts[t];
@@ -654,7 +703,7 @@ function reconstruct(
   while (rem > 0) {
     const entry = ctx.memo.get(packCounts(counts, ctx.keyBuf));
     if (!entry || !entry.choice.length)
-      throw new Error("Swap solver reconstruction failed");
+      throw new SearchAborted("Swap solver reconstruction failed");
     for (const cyc of entry.choice) {
       applyCycle(counts, cyc, 1);
       rem -= cyc.length;
@@ -719,6 +768,8 @@ function heuristicPack(
     rem -= bestCyc.length;
     cycles.push(bestCyc);
   }
+  // Completeness assertion: the balanced mismatch graph must be fully covered.
+  if (rem !== 0) throw new SearchAborted("heuristic greedy pack incomplete");
 
   // Bounded 2-opt: try re-packing the edge union of every pair of cycles.
   const localDeadline = Math.min(deadline, performance.now() + 15);
@@ -803,6 +854,117 @@ function finish(
     cycleCount: cycles.length,
     cycleSizes,
     exact,
+  };
+}
+
+/**
+ * Interns keys to integer IDs and checks that applying `swaps` turns
+ * `curKeys[0..n)` into `tgtKeys[0..n)`. O(n + swaps.length).
+ */
+function verifyPlan(
+  curKeys: string[],
+  tgtKeys: string[],
+  n: number,
+  swaps: SwapStep[],
+): boolean {
+  const ids = new Map<string, number>();
+  let next = 0;
+  const id = (key: string): number => {
+    let v = ids.get(key);
+    if (v === undefined) {
+      v = next++;
+      ids.set(key, v);
+    }
+    return v;
+  };
+  const cur = new Int32Array(n);
+  const tgt = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    cur[i] = id(curKeys[i]);
+    tgt[i] = id(tgtKeys[i]);
+  }
+  for (const { a, b } of swaps) {
+    if (a < 0 || a >= n || b < 0 || b >= n) return false;
+    const tmp = cur[a];
+    cur[a] = cur[b];
+    cur[b] = tmp;
+  }
+  for (let i = 0; i < n; i++) if (cur[i] !== tgt[i]) return false;
+  return true;
+}
+
+/**
+ * Trivially-valid last-resort placement plan: for i = 0..n-1, if
+ * cur[i] != tgt[i], find j > i holding tgt[i] (and still misplaced, so no
+ * already-fixed position is broken) and swap(i, j). Equal multisets guarantee
+ * such a j exists; each swap fixes i permanently, so the plan is always valid
+ * but possibly non-minimal.
+ *
+ * `cycleCount` is set to `mismatched - swaps.length` (the number of cycles
+ * implied by this placement decomposition) so the accounting identity
+ * `swaps.length === mismatched - cycleCount` holds; `cycleSizes` are the
+ * sizes of the implied cycle components.
+ */
+function placementPlan(
+  curKeys: string[],
+  tgtKeys: string[],
+  n: number,
+  matched: number,
+  mismatched: number,
+): PlanResult {
+  const cur = curKeys.slice(0, n);
+  const swaps: SwapStep[] = [];
+  for (let i = 0; i < n; i++) {
+    if (cur[i] === tgtKeys[i]) continue;
+    let j = i + 1;
+    while (j < n && !(cur[j] === tgtKeys[i] && cur[j] !== tgtKeys[j])) j++;
+    if (j >= n) break; // unreachable for equal multisets
+    const tmp = cur[i];
+    cur[i] = cur[j];
+    cur[j] = tmp;
+    swaps.push({ a: i, b: j });
+  }
+
+  // Union-find over swap endpoints: swaps never mix mismatch cycles, so each
+  // component of L positions is one implied cycle with L-1 swaps.
+  const parent = new Int32Array(n);
+  for (let i = 0; i < n; i++) parent[i] = i;
+  const find = (x: number): number => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]];
+      x = parent[x];
+    }
+    return x;
+  };
+  for (const { a, b } of swaps) {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[ra] = rb;
+  }
+  const compMembers = new Map<number, Set<number>>();
+  for (const { a, b } of swaps) {
+    for (const p of [a, b]) {
+      const r = find(p);
+      let members = compMembers.get(r);
+      if (!members) {
+        members = new Set();
+        compMembers.set(r, members);
+      }
+      members.add(p);
+    }
+  }
+  const cycleSizes = [...compMembers.values()]
+    .map((members) => members.size)
+    .sort((a, b) => a - b);
+  return {
+    feasible: true,
+    diff: { missing: [], extra: [] },
+    swaps,
+    mismatched,
+    matched,
+    cycleCount: mismatched - swaps.length,
+    cycleSizes,
+    exact: false,
   };
 }
 

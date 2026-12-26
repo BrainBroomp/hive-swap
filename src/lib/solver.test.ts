@@ -307,6 +307,50 @@ describe("balanced 50-cell performance", () => {
   );
 });
 
+describe("domain guards", () => {
+  it("rejects size outside [0, MAX_SIZE] or non-integer", () => {
+    const cur = new Array<Cell>(50).fill(null);
+    const tgt = new Array<Cell>(50).fill(null);
+    for (const bad of [51, 100, -1, 2.5, NaN, Infinity, -Infinity]) {
+      expect(() => planSwaps(cur, tgt, bad), `size=${bad}`).toThrow(RangeError);
+    }
+  });
+
+  it("rejects arrays shorter than size", () => {
+    const short = [mk("A"), mk("B")];
+    const long = new Array<Cell>(50).fill(null);
+    expect(() => planSwaps(short, long, 3)).toThrow(RangeError);
+    expect(() => planSwaps(long, short, 3)).toThrow(RangeError);
+    expect(() => planSwaps(short, short, 3)).toThrow(RangeError);
+  });
+
+  it("accepts 50-length arrays with size=25 and ignores trailing cells", () => {
+    const current = new Array<Cell>(50).fill(null);
+    const target = new Array<Cell>(50).fill(null);
+    const cells = [mk("A"), mk("B"), mk("C"), mk("D"), mk("E")];
+    for (let i = 0; i < 25; i++) current[i] = cells[i % cells.length];
+    for (let i = 0; i < 25; i++) target[i] = current[(i + 1) % 25];
+    // Trailing cells deliberately differ between current and target.
+    for (let i = 25; i < 50; i++) {
+      current[i] = mk("X" + i);
+      target[i] = mk("Y" + i);
+    }
+    const plan = check(25, current, target, "size-25-of-50");
+    expect(plan.exact).toBe(true);
+    expect(plan.swaps.length).toBeGreaterThan(0);
+    for (const { a, b } of plan.swaps) {
+      expect(a).toBeLessThan(25);
+      expect(b).toBeLessThan(25);
+    }
+  });
+
+  it("accepts size=0 with empty arrays", () => {
+    const empty = planSwaps([], [], 0);
+    expect(empty.feasible).toBe(true);
+    expect(empty.swaps).toEqual([]);
+  });
+});
+
 describe("heuristic fallback contract", () => {
   it("returns exact=false with a valid plan when the budget is tiny", () => {
     const rng = mulberry32(0x5eed + 16 * 7919);
@@ -337,5 +381,17 @@ describe("heuristic fallback contract", () => {
     expect(forcedStates.swaps.length).toBeGreaterThanOrEqual(
       optimal.swaps.length,
     );
+  });
+
+  it("post-verifies forced fallback plans on 50 distinct keys", () => {
+    const rng = mulberry32(0x1234abcd);
+    const current: Cell[] = Array.from({ length: 50 }, (_, i) => mk("K" + i));
+    const target = shuffle(current, rng);
+    const forced = check(50, current, target, "fallback-50-distinct", {
+      timeBudgetMs: 0,
+      exactBudget: 1,
+    });
+    expect(forced.exact).toBe(false);
+    expect(forced.swaps.length).toBeGreaterThan(0);
   });
 });
