@@ -19,6 +19,7 @@ import {
   mutationProbFromFeatures,
   recognizeCellsCore,
   recognizePatchCore,
+  refineGridByIconsCore,
   summarizeRecognition as summarizeRecognitionCore,
 } from './recognizeCore';
 import type {
@@ -145,6 +146,15 @@ export function colorCheckForBee(
 /** Finds the main honeycomb in a full screenshot. */
 export function autoDetectGrid(img: HTMLImageElement, rows: number): GridParams {
   return autoDetectGridCore(rgbaFromImage(img), rows);
+}
+
+/**
+ * Refines a rough grid by snapping to the icon centroids of every cell
+ * (ImportCalibration Snap button). Uses the cached full-image RGBA snapshot;
+ * the core falls back to the input grid when too few icon observations exist.
+ */
+export function refineGrid(img: HTMLImageElement, rows: number, grid: GridParams): GridParams {
+  return refineGridByIconsCore(rgbaFromImage(img), rows, grid);
 }
 
 /** Recognizes all cells of a grid, yielding to the event loop between rows. */
