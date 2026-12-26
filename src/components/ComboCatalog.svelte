@@ -3,10 +3,12 @@
   import {
     BUILT_COMBOS,
     COMBOS,
+    buildComboPlan,
     comboAvailability,
     comboFitsSize,
     comboNeeds,
     countBuildableCombos,
+    countReachableCombos,
   } from "../lib/combos";
   import type { Combo } from "../lib/combos";
   import type { Cell } from "../lib/hive";
@@ -185,7 +187,9 @@
     return map;
   });
 
-  const buildableCount = $derived(countBuildableCombos(current, size));
+  const readyCount = $derived(countBuildableCombos(current, size));
+  const reachableCount = $derived(countReachableCombos(current, size));
+  const upgradeableCount = $derived(reachableCount - readyCount);
 
   const filtered = $derived.by(() => {
     const list = BUILT_COMBOS.filter((b) => {
@@ -199,7 +203,8 @@
       if (mutationFilter === "no" && c.mutation) return false;
       if (onlyBuildable) {
         if (!comboFitsSize(c, size)) return false;
-        if (!availability.get(c.code)?.buildable) return false;
+        const st = availability.get(c.code)?.status;
+        if (st !== "ready" && st !== "upgradeable") return false;
       }
       return true;
     });
@@ -255,7 +260,7 @@
       >
         <b
           class="font-hand text-[27px] leading-[1.05] font-semibold tabular-nums text-[#8a5a00]"
-          >{buildableCount}</b
+          >{reachableCount}</b
         >
         <span class="max-w-32 text-center text-[11px] leading-[1.25] text-paper-ink-soft"
           >{t("catalog.buildableFromYourBees")}</span
@@ -409,8 +414,8 @@
             onclick={() => (onlyBuildable = !onlyBuildable)}
             title={hasCurrent
               ? tr(
-                  "Показать только комбо, для которых в текущем хайве есть все пчёлы (с учётом подарка и мутации)",
-                  "Show only combos whose bees are all present in the current hive (gifted status and mutations included)",
+                  "Показать комбо, для которых в текущем хайве есть все нужные виды пчёл (подарочность и мутации применяются к существующим пчёлам)",
+                  "Show combos whose required bee species are all in the current hive (gifted status and mutations are applied to existing bees)",
                 )
               : tr(
                   "Сначала заполните текущий хайв",
@@ -449,18 +454,20 @@
       </svg>
       <span class="flex-1">
         {#if i18n.lang === "ru"}
-          Показаны только комбо, которые можно собрать <b class="text-gold-soft"
-            >только из пчёл текущего хайва</b
+          Показаны комбо, которые можно собрать <b class="text-gold-soft"
+            >из пчёл текущего хайва</b
           >
-          — ничего не добавляя и не убирая. Доступно
-          <b class="text-gold-soft tabular-nums">{buildableCount}</b>
+          — подарочность и мутации применяются к уже имеющимся пчёлам, новых пчёл добавлять не нужно.
+          Готово <b class="text-gold-soft tabular-nums">{readyCount}</b>,
+          усиление <b class="text-gold-soft tabular-nums">{upgradeableCount}</b>
           из {COMBOS.length}.
         {:else}
-          Showing only combos you can build <b class="text-gold-soft"
-            >from your current hive’s bees only</b
+          Showing combos you can build <b class="text-gold-soft"
+            >from your current hive’s bees</b
           >
-          — nothing added or removed.
-          <b class="text-gold-soft tabular-nums">{buildableCount}</b>
+          — gifted status and mutations are applied to your existing bees, no new bees needed.
+          Ready <b class="text-gold-soft tabular-nums">{readyCount}</b>,
+          upgradeable <b class="text-gold-soft tabular-nums">{upgradeableCount}</b>
           of {COMBOS.length} available.
         {/if}
       </span>
@@ -486,7 +493,7 @@
     {:else}
       <span>
         · {tr("доступно из ваших пчёл", "buildable from your bees")}:
-        <b class="text-gold-soft tabular-nums">{buildableCount}</b>
+        <b class="text-gold-soft tabular-nums">{reachableCount}</b>
         {tr(
           "(для хайва на " + size + " слотов)",
           "(for a " + size + "-slot hive)",
@@ -538,6 +545,9 @@
         {const needGifted = $derived(c.slots.some((s) => s.gifted))}
         {const missingMap = $derived(
           new Map(av.missing.map((m) => [m.bee + "|" + m.gifted, m.count])),
+        )}
+        {const plan = $derived(
+          av.status === "ready" ? null : buildComboPlan(c, current, size),
         )}
         <article
           id="combo-card-{c.code}"
@@ -643,6 +653,8 @@
                   <span
                     >{n.count}× {beeName(n.bee, i18n.lang)}{n.gifted
                       ? " ★"
+                      : ""}{n.mutation
+                      ? " · " + mutationName(n.mutation, i18n.lang)
                       : ""}</span
                   >
                 </span>
@@ -650,7 +662,7 @@
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               {#if hasCurrent}
-                {#if av.buildable}
+                {#if av.status === "ready"}
                   <span
                     class="text-[11.5px] leading-[1.3] font-bold text-green-800"
                     title={tr(
@@ -660,9 +672,24 @@
                   >
                     ✓ {t("label.buildableFromYours")}
                   </span>
-                {:else}
+                {:else if av.status === "upgradeable"}
                   <span
                     class="text-[11.5px] leading-[1.3] font-bold text-[#8a5a00]"
+                    title={tr(
+                      "Все нужные виды пчёл есть — осталось одарить или применить мутацию",
+                      "All required bee species are present — gift or apply mutations to finish",
+                    )}
+                  >
+                    {av.upgradeSteps === 1
+                      ? tr("1 шаг из ваших пчёл", "1 step from your bees")
+                      : tr(
+                          av.upgradeSteps + " шагов из ваших пчёл",
+                          av.upgradeSteps + " steps from your bees",
+                        )}
+                  </span>
+                {:else}
+                  <span
+                    class="text-[11.5px] leading-[1.3] font-bold text-amber-900"
                     title={av.missing
                       .map((m) => comboNeedsLabel(m, i18n.lang))
                       .join(", ")}
@@ -693,6 +720,57 @@
                 + {t("action.toTarget")}
               </button>
             </div>
+            {#if plan && plan.steps.length > 0}
+              <details class="border-t border-paper-ink/25 pt-2">
+                <summary
+                  class="cursor-pointer text-[11.5px] leading-[1.3] font-bold text-[#8a5a00]"
+                >
+                  {tr(
+                    "Шаги (" + plan.steps.length + "): что сделать с пчёлами",
+                    "Steps (" + plan.steps.length + "): what to do with your bees",
+                  )}
+                </summary>
+                <ol class="mt-1.5 list-none pl-0 text-[11.5px] leading-[1.45]">
+                  {#each plan.steps as step (step.order)}
+                    <li class="border-b border-paper-ink/20 py-1 last:border-b-0">
+                      <b class="tabular-nums text-[#8a5a00]">{step.order}.</b>
+                      {#if step.action === "obtain"}
+                        {tr("Достать", "Obtain")}
+                      {:else if step.action === "gift"}
+                        {tr("Одарить ★", "Gift ★")}
+                      {:else if step.action === "apply-mutation"}
+                        {tr("Применить мутацию", "Apply mutation")}
+                      {:else if step.action === "reroll-mutation"}
+                        {tr("Перекачать мутацию", "Reroll mutation")}
+                      {:else}
+                        {tr("Переставить", "Move")}
+                      {/if}
+                      · {tr("слот", "slot")} {step.slotIdx + 1}
+                      · {beeName(step.bee, i18n.lang)}
+                      {#if step.from && step.to && step.from !== step.to}
+                        · {mutationName(step.from, i18n.lang)} → {mutationName(
+                          step.to,
+                          i18n.lang,
+                        )}
+                      {:else if step.to}
+                        · {mutationName(step.to, i18n.lang)}
+                      {/if}
+                      {#if step.treat}
+                        · <b>{step.treat}</b>
+                      {/if}
+                      {#if step.action === "reroll-mutation"}
+                        <span class="block pl-4 text-paper-ink-soft">
+                          {tr(
+                            "Другая группа: Bitterberries перекачивает мутацию; Neonberry даёт 1% шанс сменить группу",
+                            "Different group: Bitterberries rerolls it; Neonberry has a 1% chance to change the group",
+                          )}
+                        </span>
+                      {/if}
+                    </li>
+                  {/each}
+                </ol>
+              </details>
+            {/if}
           </div>
         </article>
       {/each}

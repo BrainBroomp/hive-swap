@@ -3,7 +3,8 @@
   import {
     COMBOS,
     applyComboToCells,
-    countBuildableCombos,
+    buildComboPlan,
+    countReachableCombos,
     findActiveCombos,
   } from "./lib/combos";
   import { buildDemo } from "./lib/demo";
@@ -80,7 +81,7 @@
     new Set(activeCurrent.map((c) => c.code)),
   );
   const activeTargetCodes = $derived(new Set(activeTarget.map((c) => c.code)));
-  const possibleCombosCount = $derived(countBuildableCombos(current, size));
+  const possibleCombosCount = $derived(countReachableCombos(current, size));
   const hasCurrent = $derived(countBees(current, size) > 0);
 
   const hintCurrent = $derived.by<SwapHint | null>(() => {
@@ -459,6 +460,7 @@
   function applyCombo(code: string): void {
     const combo = COMBOS.find((c) => c.code === code);
     if (!combo) return;
+    const stepCount = buildComboPlan(combo, target, size).steps.length;
     const res = applyComboToCells(target, combo, size);
     if (!res) {
       pushToast(
@@ -480,8 +482,34 @@
     ];
     if (res.matched)
       bits.push(tr(`на месте: ${res.matched}`, `in place: ${res.matched}`));
-    if (res.upgraded)
-      bits.push(tr(`усилено: ${res.upgraded}`, `upgraded: ${res.upgraded}`));
+    if (res.giftedAdded)
+      bits.push(
+        tr(
+          `одарено (Star Treat): ${res.giftedAdded}`,
+          `gifted (Star Treat): ${res.giftedAdded}`,
+        ),
+      );
+    if (res.mutationChanged)
+      bits.push(
+        tr(
+          `мутаций применено: ${res.mutationChanged}`,
+          `mutations applied: ${res.mutationChanged}`,
+        ),
+      );
+    if (res.destroyedMutations)
+      bits.push(
+        tr(
+          `мутаций перезаписано: ${res.destroyedMutations}`,
+          `mutations overwritten: ${res.destroyedMutations}`,
+        ),
+      );
+    if (stepCount > 0)
+      bits.push(
+        tr(
+          `шагов: ${stepCount} (см. карточку комбо)`,
+          `steps: ${stepCount} (see the combo card)`,
+        ),
+      );
     if (res.swapped)
       bits.push(
         tr(

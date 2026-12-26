@@ -381,8 +381,8 @@
         class={btnGhostSm + " border-line-strong"}
         onclick={onOpenBuildable}
         title={tr(
-          "Показать комбо, которые можно собрать только из пчёл текущего хайва — без добавления и удаления пчёл",
-          "Show combos that can be built from the current hive’s bees only — no bees added or removed",
+          "Показать комбо из пчёл текущего хайва — подарочность и мутации применяются к существующим пчёлам",
+          "Show combos from the current hive’s bees — gifted status and mutations are applied to existing bees",
         )}
       >
         <svg
@@ -402,8 +402,8 @@
       </button>
       <span class="text-paper-ink-soft text-[12.5px] font-semibold">
         {tr(
-          "только из текущих пчёл — ничего не добавляя и не убирая",
-          "from your current bees only — nothing added or removed",
+          "из текущих пчёл (подарок и мутация на существующих)",
+          "from your current bees (gifts/mutations on existing bees)",
         )}
       </span>
     </div>
@@ -1107,8 +1107,8 @@
 
     <p class="text-paper-ink-soft text-[12.5px] font-semibold">
       {tr(
-        "Что делать: замените лишних пчёл на недостающих в игре (инкубатор / яйца) — или поправьте целевой хайв под своих пчёл. Если не хватает только подарочности или мутации, отметьте это в целевом хайве (или снимите требование), если для вас это не важно.",
-        "What to do: replace extra bees with the missing ones in game (incubator / eggs) — or adjust the target hive to your bees. If only gifted status or a mutation is missing, tick it on the target hive (or drop the requirement) when it does not matter to you.",
+        "Что делать: достаньте недостающих пчёл (инкубатор / яйца) или поправьте целевой хайв под своих пчёл. Если не хватает только подарочности — одарите существующую пчёлу Звёздным угощением (Star Treat). Если нужна мутация — скормите пчёле Bitterberries до нужной группы (режим «Until Mutation»); чтобы сменить уже имеющуюся группу, сначала используйте Neonberry (1% шанс) или Atomic Treat (гарантия).",
+        "What to do: obtain the missing bees (incubator / eggs) or adjust the target hive to your bees. If only gifted status is missing, use a Star Treat on the existing bee. If a mutation is missing, feed the bee Bitterberries until it gets the target group (“Until Mutation”); to change an existing group, use Neonberry (1% chance) or an Atomic Treat (guaranteed) first.",
       )}
     </p>
     <div class="flex flex-wrap gap-2">

@@ -266,8 +266,8 @@
         title={filled === 0
           ? t('app.fillCurrentFirst')
           : tr(
-              'Показать комбо из пчёл этого хайва без добавления и удаления',
-              'Show combos built from this hive’s bees only — nothing added or removed',
+              'Показать комбо из пчёл этого хайва (подарочность и мутации на существующих пчёлах)',
+              'Show combos from this hive’s bees (gifts/mutations applied to existing bees)',
             )}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">

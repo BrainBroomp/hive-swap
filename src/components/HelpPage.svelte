@@ -147,8 +147,20 @@
         </li>
         <li>
           {tr(
-            "У части комбо нужны подарочные пчёлы (★) или общая группа мутации у всех пчёл фигуры.",
-            "Some combos require gifted bees (★) or the same mutation group on every bee of the shape.",
+            "У части комбо нужны подарочные пчёлы (★) или общая группа мутации у всех пчёл фигуры. Значение мутации и уровень пчёлы для комбо не важны.",
+            "Some combos require gifted bees (★) or the same mutation group on every bee of the shape. Mutation strength and bee level do not matter for the combo.",
+          )}
+        </li>
+        <li>
+          {tr(
+            "Мутация перекачивается на уже имеющейся пчёле: скормите ей Bitterberries до нужной группы (кнопка «Until Mutation»). Если группа уже есть, но другая, сначала смените её Neonberry (1% шанс) или Atomic Treat (гарантия) — перекачка может лишить пчёлу прежней мутации.",
+            "Mutations are rolled on an existing bee: feed it Bitterberries until it gets the target group (“Until Mutation”). If it already has a different group, change it first with Neonberry (1% chance) or an Atomic Treat (guaranteed) — rerolling can replace the previous mutation.",
+          )}
+        </li>
+        <li>
+          {tr(
+            "Подарочность добавляется существующей пчёле Звёздным угощением (Star Treat, 1000 билетов); подарочная пчёла подходит и для обычного слота.",
+            "Gifted status is applied to an existing bee with a Star Treat (1000 tickets); a gifted bee also satisfies a non-gifted slot.",
           )}
         </li>
         <li>
@@ -364,8 +376,8 @@
       </p>
       <p class="text-[13.5px] leading-[1.55] text-paper-ink-soft">
         {tr(
-          "Фильтр «Собираются из моих пчёл» учитывает подарочность, мутации и размер хайва. Кнопка «Комбо из моих пчёл» открывает каталог только с фигурами из уже имеющихся пчёл. Если наборы различаются, панель плана перечисляет недостающих и лишних пчёл.",
-          "The “Buildable from my bees” filter takes gifted status, mutations and hive size into account. “Combos from my bees” opens the catalog pre-filtered to shapes built from your existing bees. If the bee sets differ, the plan panel lists what is missing and extra.",
+          "Фильтр «Собираются из моих пчёл» учитывает размер хайва и включает как уже готовые комбо, так и те, что можно усилить подарочностью или мутацией на уже имеющихся пчёлах (без добавления новых пчёл). В карточке комбо раскрывается пошаговый список: кого одарить, кому применить мутацию и какие угощения для этого нужны. Кнопка «Комбо из моих пчёл» открывает каталог с этим фильтром. Если наборы различаются, панель плана перечисляет недостающих и лишних пчёл.",
+          "The “Buildable from my bees” filter takes hive size into account and includes both already ready combos and those reachable by gifting or mutating your existing bees (without adding new bees). Each combo card has a step-by-step list: which bee to gift, which to mutate and which treats to use. “Combos from my bees” opens the catalog pre-filtered this way. If the bee sets differ, the plan panel lists what is missing and extra.",
         )}
       </p>
       <p class="text-[13.5px] leading-[1.55] text-paper-ink-soft">
