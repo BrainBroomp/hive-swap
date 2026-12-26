@@ -1,7 +1,6 @@
 <script lang="ts">
   import { BEES, MUTATION_GROUPS } from '../data/bees';
   import { findActiveCombos } from '../lib/combos';
-  import { cellKey } from '../lib/hive';
   import { beeName, i18n, tr } from '../lib/i18n.svelte';
   import HiveBoard from './HiveBoard.svelte';
   import {
@@ -16,10 +15,9 @@
   interface Props {
     onUseAsCurrent: (h: PublicHive) => void;
     onUseAsTarget: (h: PublicHive) => void;
-    onUseBoth: (h: PublicHive) => void;
   }
 
-  let { onUseAsCurrent, onUseAsTarget, onUseBoth }: Props = $props();
+  let { onUseAsCurrent, onUseAsTarget }: Props = $props();
 
   const SIZES = [25, 30, 35, 40, 45, 50] as const;
   const MIN_LIKES = [0, 5, 20, 50] as const;
@@ -113,12 +111,6 @@
         'error',
       );
     }
-  }
-
-  function hasDistinctTarget(h: PublicHive): boolean {
-    return !!h.targetCells &&
-      h.targetCells.length === h.cells.length &&
-      h.cells.some((c, i) => cellKey(c) !== cellKey(h.targetCells![i]));
   }
 
   function topBees(h: PublicHive): string[] {
@@ -324,11 +316,6 @@
             <button type="button" class={btnPaper} onclick={() => onUseAsTarget(h)}>
               {tr('В цель', 'Use as target')}
             </button>
-            {#if hasDistinctTarget(h)}
-              <button type="button" class={btnPaper} onclick={() => onUseBoth(h)}>
-                {tr('Оба хайва', 'Use both')}
-              </button>
-            {/if}
           </div>
         </article>
       {/each}

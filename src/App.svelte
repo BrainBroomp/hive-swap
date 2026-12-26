@@ -367,16 +367,9 @@
     pushToast(t("app.everythingCleared"), "info");
   }
 
-  function loadSuggested(h: PublicHive, mode: "current" | "target" | "both"): void {
+  function loadSuggested(h: PublicHive, mode: "current" | "target"): void {
     if (h.size !== size) hivesStore.dispatch({ type: "setSize", size: h.size });
-    if (mode === "current" || mode === "both")
-      hivesStore.dispatch({ type: "setCells", hive: "current", cells: h.cells });
-    if (mode === "target" || mode === "both")
-      hivesStore.dispatch({
-        type: "setCells",
-        hive: "target",
-        cells: (mode === "both" ? h.targetCells : h.cells) ?? h.cells,
-      });
+    hivesStore.dispatch({ type: "setCells", hive: mode, cells: h.cells });
     setSelected(null);
     tool = "brush";
     switchTab("planner");
@@ -1095,7 +1088,6 @@
       <ExploreGallery
         onUseAsCurrent={(h) => loadSuggested(h, "current")}
         onUseAsTarget={(h) => loadSuggested(h, "target")}
-        onUseBoth={(h) => loadSuggested(h, "both")}
       />
     {:else}
       <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
