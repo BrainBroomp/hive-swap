@@ -33,6 +33,23 @@
   src: url('@fontsource-variable/unbounded/files/unbounded-cyrillic-wght-normal.woff2') format('woff2-variations');
   unicode-range: U+20, U+A0, U+301, U+400-45F, U+490-491, U+2116;
 }
+/* Caveat Variable — handwriting for headings/eyebrows/labels only (Cyrillic + Latin subsets). */
+@font-face {
+  font-family: 'Caveat Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0, U+D, U+20, U+A0-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+323, U+2013-2022, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Caveat Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('@fontsource-variable/caveat/files/caveat-cyrillic-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0, U+D, U+20, U+A0, U+301, U+400-45F, U+490-491, U+4B0-4B1, U+2116;
+}
 
 /*
   HiveSwap theme — warm near-black neutrals, flat surfaces, honey gold as a
@@ -43,9 +60,26 @@
   `animate-*` utilities; nothing here uses legacy `--bg` etc.
 */
 @theme {
-  /* Surfaces — warm near-black neutrals; violet is out of the chrome. */
-  --color-bg: #12100e;
+  /* Surfaces — warm near-black neutrals; violet is out of the chrome.
+     Concept 03 scrapbook: dark wood desk behind everything; paper/kraft
+     tokens below are for rethemed surfaces only (values retuned, names kept). */
+  --color-bg: #21150c;
   --color-bg-2: #1a1714;
+  --color-desk: #2b1d12;
+  --color-desk-2: #21150c;
+  --color-kraft: #e5cd9c;
+  --color-kraft-2: #d9bd85;
+  --color-paper: #fdf6dd;
+  --color-paper-2: #fffdf4;
+  --color-paper-ink: #33241a;
+  --color-paper-ink-soft: #5d4630;
+  --color-marker-red: #e05252;
+  --color-marker-blue: #2a9db8;
+  --color-marker-pink: #e84e72;
+  --color-washi: #f5e6a3;
+  --color-washi-blue: #a8d8e8;
+  --color-washi-pink: #f6c3cf;
+  --color-sticky: #ffd23d;
   --color-ink: #0a0807;
   --color-panel: #1f1a16;
   --color-panel-2: #28231e;
@@ -71,7 +105,7 @@
   --color-gold-soft: #ffe6a6;
   --color-gold-pale: #ffd970;
   --color-gold-ink: #241500;
-  --color-eyebrow: #d4af5e;
+  --color-eyebrow: #9c6b12;
 
   /* Violet — rarity/mythic (lilac) and mutation data ONLY, never chrome. */
   --color-violet: #8a6fe8;
@@ -91,9 +125,9 @@
   --color-cyan: #4bf6e0;
   --color-mint-soft: #9ff5ea;
 
-  /* Hint A/B (swap preview) + Natro (same hue family, different jobs) */
-  --color-hint-a: #22d3ee;
-  --color-hint-b: #fb7185;
+  /* Hint A/B (swap preview) — marker blue/pink stickers; Natro stays cyan. */
+  --color-hint-a: #2a9db8;
+  --color-hint-b: #e84e72;
   --color-natro: #22d3ee;
   --color-natro-soft: #a5f3fc;
 
@@ -108,6 +142,7 @@
   --color-bee-tile-b: #ffd257;
 
   --font-display: 'Unbounded Variable', 'Manrope Variable', system-ui, sans-serif;
+  --font-hand: 'Caveat Variable', 'Comic Sans MS', 'Segoe Print', cursive;
   --font-body: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 
@@ -168,6 +203,9 @@
   --animate-modal-in: hs-modal-in 0.18s ease-out both;
   --animate-backdrop-in: hs-backdrop-in 0.18s ease-out both;
   --animate-sheet-in: hs-sheet-in 0.22s ease-out both;
+  --animate-sticker-wiggle: hs-wiggle 0.45s ease-in-out infinite;
+  --animate-star-sway: hs-star-sway 5s ease-in-out infinite;
+  --animate-sticker-pop: hs-pop-in 0.55s cubic-bezier(0.34, 1.8, 0.5, 1) both;
 
   /* Pulses are subtle opacity only — no glow breathing, no expanding rings,
      no bouncy/overshoot easing anywhere (ease-out entrances, short travel). */
@@ -199,6 +237,21 @@
     from { transform: translateY(6px); }
     to { transform: none; }
   }
+  @keyframes hs-wiggle {
+    0%, 100% { rotate: 0deg; }
+    25% { rotate: -2.6deg; }
+    55% { rotate: 2.2deg; }
+    80% { rotate: -1deg; }
+  }
+  @keyframes hs-star-sway {
+    0%, 100% { rotate: 0deg; }
+    50% { rotate: 14deg; }
+  }
+  @keyframes hs-pop-in {
+    0% { opacity: 0; scale: 0.3; rotate: 14deg; }
+    70% { scale: 1.14; }
+    100% { opacity: 1; scale: 1; rotate: 0deg; }
+  }
 }
 
 @layer base {
@@ -213,12 +266,28 @@
     font-family: var(--font-body);
     font-size: 14px;
     line-height: 1.45;
-    background-color: var(--color-bg);
-    /* Flat warm bg + faint honeycomb (<=3% stroke). No gradient washes.
-       Keep in sync with the hex-texture utility below. */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31.177' height='54' viewBox='0 0 31.177 54'%3E%3Cg fill='none' stroke='%23f7be3d' stroke-opacity='0.03' stroke-width='1'%3E%3Cpolygon points='15.588,0 31.177,9 31.177,27 15.588,36 0,27 0,9'/%3E%3Cpolygon points='0,27 15.588,36 15.588,54 0,63 -15.588,54 -15.588,36'/%3E%3Cpolygon points='31.177,27 46.765,36 46.765,54 31.177,63 15.589,54 15.589,36'/%3E%3Cpolygon points='0,-27 15.588,-18 15.588,0 0,9 -15.588,0 -15.588,-18'/%3E%3Cpolygon points='31.177,-27 46.765,-18 46.765,0 31.177,9 15.589,0 15.589,-18'/%3E%3C/g%3E%3C/svg%3E");
-    background-size: 31.177px 54px;
+    background-color: var(--color-desk-2);
+    /* Concept 03: dark wood desk — warm glow, vignette, plank seams.
+       The grain overlay below (body::before) sits over the whole page. */
+    background-image:
+      radial-gradient(1200px 700px at 50% -10%, rgba(255, 190, 90, 0.16), transparent 60%),
+      radial-gradient(closest-side at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.5) 100%),
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.4) 0 2px, transparent 2px 148px),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 3px, transparent 3px 7px),
+      linear-gradient(160deg, #3d2a18 0%, #2b1d12 45%, #21150c 100%);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Paper grain over desk + not-yet-papered panels (below dock z-500). */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    pointer-events: none;
+    opacity: 0.28;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='0.34'/%3E%3C/svg%3E");
   }
 
   h1, h2, h3, h4 {
@@ -233,13 +302,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-gold);
-    outline-offset: 2px;
+    outline: 3px dashed var(--color-marker-pink);
+    outline-offset: 3px;
   }
 
   ::selection {
-    background: rgba(247, 190, 61, 0.85);
-    color: var(--color-gold-ink);
+    background: rgba(255, 214, 64, 0.55);
+    color: var(--color-paper-ink);
   }
 
   ::placeholder {
@@ -340,11 +409,121 @@
   background-size: 31.177px 54px;
 }
 
-/* Section eyebrow labels above headings. */
+/* Section eyebrow labels above headings — Caveat hand, sized up because
+   handwriting reads small; dark gold works on desk panels and on paper. */
 @utility eyebrow {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
   color: var(--color-eyebrow);
+}
+
+/* --- Concept 03 scrapbook utilities (Phase 1: board/panel/dock/modals) --- */
+
+/* Washi tape strip. Position/size/rotation in markup; --tape-color picks the
+   wash (variants below). Shimmer sweep is transform-only. */
+@utility tape-strip {
+  pointer-events: none;
+  background-color: var(--tape-color, var(--color-washi));
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0 6px, transparent 6px 12px);
+  box-shadow: 0 2px 5px rgba(60, 35, 10, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  clip-path: polygon(2% 12%, 6% 0, 94% 6%, 100% 20%, 98% 88%, 93% 100%, 4% 94%, 0 80%);
+  opacity: 0.92;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.8) 48%, transparent 62%);
+    transform: translateX(-115%);
+    animation: hs-tape-shimmer 3.6s ease-in-out infinite;
+  }
+}
+@utility tape-strip-blue { --tape-color: var(--color-washi-blue); }
+@utility tape-strip-pink { --tape-color: var(--color-washi-pink); }
+@keyframes hs-tape-shimmer {
+  0%, 55% { transform: translateX(-115%); }
+  80%, 100% { transform: translateX(115%); }
+}
+
+/* Cream paper card (modals, checklist): grain + soft gradient, ink edge,
+   wobbly hand-drawn radius, hard offset shadow. Padding/radius overrides
+   in markup come from plain utilities layered after this. */
+@utility paper-card {
+  border: 2px solid rgba(51, 36, 26, 0.75);
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  background-color: var(--color-paper);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)' opacity='0.12'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(120, 85, 40, 0.05) 0 2px, transparent 2px 5px),
+    linear-gradient(168deg, var(--color-paper-2), var(--color-paper) 70%, #f3e7c3);
+  box-shadow: 4px 10px 0 rgba(0, 0, 0, 0.28), 0 22px 38px rgba(0, 0, 0, 0.45);
+  color: var(--color-paper-ink);
+}
+
+/* Kraft card (hive board panel): tan fibres, inset warmth, same ink edge. */
+@utility kraft-card {
+  border: 2px solid rgba(51, 36, 26, 0.75);
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  background-color: var(--color-kraft);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(90, 60, 25, 0.07) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 6px),
+    linear-gradient(165deg, #e5cd9c, #d9bd85 75%, #cdb078);
+  box-shadow: inset 0 0 60px rgba(120, 80, 30, 0.35), 4px 10px 0 rgba(0, 0, 0, 0.28), 0 22px 38px rgba(0, 0, 0, 0.45);
+  color: var(--color-paper-ink);
+}
+
+/* Ruled notebook paper (plan checklist, Phase 2): red margin + blue rules. */
+@utility ruled-paper {
+  background-color: var(--color-paper-2);
+  background-image:
+    linear-gradient(90deg, transparent 44px, rgba(224, 82, 82, 0.55) 44px, rgba(224, 82, 82, 0.55) 46px, transparent 46px),
+    repeating-linear-gradient(0deg, transparent 0 30px, rgba(80, 130, 180, 0.35) 30px 31px),
+    linear-gradient(170deg, #fffdf4, #fdf3d0);
+}
+
+/* Perforated sticker-sheet edge (palette dock): punched-hole dots along the
+   top and bottom edges over the paper base colour. */
+@utility sticker-sheet {
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(circle at 10px 6px, var(--color-desk) 3px, transparent 3.5px),
+    radial-gradient(circle at 10px 6px, var(--color-desk) 3px, transparent 3.5px);
+  background-size: 22px 12px;
+  background-position: 0 0, 0 100%;
+  background-repeat: repeat-x;
+  color: var(--color-paper-ink);
+}
+
+/* White die-cut outline for a selected/hovered sticker. */
+@utility sticker-ring {
+  box-shadow: 0 0 0 2px var(--color-paper-2), 0 2px 4px rgba(43, 29, 18, 0.35);
+}
+
+/* Paper chip for use on paper/kraft surfaces (chip utility stays dark). */
+@utility chip-paper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1.5px solid rgba(51, 36, 26, 0.4);
+  border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  background-color: rgba(255, 253, 244, 0.75);
+  color: var(--color-paper-ink);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+  &:hover:not(:disabled) {
+    border-color: rgba(51, 36, 26, 0.75);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }
