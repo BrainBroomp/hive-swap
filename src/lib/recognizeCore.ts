@@ -500,8 +500,10 @@ const PRUNE_TOP_K = 14;
 /** Templates with src >= SYNTH_SRC_BASE are synthesized (matching gen_templates.py). */
 export const SYNTH_SRC_BASE = 1000;
 const isSynthTemplate = (t: { src: number }): boolean => t.src >= SYNTH_SRC_BASE;
-/** Empty-cell thresholds, calibrated on solid-fill patches vs all 56 templates. */
-export const EMPTY_EDGE_MAX = 0.06;
+/** Empty-cell thresholds, calibrated on JPEG-noisy solid fills (sigma=6/255,
+ *  slight vertical gradient) vs all 56 templates: noisy-empty max edge ~= 0.079,
+ *  template min edge ~= 0.099, so 0.088 leaves ~0.009 / ~0.011 margins. */
+export const EMPTY_EDGE_MAX = 0.088;
 export const EMPTY_COLOR_DEV_MAX = 0.02;
 export const EMPTY_DARK_FRAC_MAX = 0.06;
 /** A pale bee on an empty-looking background can still be a real bee. */

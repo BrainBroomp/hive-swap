@@ -36,15 +36,19 @@ import type { GridParams, RgbaImage, TemplatePatch } from './recognizeCore';
 interface Fixture {
   bee: string;
   src: number;
+  kind?: 'synthcomp';
   rgbaB64: string;
 }
 
 const fixtures = fixturesJson as Fixture[];
-const patches: TemplatePatch[] = fixtures.map((f) => ({
-  bee: f.bee,
-  src: f.src,
-  rgba: new Uint8ClampedArray(Buffer.from(f.rgbaB64, 'base64')),
-}));
+const patches: TemplatePatch[] = fixtures
+  .filter((f) => !f.kind)
+  .map((f) => ({
+    bee: f.bee,
+    src: f.src,
+    rgba: new Uint8ClampedArray(Buffer.from(f.rgbaB64, 'base64')),
+  }));
+const synthcomps = fixtures.filter((f) => f.kind === 'synthcomp');
 const templates = buildTemplatesFromPatches(patches);
 
 /** Wraps a 32x32 patch in a 32x32 image so samplePatch at ch=32/0.72 is identity. */
@@ -54,10 +58,11 @@ function patchImage(rgba: Uint8ClampedArray): RgbaImage {
 }
 
 describe('recognizeCore fixtures', () => {
-  test('all 56 templates decode to 32x32 RGBA covering 46 bees', () => {
+  test('all 56 templates + 14 synthcomp fixtures decode to 32x32 RGBA covering 46 bees', () => {
     expect(patches.length).toBe(56);
     expect(new Set(patches.map((p) => p.bee)).size).toBe(46);
-    for (const p of patches) expect(p.rgba.length).toBe(32 * 32 * 4);
+    expect(synthcomps.length).toBe(14);
+    for (const f of fixtures) expect(Buffer.from(f.rgbaB64, 'base64').length).toBe(32 * 32 * 4);
   });
 
   test('descriptorFromRgba is deterministic', () => {
@@ -273,6 +278,90 @@ describe('recognizeCore fixtures', () => {
     expect(tplEmpty).toBe(0);
   });
 
+  test('empty detection recalibration: JPEG-noisy solid fills vs pale bee', () => {
+    // Deterministic gaussian noise (Box-Muller + LCG), sigma=6/255 plus a
+    // slight vertical gradient (+/-3/255), approximating JPEG-compressed empty
+    // slots. Dark fills are still excluded by the darkFrac guard.
+    const makeRand = (seed: number): (() => number) => {
+      let s = seed >>> 0;
+      return () => {
+        s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    };
+    const gauss = (rand: () => number): number =>
+      Math.sqrt(-2 * Math.log(Math.max(1e-9, rand()))) * Math.cos(2 * Math.PI * rand());
+    const addNoise = (rgba: Uint8ClampedArray, seed: number, fill = false): Uint8ClampedArray => {
+      const rand = makeRand(seed);
+      const out = new Uint8ClampedArray(rgba);
+      for (let y = 0; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          const o = (y * 32 + x) * 4;
+          const grad = (y / 31 - 0.5) * 6;
+          for (let c = 0; c < 3; c++) {
+            const base = fill ? rgba[c] : rgba[o + c];
+            out[o + c] = base + grad + gauss(rand) * 6;
+          }
+          out[o + 3] = 255;
+        }
+      }
+      return out;
+    };
+    const solid = (rgb: [number, number, number]): Uint8ClampedArray => {
+      const out = new Uint8ClampedArray(32 * 32 * 4);
+      for (let i = 0; i < 32 * 32; i++) {
+        out[i * 4] = rgb[0]; out[i * 4 + 1] = rgb[1]; out[i * 4 + 2] = rgb[2]; out[i * 4 + 3] = 255;
+      }
+      return out;
+    };
+
+    let noisyMaxEdge = 0;
+    let noisyMaxDev = 0;
+    let noisyMaxDark = 0;
+    let minTplEdge = Infinity;
+    let minNoisyTplEdge = Infinity;
+    for (let i = 0; i < patches.length; i++) {
+      const box = descriptorFromRgba(patches[i].rgba).box.map((c) => Math.round(c * 255)) as [number, number, number];
+      const lum = (0.299 * box[0] + 0.587 * box[1] + 0.114 * box[2]) / 255;
+      if (lum >= 0.4) {
+        for (let s = 0; s < 5; s++) {
+          const m = emptyMetricsFromRgba(addNoise(solid(box), 10000 * i + s, true));
+          noisyMaxEdge = Math.max(noisyMaxEdge, m.edgeInner);
+          noisyMaxDev = Math.max(noisyMaxDev, m.colorDev);
+          noisyMaxDark = Math.max(noisyMaxDark, m.darkFrac);
+          expect(isPatchEmpty(m)).toBe(true);
+        }
+      }
+      minTplEdge = Math.min(minTplEdge, emptyMetricsFromRgba(patches[i].rgba).edgeInner);
+      minNoisyTplEdge = Math.min(minNoisyTplEdge, emptyMetricsFromRgba(addNoise(patches[i].rgba, 5000 + i)).edgeInner);
+    }
+
+    // Lightest template by innerMean luminance, with the same noise: must not
+    // be mistaken for an empty slot (pale-bee override / edge guard).
+    const pale = patches.reduce((best, p) => {
+      const d = descriptorFromRgba(p.rgba);
+      const l = 0.299 * d.innerMean[0] + 0.587 * d.innerMean[1] + 0.114 * d.innerMean[2];
+      const bl = 0.299 * best.d.innerMean[0] + 0.587 * best.d.innerMean[1] + 0.114 * best.d.innerMean[2];
+      return l > bl ? { p, d } : best;
+    }, { p: patches[0], d: descriptorFromRgba(patches[0].rgba) });
+    const paleNoisy = addNoise(pale.p.rgba, 777);
+    const paleMetrics = emptyMetricsFromRgba(paleNoisy);
+    const paleRec = recognizePatchCore(patchImage(paleNoisy), 16, 16, CH, templates);
+    console.log(
+      `empty recalibration: noisy-empty max edge=${noisyMaxEdge.toFixed(4)} dev=${noisyMaxDev.toFixed(4)} dark=${noisyMaxDark.toFixed(4)}; ` +
+      `template min edge=${minTplEdge.toFixed(4)} (noisy ${minNoisyTplEdge.toFixed(4)}); EMPTY_EDGE_MAX=${EMPTY_EDGE_MAX}; ` +
+      `pale=${pale.p.bee}/${pale.p.src} score=${paleRec.score.toFixed(4)}`,
+    );
+    expect(noisyMaxEdge).toBeLessThan(EMPTY_EDGE_MAX);
+    expect(minTplEdge).toBeGreaterThan(EMPTY_EDGE_MAX);
+    expect(minNoisyTplEdge).toBeGreaterThan(EMPTY_EDGE_MAX);
+    expect(noisyMaxDev).toBeLessThan(EMPTY_COLOR_DEV_MAX);
+    expect(noisyMaxDark).toBeLessThan(EMPTY_DARK_FRAC_MAX);
+    expect(isPatchEmpty(paleMetrics)).toBe(false);
+    expect(paleRec.status).not.toBe('empty');
+    expect(paleRec.empty).toBe(false);
+    expect(paleRec.score).toBeGreaterThanOrEqual(0.85);
+  });
   test('colorCheckForBeeCore: matching bee beats a different box cluster', () => {
     const p = patches.find((x) => x.bee === 'Basic' && x.src < 1000)!;
     const img = patchImage(p.rgba);
@@ -284,6 +373,39 @@ describe('recognizeCore fixtures', () => {
     expect(colorCheckBucket(match.beeSim, match.boxSim)).toBe('match');
     expect(colorCheckBucket(0.2, 0.9)).toBe('bad');
     expect(COLOR_OK).toBeGreaterThan(COLOR_MID);
+  });
+
+  test('synthcomp -> real-crop transfer characterization (leave-one-out)', () => {
+    // Classify each synthesized face composite against the FULL template set.
+    // Bees whose real anchor was quarantined (Bear, Bumble) have no real
+    // template to transfer to, so only the 12 real-anchored bees measure
+    // face-composite -> real-crop transfer honestly.
+    const realBees = new Set(patches.filter((p) => p.src < SYNTH_SRC_BASE).map((p) => p.bee));
+    const results: string[] = [];
+    let hits = 0;
+    let total = 0;
+    for (const f of synthcomps) {
+      const rgba = new Uint8ClampedArray(Buffer.from(f.rgbaB64, 'base64'));
+      const r = recognizePatchCore(patchImage(rgba), 16, 16, CH, templates);
+      const top1 = r.top[0]?.bee ?? '-';
+      const realAnchored = realBees.has(f.bee);
+      const hit = top1 === f.bee;
+      if (realAnchored) {
+        total++;
+        if (hit) hits++;
+      }
+      results.push(`${f.bee}${realAnchored ? '' : '(quarantined)'}=${top1}${hit ? '' : ' MISS'}`);
+    }
+    const allHits = results.filter((s) => !s.includes('MISS')).length;
+    console.log(
+      `synthcomp transfer (real-anchored)=${hits}/${total}, all=${allHits}/14: ${results.join(', ')}`,
+    );
+    expect(synthcomps.length).toBe(14);
+    expect(total).toBe(12);
+    // Characterization floor: measured hits minus 1 (no threshold fudging).
+    // Real-anchored transfer is 8/12 (all 14: 9/14); failures: Tadpole,
+    // Riley, Basic, Digital (and quarantined Bumble vs its own synth template).
+    expect(hits).toBeGreaterThanOrEqual(7);
   });
 
   test('autoDetectGridCore smoke on synthetic gold blob', () => {
@@ -519,7 +641,8 @@ describe('recognizeCellsCore hive-wide inference', () => {
       if (!hit) misses.push(`${patches[i].bee}(${patches[i].src})->${recs[i].top[0]?.bee ?? '-'}`);
     }
     console.log(`EM hive self-match real=${real}/${realTotal} synth=${synth}/${synthTotal} misses=${misses.join(', ')}`);
-    expect(real).toBe(24);
+    expect(realTotal).toBe(22);
+    expect(real).toBe(realTotal);
     expect(synth).toBeGreaterThanOrEqual(30);
   });
 
