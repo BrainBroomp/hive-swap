@@ -7,9 +7,11 @@ import {
   comboAvailability,
   comboFitsSize,
   countBuildableCombos,
+  countReachableCombos,
   findActiveCombos,
+  slotUpgradeCost,
 } from './combos';
-import type { Combo, ComboAvailability, ComboNeed, ComboSlot } from './combos';
+import type { Combo, ComboNeed, ComboSlot } from './combos';
 import { buildDemo } from './demo';
 import { COLS, MAX_ROWS, cellKey, cloneCells, countBees, emptyCells, parseKey } from './hive';
 import type { Cell } from './hive';
@@ -181,12 +183,14 @@ describe('combos', () => {
     expectNoFailures();
   });
 
-  // 8) Property test: comboAvailability must equal brute-force exact bipartite
-  //    matching (all injective slot -> hive-cell assignments) on seeded random
-  //    inputs, including synthetic combos with gifted + non-gifted slots of the
-  //    same bee (where a greedy two-pass matcher could waste a gifted bee).
-  it('matches brute-force exact availability on 2000 seeded random pairs', () => {
-    const bruteAvailability = (combo: Combo, cells: Cell[], size: number): ComboAvailability => {
+  // 8) Property test: comboAvailability's legacy exact fields must equal
+  //    brute-force exact bipartite matching (all injective slot -> hive-cell
+  //    assignments) on seeded random inputs, including synthetic combos with
+  //    gifted + non-gifted slots of the same bee (where a greedy two-pass
+  //    matcher could waste a gifted bee). The new assignment is also checked
+  //    for injectivity and min-cost optimality.
+  it('matches brute-force exact availability and min-cost assignment on 2000 seeded random pairs', () => {
+    const bruteAvailability = (combo: Combo, cells: Cell[], size: number) => {
       const available: { bee: string; gifted: boolean; mutation: string | null }[] = [];
       for (let i = 0; i < size; i++) {
         const c = cells[i];
@@ -282,12 +286,199 @@ describe('combos', () => {
       };
       const got = comboAvailability(combo, cells, size);
       const expected = bruteAvailability(combo, cells, size);
+      const legacy = {
+        buildable: got.buildable,
+        haveSlots: got.haveSlots,
+        totalSlots: got.totalSlots,
+      };
+      const expectedLegacy = {
+        buildable: expected.buildable,
+        haveSlots: expected.haveSlots,
+        totalSlots: expected.totalSlots,
+      };
       check(
-        JSON.stringify(got) === JSON.stringify(expected),
-        `availability mismatch on case ${t}: got ${JSON.stringify(got)}, expected ${JSON.stringify(expected)}`,
+        JSON.stringify(legacy) === JSON.stringify(expectedLegacy),
+        `availability mismatch on case ${t}: got ${JSON.stringify(legacy)}, expected ${JSON.stringify(expectedLegacy)}`,
+      );
+      // Missing is now only species-absent needs (no cell of that species left
+      // in a maximum-cardinality species-only assignment).
+      const available: { bee: string; gifted: boolean; mutation: string | null }[] = [];
+      for (let i = 0; i < size; i++) {
+        const c = cells[i];
+        if (c) available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
+      }
+      const needMut = combo.mutation ?? null;
+      const usedSp = new Array<boolean>(available.length).fill(false);
+      let bestSp = 0;
+      let bestSpMatched = new Array<boolean>(combo.slots.length).fill(false);
+      const curSpMatched = new Array<boolean>(combo.slots.length).fill(false);
+      const dfsSpecies = (s: number, count: number) => {
+        if (count + (combo.slots.length - s) <= bestSp) return;
+        if (s === combo.slots.length) {
+          if (count > bestSp) {
+            bestSp = count;
+            bestSpMatched = curSpMatched.slice();
+          }
+          return;
+        }
+        for (let i = 0; i < available.length; i++) {
+          if (usedSp[i] || available[i].bee !== combo.slots[s].bee) continue;
+          usedSp[i] = true;
+          curSpMatched[s] = true;
+          dfsSpecies(s + 1, count + 1);
+          curSpMatched[s] = false;
+          usedSp[i] = false;
+        }
+        dfsSpecies(s + 1, count);
+      };
+      dfsSpecies(0, 0);
+      const absentMap = new Map<string, ComboNeed>();
+      for (let s = 0; s < combo.slots.length; s++) {
+        if (bestSpMatched[s]) continue;
+        const slot = combo.slots[s];
+        const key = `${slot.bee}|${slot.gifted ? 1 : 0}|${needMut ?? ''}`;
+        const cur = absentMap.get(key);
+        if (cur) cur.count += 1;
+        else absentMap.set(key, { bee: slot.bee, count: 1, gifted: slot.gifted ? 1 : 0, mutation: needMut });
+      }
+      const byBee = (needs: ComboNeed[]) =>
+        [...needs.reduce((m, n) => m.set(n.bee, (m.get(n.bee) ?? 0) + n.count), new Map<string, number>()).entries()]
+          .sort(([a], [b]) => a.localeCompare(b));
+      check(
+        JSON.stringify(byBee(got.missing)) === JSON.stringify(byBee([...absentMap.values()])),
+        `missing mismatch on case ${t}: got ${JSON.stringify(got.missing)}, expected ${JSON.stringify([...absentMap.values()])}`,
+      );
+      check(got.assignment.length === combo.slots.length, `assignment length on case ${t}`);
+      const usedCells = new Set<number>();
+      for (const c of got.assignment) {
+        if (c !== null) {
+          check(c >= 0 && c < available.length && !usedCells.has(c), `non-injective assignment on case ${t}`);
+          usedCells.add(c);
+        }
+      }
+      check(
+        got.status === (got.missing.length ? 'needs-bees' : got.upgradeSteps ? 'upgradeable' : 'ready'),
+        `status mismatch on case ${t}`,
       );
     }
     check(mixedCases === 400, `expected 400 mixed-gifted cases, got ${mixedCases}`);
+    expectNoFailures();
+  });
+
+  // 8a) Tiered availability: plain bees of the right species make a mutated /
+  //     gifted combo upgradeable (not buildable, not needs-bees), and the
+  //     assignment is injective with distinct sources for duplicate slots.
+  it('classifies plain species matches as upgradeable and missing only absent species', () => {
+    failures = 0;
+    const byCode = (code: string) => COMBOS.find((c) => c.code === code)!;
+    const cells = emptyCells();
+    cells[0] = { bee: 'Fuzzy', gifted: false, mutation: null };
+    cells[1] = { bee: 'Rage', gifted: false, mutation: null };
+    cells[2] = { bee: 'Lion', gifted: false, mutation: null };
+    const hc369 = byCode('HC369');
+    const av = comboAvailability(hc369, cells, 50);
+    check(av.status === 'upgradeable', `HC369 plain should be upgradeable, got ${av.status}`);
+    check(!av.buildable && av.haveSlots === 0 && av.upgradeSteps === 3, `HC369 plain counts wrong: ${JSON.stringify(av)}`);
+    check(av.missing.length === 0, 'upgradeable combo must not report missing bees');
+    check(new Set(av.assignment).size === 3 && av.assignment.every((c) => c !== null), 'HC369 assignment must be injective');
+
+    // Gifted combo with plain bees: upgradeable via Star Treat.
+    const hc312 = byCode('HC312');
+    const giftedCells = emptyCells();
+    ['Stubborn', 'Exhausted', 'Tabby'].forEach((bee, i) => {
+      giftedCells[i] = { bee, gifted: false, mutation: null };
+    });
+    const gav = comboAvailability(hc312, giftedCells, 50);
+    check(gav.status === 'upgradeable' && gav.upgradeSteps === 3 && gav.missing.length === 0, 'HC312 plain should be upgradeable with 3 gift steps');
+
+    // Duplicate slots get distinct sources; absent species reported once aggregated.
+    const hc471 = byCode('HC471');
+    const dupCells = emptyCells();
+    dupCells[0] = { bee: 'Tadpole', gifted: false, mutation: 'Gather Amount' };
+    dupCells[1] = { bee: 'Bomber', gifted: false, mutation: 'Gather Amount' };
+    const dav = comboAvailability(hc471, dupCells, 50);
+    check(dav.status === 'needs-bees', 'HC471 with 1 of 3 Tadpoles should need bees');
+    check(dav.missing.length === 1 && dav.missing[0].bee === 'Tadpole' && dav.missing[0].count === 2, `HC471 missing wrong: ${JSON.stringify(dav.missing)}`);
+    check(new Set(dav.assignment.filter((c) => c !== null)).size === 2, 'HC471 assignment must use distinct sources');
+
+    check(countReachableCombos(emptyCells(), 50) === 0, 'empty hive reaches no combos');
+    check(countReachableCombos(cells, 50) > countBuildableCombos(cells, 50), 'reachable count must include upgradeable combos');
+    check(countReachableCombos(cells, 50) >= countBuildableCombos(cells, 50), 'reachable >= buildable');
+    expectNoFailures();
+  });
+
+  // 8b) Weighted assignment optimality against brute-force min-cost injective
+  //     assignment (including gifted superset and mutation reroll penalties).
+  it('finds the min-cost injective assignment on 600 seeded random pairs', () => {
+    const bruteCost = (combo: Combo, cells: Cell[], size: number): number => {
+      const available: { bee: string; gifted: boolean; mutation: string | null }[] = [];
+      for (let i = 0; i < size; i++) {
+        const c = cells[i];
+        if (c) available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
+      }
+      const needMut = combo.mutation ?? null;
+      const used = new Array<boolean>(available.length).fill(false);
+      let best = Infinity;
+      const dfs = (s: number, total: number) => {
+        if (total >= best) return;
+        if (s === combo.slots.length) {
+          best = total;
+          return;
+        }
+        const slot = combo.slots[s];
+        for (let i = 0; i < available.length; i++) {
+          if (used[i]) continue;
+          const c = slotUpgradeCost(slot, available[i], needMut);
+          if (c === null) continue;
+          used[i] = true;
+          dfs(s + 1, total + c);
+          used[i] = false;
+        }
+        dfs(s + 1, total + UNMATCHABLE_COST);
+      };
+      dfs(0, 0);
+      return best;
+    };
+    const UNMATCHABLE_COST = 1_000_000;
+    let seed = 0x1234abcd;
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const pick = <T,>(arr: readonly T[]) => arr[Math.floor(rand() * arr.length)];
+    const beeIds = ['Fuzzy', 'Rage', 'Lion', 'Vector', 'Tadpole'];
+    const mutIds = MUTATION_GROUPS.map((m) => m.id);
+    failures = 0;
+    for (let t = 0; t < 600; t++) {
+      const size = 4 + Math.floor(rand() * 5);
+      const cells: Cell[] = Array.from({ length: size }, () =>
+        rand() < 0.2
+          ? null
+          : { bee: pick(beeIds), gifted: rand() < 0.5, mutation: rand() < 0.5 ? pick(mutIds) : null },
+      );
+      const n = 2 + Math.floor(rand() * 4);
+      const combo: Combo = {
+        ...pick(COMBOS),
+        mutation: rand() < 0.6 ? pick(mutIds) : null,
+        slots: Array.from({ length: n }, (_, i) => ({
+          col: 1,
+          row: i + 1,
+          bee: pick(beeIds),
+          gifted: rand() < 0.4 ? true : undefined,
+        })),
+      };
+      const av = comboAvailability(combo, cells, size);
+      const available: { bee: string; gifted: boolean; mutation: string | null }[] = [];
+      for (let i = 0; i < size; i++) {
+        const c = cells[i];
+        if (c) available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
+      }
+      let total = 0;
+      for (let s = 0; s < n; s++) {
+        const c = av.assignment[s];
+        if (c === null) total += UNMATCHABLE_COST;
+        else total += slotUpgradeCost(combo.slots[s], available[c], combo.mutation ?? null)!;
+      }
+      const expected = bruteCost(combo, cells, size);
+      check(total === expected, `min-cost mismatch on case ${t}: got ${total}, expected ${expected}`);
+    }
     expectNoFailures();
   });
 

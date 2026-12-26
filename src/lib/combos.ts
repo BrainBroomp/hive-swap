@@ -186,18 +186,101 @@ export function comboNeeds(combo: Combo): ComboNeed[] {
   return [...map.values()].sort((a, b) => b.count - a.count || a.bee.localeCompare(b.bee));
 }
 
+export type ComboAvailabilityStatus = 'ready' | 'upgradeable' | 'needs-bees';
+
 export interface ComboAvailability {
+  /** True when every slot is already exactly satisfied (status === 'ready'). */
   buildable: boolean;
-  /** Missing bees (slots that cannot be filled from the hive as-is). */
+  /** ready = exact, upgradeable = gift/mutation on existing bees, needs-bees = species absent. */
+  status: ComboAvailabilityStatus;
+  /** Only species-absent requirements (empty for ready and upgradeable). */
   missing: ComboNeed[];
-  /** How many combo slots already have a matching bee somewhere in the hive. */
+  /** How many slots already have an exact bee (gifted + mutation) in the assignment. */
   haveSlots: number;
+  /** Number of gift/mutation steps needed on assigned bees. */
+  upgradeSteps: number;
   totalSlots: number;
+  /** Injective slot -> 0-based hive cell index assignment (null when species is absent). */
+  assignment: (number | null)[];
+}
+
+/** Cost of preparing a hive cell for a slot; null when the species differs. */
+export function slotUpgradeCost(
+  slot: ComboSlot,
+  cell: { bee: string; gifted: boolean; mutation: string | null },
+  needMut: string | null,
+): number | null {
+  if (cell.bee !== slot.bee) return null;
+  let cost = 0;
+  if (slot.gifted && !cell.gifted) cost += 4; // Star Treat on the existing bee
+  if (needMut && cell.mutation !== needMut) {
+    cost += 8; // Bitterberries (Until Mutation)
+    if (cell.mutation) cost += 2; // rerolling destroys an existing mutation group
+  }
+  return cost;
+}
+
+const UNMATCHABLE = 1_000_000;
+
+/** Rectangular Hungarian algorithm: min-cost injective assignment of n rows to m >= n columns. */
+function minCostAssignment(cost: number[][]): number[] {
+  const n = cost.length;
+  const m = cost[0].length;
+  const u = new Array<number>(n + 1).fill(0);
+  const v = new Array<number>(m + 1).fill(0);
+  const p = new Array<number>(m + 1).fill(0);
+  const way = new Array<number>(m + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const minv = new Array<number>(m + 1).fill(Infinity);
+    const used = new Array<boolean>(m + 1).fill(false);
+    do {
+      used[j0] = true;
+      const i0 = p[j0];
+      let delta = Infinity;
+      let j1 = 0;
+      for (let j = 1; j <= m; j++) {
+        if (used[j]) continue;
+        const cur = cost[i0 - 1][j - 1] - u[i0] - v[j];
+        if (cur < minv[j]) {
+          minv[j] = cur;
+          way[j] = j0;
+        }
+        if (minv[j] < delta) {
+          delta = minv[j];
+          j1 = j;
+        }
+      }
+      for (let j = 0; j <= m; j++) {
+        if (used[j]) {
+          u[p[j]] += delta;
+          v[j] -= delta;
+        } else {
+          minv[j] -= delta;
+        }
+      }
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do {
+      const j1 = way[j0];
+      p[j0] = p[j1];
+      j0 = j1;
+    } while (j0 !== 0);
+  }
+  const result = new Array<number>(n).fill(-1);
+  for (let j = 1; j <= m; j++) {
+    if (p[j] > 0) result[p[j] - 1] = j - 1;
+  }
+  return result;
 }
 
 /**
- * Checks whether every required bee exists in the hive (taking giftedness and
- * mutation group into account). It does not require the bees to be in place.
+ * Checks which required bee species exist in the hive and finds the cheapest
+ * injective slot -> hive-cell assignment. Cost 0 = exact, 4 = gift needed,
+ * 8 = mutation applied, 10 = mutation rerolled (destroys an existing group),
+ * 12 = gift + mutation; a gifted bee may fill a non-gifted slot. Bees do not
+ * need to be in place — only their species, giftedness and mutation matter.
  */
 export function comboAvailability(combo: Combo, cells: Cell[], size: number): ComboAvailability {
   const available: { bee: string; gifted: boolean; mutation: string | null }[] = [];
@@ -206,49 +289,49 @@ export function comboAvailability(combo: Combo, cells: Cell[], size: number): Co
     if (c) available.push({ bee: c.bee, gifted: c.gifted, mutation: c.mutation ?? null });
   }
   const needMut = combo.mutation ?? null;
-  // Gifted-required slots are processed first so a gifted bee is never spent on
-  // a non-gifted slot while a gifted slot could still use it.
-  const order = [...combo.slots].sort((a, b) => Number(!!b.gifted) - Number(!!a.gifted));
-  const n = order.length;
-  const m = available.length;
-  // Exact maximum bipartite matching (Kuhn's augmenting paths). Slots are the
-  // small left side (<= 6); hive cells are the right side. A hive cell can fill
-  // a slot iff the bee matches, the mutation matches when required, and a
-  // gifted bee may fill a non-gifted slot (but not vice versa).
-  const matchToCell = new Array<number>(n).fill(-1);
-  const matchToSlot = new Array<number>(m).fill(-1);
-  const canFill = (slot: ComboSlot, a: { bee: string; gifted: boolean; mutation: string | null }) =>
-    a.bee === slot.bee && (!slot.gifted || a.gifted) && (!needMut || a.mutation === needMut);
-  const augment = (s: number, visited: Uint8Array): boolean => {
-    const slot = order[s];
-    for (let c = 0; c < m; c++) {
-      if (visited[c] || !canFill(slot, available[c])) continue;
-      visited[c] = 1;
-      const prev = matchToSlot[c];
-      if (prev < 0 || augment(prev, visited)) {
-        matchToSlot[c] = s;
-        matchToCell[s] = c;
-        return true;
-      }
-    }
-    return false;
-  };
+  const n = combo.slots.length;
+  const m = Math.max(n, available.length);
+  const cost = Array.from({ length: n }, (_, s) =>
+    Array.from({ length: m }, (_, c) =>
+      c < available.length
+        ? slotUpgradeCost(combo.slots[s], available[c], needMut) ?? UNMATCHABLE
+        : UNMATCHABLE,
+    ),
+  );
+  const raw = minCostAssignment(cost);
+  const assignment = raw.map((c, s) =>
+    c >= 0 && c < available.length && cost[s][c] < UNMATCHABLE ? c : null,
+  );
 
   const missingMap = new Map<string, ComboNeed>();
   let have = 0;
+  let upgradeSteps = 0;
   for (let s = 0; s < n; s++) {
-    if (augment(s, new Uint8Array(m))) {
-      have += 1;
-    } else {
-      const slot = order[s];
+    const c = assignment[s];
+    if (c === null) {
+      const slot = combo.slots[s];
       const key = `${slot.bee}|${slot.gifted ? 1 : 0}|${needMut ?? ''}`;
       const cur = missingMap.get(key);
       if (cur) cur.count += 1;
       else missingMap.set(key, { bee: slot.bee, count: 1, gifted: slot.gifted ? 1 : 0, mutation: needMut });
+    } else if (cost[s][c] === 0) {
+      have += 1;
+    } else {
+      upgradeSteps += 1;
     }
   }
   const missing = [...missingMap.values()];
-  return { buildable: missing.length === 0, missing, haveSlots: have, totalSlots: combo.slots.length };
+  const status: ComboAvailabilityStatus =
+    missing.length > 0 ? 'needs-bees' : upgradeSteps > 0 ? 'upgradeable' : 'ready';
+  return {
+    buildable: status === 'ready',
+    status,
+    missing,
+    haveSlots: have,
+    upgradeSteps,
+    totalSlots: n,
+    assignment,
+  };
 }
 
 /** Whether a combo can be placed at all in a hive of this size. */
@@ -259,14 +342,28 @@ export function comboFitsSize(combo: Combo, size: number): boolean {
 }
 
 /**
- * Counts combos that can be assembled from the hive's existing bees only —
- * without adding or removing a single bee. Giftedness, mutation groups and the
- * hive size are taken into account (same check as the catalog filter).
+ * Counts combos that are already exactly assembled from the hive's existing
+ * bees (status 'ready'): giftedness, mutation groups and hive size all match.
+ * For combos reachable after gifting/mutating existing bees, use
+ * countReachableCombos instead.
  */
 export function countBuildableCombos(cells: Cell[], size: number): number {
   let n = 0;
   for (const c of COMBOS) {
     if (comboFitsSize(c, size) && comboAvailability(c, cells, size).buildable) n++;
+  }
+  return n;
+}
+
+/**
+ * Counts combos whose required bee species are all present in the hive, so
+ * they can be completed by gifting or mutating existing bees (status 'ready'
+ * or 'upgradeable') without adding or removing a single bee.
+ */
+export function countReachableCombos(cells: Cell[], size: number): number {
+  let n = 0;
+  for (const c of COMBOS) {
+    if (comboFitsSize(c, size) && comboAvailability(c, cells, size).status !== 'needs-bees') n++;
   }
   return n;
 }
