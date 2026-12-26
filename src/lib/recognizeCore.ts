@@ -273,12 +273,28 @@ export function descriptorFromRgba(patch32: Uint8ClampedArray | Uint8Array): Pat
   };
 }
 
+/** Bilinear sampling is used only for near-1:1 crops; larger downscales use area averaging. */
+const AREA_BILINEAR_MAX_STEP = 1.2;
+/**
+ * Maximum number of source samples along one axis of an output pixel's box
+ * footprint. Production screenshots downscale ~4-6x (footprint side <= 8), so
+ * this is exact in practice; for even larger steps the footprint is subsampled
+ * with a uniform stride of ceil(side / AREA_MAX_FOOTPRINT) to bound cost.
+ */
+const AREA_MAX_FOOTPRINT = 8;
+
 /**
  * Extracts a 0.72*ch square centred at (cx + fx*ch, cy + fy*ch) and resamples
- * it to 32x32 RGBA with bilinear interpolation (alpha ignored -> 255).
- * The browser adapter previously used canvas drawImage smoothing; bilinear
- * interpolation approximates it closely enough for identical integer-aligned
- * crops and slightly differs on sub-pixel resampling.
+ * it to 32x32 RGBA (alpha ignored -> 255).
+ *
+ * For step <= 1.2 (near-1:1 crops, including the 32x32 template patches) uses
+ * 2x2 bilinear interpolation, matching the former canvas drawImage smoothing
+ * exactly on integer-aligned crops. For larger downscales (production cells are
+ * typically 4-6x larger than the 32x32 descriptor) uses an area-average box
+ * filter over each output pixel's footprint rectangle in source pixels; point
+ * bilinear sampling aliases high-frequency detail (faces, digits, box edges)
+ * on those downscales. Footprints are clamped to the image bounds, and out-of-
+ * bounds samples are transparent black (matching drawImage on a cleared canvas).
  */
 export function samplePatch(
   img: RgbaImage,
@@ -294,6 +310,50 @@ export function samplePatch(
   const y0 = cy + fy * ch - srcSize / 2;
   const step = srcSize / N;
   const { width: W, height: H, data } = img;
+
+  if (step > AREA_BILINEAR_MAX_STEP) {
+    // Precompute clamped row/col footprint bounds + strides once per call.
+    // Pixel centres are rounded to the nearest source index, so the footprint
+    // side is ~= step (exact for integer steps such as 5 or 8) rather than
+    // step+1, and no partial-pixel weights are needed.
+    const rows: { y0: number; y1: number; stride: number }[] = new Array(N);
+    for (let y = 0; y < N; y++) {
+      const a = Math.max(0, Math.min(H, Math.round(y0 + y * step)));
+      const b = Math.max(a, Math.min(H, Math.round(y0 + (y + 1) * step)));
+      rows[y] = { y0: a, y1: b, stride: Math.max(1, Math.ceil((b - a) / AREA_MAX_FOOTPRINT)) };
+    }
+    const cols: { x0: number; x1: number; stride: number }[] = new Array(N);
+    for (let x = 0; x < N; x++) {
+      const a = Math.max(0, Math.min(W, Math.round(x0 + x * step)));
+      const b = Math.max(a, Math.min(W, Math.round(x0 + (x + 1) * step)));
+      cols[x] = { x0: a, x1: b, stride: Math.max(1, Math.ceil((b - a) / AREA_MAX_FOOTPRINT)) };
+    }
+    for (let y = 0; y < N; y++) {
+      const ry = rows[y];
+      for (let x = 0; x < N; x++) {
+        const cxr = cols[x];
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        let count = 0;
+        for (let yy = ry.y0; yy < ry.y1; yy += ry.stride) {
+          for (let xx = cxr.x0; xx < cxr.x1; xx += cxr.stride) {
+            const o = (yy * W + xx) * 4;
+            r += data[o];
+            g += data[o + 1];
+            b += data[o + 2];
+            count++;
+          }
+        }
+        const o = (y * N + x) * 4;
+        out[o] = count ? r / count : 0;
+        out[o + 1] = count ? g / count : 0;
+        out[o + 2] = count ? b / count : 0;
+        out[o + 3] = 255;
+      }
+    }
+    return out;
+  }
 
   for (let y = 0; y < N; y++) {
     const sy = y0 + (y + 0.5) * step - 0.5;

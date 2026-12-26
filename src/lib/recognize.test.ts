@@ -8,6 +8,7 @@ import {
   EMPTY_DARK_FRAC_MAX,
   EMPTY_EDGE_MAX,
   autoDetectGridCore,
+  downscaleRgba,
   buildTemplatesFromPatches,
   clampGrid,
   colorCheckBucket,
@@ -75,6 +76,121 @@ describe('recognizeCore fixtures', () => {
     for (let i = 0; i < patches[0].rgba.length; i++) {
       expect(out[i]).toBe(patches[0].rgba[i]);
     }
+  });
+
+  test('area-average sampling: 8x downscale matches analytic footprint mean and beats point bilinear', () => {
+    // 256x256 checkerboard-ish pattern: 8x8 blocks alternating 40/200 plus a
+    // 1px white (255) grid line at every multiple of 8.
+    const W = 256;
+    const H = 256;
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const v = x % 8 === 0 || y % 8 === 0 ? 255 : (Math.floor(x / 8) + Math.floor(y / 8)) % 2 === 0 ? 40 : 200;
+        const o = (y * W + x) * 4;
+        data[o] = v; data[o + 1] = v; data[o + 2] = v; data[o + 3] = 255;
+      }
+    }
+    const img: RgbaImage = { width: W, height: H, data };
+    const ch = 256 / 0.72; // srcSize = 256, step = 8 exactly
+    const out = samplePatch(img, 128, 128, ch, 0, 0);
+    // Output pixel (16,16) covers source [128,136) x [128,136]: block base 40
+    // plus 15 grid-line pixels (8 + 8 - 1 overlap) raised to 255.
+    const analytic = 40 + (15 * (255 - 40)) / 64;
+    const area = out[(16 * 32 + 16) * 4];
+    // Legacy point-bilinear taps (131.5, 131.5) -> 2x2 taps all inside the block.
+    const bilinear = 40;
+    console.log(`area sampling: area=${area.toFixed(2)} analytic=${analytic.toFixed(2)} bilinear=${bilinear}`);
+    expect(Math.abs(area - analytic)).toBeLessThan(1);
+    expect(Math.abs(area - bilinear)).toBeGreaterThan(20);
+  });
+
+  test('area-average sampling golden: 160px synthetic cell scores >= old bilinear', () => {
+    // Build a 160px synthetic cell: solid box + dark ellipse face + white rect digits.
+    const S = 160;
+    const data = new Uint8ClampedArray(S * S * 4);
+    const box: [number, number, number] = [193, 215, 199];
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        let rgb = box;
+        // Dark ellipse face centred at (80, 74), radii (34, 40).
+        const ex = (x - 80) / 34;
+        const ey = (y - 74) / 40;
+        if (ex * ex + ey * ey <= 1) rgb = [32, 30, 38];
+        // White eye/digit rectangles.
+        if ((x >= 62 && x < 72 && y >= 58 && y < 70) || (x >= 88 && x < 98 && y >= 58 && y < 70)) {
+          rgb = [245, 245, 240];
+        }
+        if (x >= 26 && x < 48 && y >= 112 && y < 138) rgb = [250, 250, 245];
+        const o = (y * S + x) * 4;
+        data[o] = rgb[0]; data[o + 1] = rgb[1]; data[o + 2] = rgb[2]; data[o + 3] = 255;
+      }
+    }
+    const img: RgbaImage = { width: S, height: S, data };
+    const ch = S / 0.72; // srcSize = 160, step = 5
+    const ideal = downscaleRgba(img, 32, 32).data;
+    const tpls = buildTemplatesFromPatches([
+      { bee: 'Basic', src: 9001, rgba: new Uint8ClampedArray(ideal) },
+      { bee: 'Precise', src: 9002, rgba: patches.find((p) => p.bee === 'Precise' && p.src < 1000)!.rgba },
+      { bee: 'Vector', src: 9003, rgba: patches.find((p) => p.bee === 'Vector' && p.src < 1000)!.rgba },
+      { bee: 'Honey', src: 9004, rgba: patches.find((p) => p.bee === 'Honey' && p.src < 1000)!.rgba },
+    ]);
+    const tpl = tpls[0];
+    // Zero-shift full-score formula (W_RGB/W_EDGE/W_COLOR + colour similarity).
+    const scoreOf = (rgba: Uint8ClampedArray): number => {
+      const d = descriptorFromRgba(rgba);
+      let rgb = 0, edge = 0;
+      for (let i = 0; i < d.rgb.length; i++) rgb += d.rgb[i] * tpl.rgb[i];
+      for (let i = 0; i < d.edge.length; i++) edge += d.edge[i] * tpl.edge[i];
+      const inter = (a: Float32Array, b: Float32Array, off: number, len: number): number => {
+        let s = 0;
+        for (let i = 0; i < len; i++) s += Math.min(a[off + i], b[off + i]);
+        return s;
+      };
+      const h = (inter(d.hist, tpl.hist, 0, 12) + inter(d.hist, tpl.hist, 12, 4) + inter(d.hist, tpl.hist, 16, 5)) / 3;
+      const boxSim = Math.max(0, 1 - Math.hypot(...d.box.map((c, i) => c - tpl.box[i])) * 1.35);
+      const meanSim = Math.max(0, 1 - Math.hypot(...d.mean.map((c, i) => c - tpl.mean[i])) * 1.6);
+      const col = 0.55 * h + 0.27 * boxSim + 0.18 * meanSim;
+      return 0.6 * rgb + 0.26 * edge + 0.14 * col;
+    };
+    // Legacy point-bilinear sampler (2x2 taps) for the same cell.
+    const oldBilinear = (im: RgbaImage, cx: number, cy: number, c: number, fx: number, fy: number): Uint8ClampedArray => {
+      const out = new Uint8ClampedArray(32 * 32 * 4);
+      const srcSize = 0.72 * c;
+      const x0 = cx + fx * c - srcSize / 2;
+      const y0 = cy + fy * c - srcSize / 2;
+      const step = srcSize / 32;
+      for (let y = 0; y < 32; y++) {
+        const sy = y0 + (y + 0.5) * step - 0.5;
+        const y1 = Math.floor(sy), wy = sy - y1;
+        for (let x = 0; x < 32; x++) {
+          const sx = x0 + (x + 0.5) * step - 0.5;
+          const x1 = Math.floor(sx), wx = sx - x1;
+          let r = 0, g = 0, b = 0;
+          for (let dy = 0; dy <= 1; dy++) {
+            const yy = y1 + dy;
+            if (yy < 0 || yy >= im.height) continue;
+            for (let dx = 0; dx <= 1; dx++) {
+              const xx = x1 + dx;
+              if (xx < 0 || xx >= im.width) continue;
+              const w = (dy ? wy : 1 - wy) * (dx ? wx : 1 - wx);
+              const o = (yy * im.width + xx) * 4;
+              r += im.data[o] * w; g += im.data[o + 1] * w; b += im.data[o + 2] * w;
+            }
+          }
+          const o = (y * 32 + x) * 4;
+          out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255;
+        }
+      }
+      return out;
+    };
+    const areaScore = scoreOf(samplePatch(img, 80, 80, ch, 0, 0));
+    const bilinearScore = scoreOf(oldBilinear(img, 80, 80, ch, 0, 0));
+    const rec = recognizePatchCore(img, 80, 80, ch, tpls);
+    console.log(`golden 160px cell: area=${areaScore.toFixed(4)} bilinear=${bilinearScore.toFixed(4)} rec=${rec.score.toFixed(4)} top1=${rec.top[0]?.bee}`);
+    expect(rec.top[0]?.bee).toBe('Basic');
+    expect(areaScore).toBeGreaterThanOrEqual(bilinearScore);
+    expect(rec.score).toBeGreaterThanOrEqual(bilinearScore);
   });
 
   test('self-match accuracy on template patches', () => {
