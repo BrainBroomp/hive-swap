@@ -71,6 +71,17 @@
   let confirmReset = $state(false);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
   let tabEls: (HTMLButtonElement | undefined)[] = [];
+  // Bottom-split planner layout active at >=1280px (boards scale cap).
+  let wideLayout = $state(false);
+  $effect(() => {
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const update = () => {
+      wideLayout = mq.matches;
+    };
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  });
 
   // Store read-through: hivesStore.dispatch persists on every action.
   // Named hivesState (not `state`) so TS does not parse `$state` as store syntax.
@@ -765,14 +776,14 @@
     </div>
   </header>
 
-  <main class="pb-[var(--dock-h)]">
+  <main class="pb-[var(--dock-h)] xl:pb-0">
     {#if tab === "planner"}
-      <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
+      <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3 xl:pt-3 xl:pb-3">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0 flex-1">
-            <div class="eyebrow">{t("app.eyebrow")}</div>
+            <div class="eyebrow xl:hidden">{t("app.eyebrow")}</div>
             <h1
-              class="font-hand mt-1 -rotate-[0.8deg] text-[clamp(38px,4.5vw,56px)] leading-[0.95] font-semibold text-paper drop-shadow-[2px_3px_0_rgba(0,0,0,0.45)]"
+              class="font-hand mt-1 -rotate-[0.8deg] text-[clamp(38px,4.5vw,56px)] leading-[0.95] font-semibold text-paper drop-shadow-[2px_3px_0_rgba(0,0,0,0.45)] xl:mt-0 xl:text-[34px]"
             >
               {#if i18n.lang === "ru"}
                 Минимум свапов до <span
@@ -786,7 +797,7 @@
                 >
               {/if}
             </h1>
-            <p class="mt-2 max-w-[690px] text-sm leading-[1.55] text-muted">
+            <p class="mt-2 max-w-[690px] text-sm leading-[1.55] text-muted xl:hidden">
               {tr(
                 "Слева — ваш хайв, справа — цель. Загрузите скриншоты или соберите вручную: HiveSwap покажет, какие слоты поменять местами, сколько использований Слот-Сваппера нужно и какие Hive Combo загорятся.",
                 "Left is your hive, right is the target. Upload screenshots or build them by hand: HiveSwap shows which slots to swap, how many Slot-Swapper uses you need and which Hive Combos will light up.",
@@ -794,7 +805,7 @@
             </p>
           </div>
 
-          <div class="flex flex-col items-end gap-2.5 max-md:items-start">
+          <div class="flex flex-col items-end gap-2.5 max-md:items-start xl:flex-row xl:items-center">
             <div
               class="flex flex-wrap items-center gap-2"
               role="group"
@@ -957,7 +968,7 @@
         </div>
 
         <div
-          class="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
+          class="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:mt-3 xl:grid-cols-2 xl:grid-rows-[auto_240px] xl:gap-[14px] xl:[grid-template-areas:'current_target'_'plan_palette']"
         >
           <HivePanel
             id="current"
@@ -971,6 +982,7 @@
             canUndo={hivesStore.canUndo}
             canCopyFromCurrent={false}
             hint={hintCurrent}
+            boardMaxScale={wideLayout ? 0.5 : 1}
             {possibleCombosCount}
             onShowPossibleCombos={openBuildableCombos}
             onUndo={() => hivesStore.dispatch({ type: "undo" })}
@@ -1001,6 +1013,7 @@
             canUndo={hivesStore.canUndo}
             canCopyFromCurrent={true}
             hint={hintTarget}
+            boardMaxScale={wideLayout ? 0.5 : 1}
             onUndo={() => hivesStore.dispatch({ type: "undo" })}
             onClearAll={() => clearHive("target")}
             onOpenImport={() => (importHive = "target")}
@@ -1034,23 +1047,6 @@
             onOpenImport={() => (importHive = "current")}
             onBuildManually={buildManually}
           />
-        </div>
-
-        <div
-          class="mt-3.5 -rotate-[0.3deg] rounded-[255px_14px_225px_14px/14px_225px_14px_255px] border-2 border-dashed border-paper-ink/50 bg-paper px-4 py-[11px] text-[13px] leading-[1.5] text-paper-ink-soft shadow-[3px_4px_0_rgba(0,0,0,0.3)]"
-        >
-          {#if i18n.lang === "ru"}
-            Целевой хайв можно собрать из комбо: откройте вкладку <b
-              class="text-[#8a5a00]">«Комбо»</b
-            > и нажмите «+ В цель» у нужной фигуры — HiveSwap поставит её в целевой хайв. Или нажмите «↑ Взять из текущего» и переставьте пчёл.
-          {:else}
-            You can build the target from combos: open the <b
-              class="text-[#8a5a00]">Combos</b
-            > tab and press “+ To target” on a shape — HiveSwap stamps it into the target hive. Or press “↑ Take from current” and rearrange the bees.
-          {/if}
-        </div>
-      </div>
-
       <PaletteDock
         {tool}
         onToolChange={handleToolChange}
@@ -1067,6 +1063,8 @@
         }}
         onDeselect={() => setSelected(null)}
       />
+        </div>
+      </div>
     {:else if tab === "combos"}
       <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
         <ComboCatalog

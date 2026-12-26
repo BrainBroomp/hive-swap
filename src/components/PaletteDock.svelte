@@ -104,7 +104,7 @@
 
 <section
   bind:this={dockEl}
-  class="sticker-sheet fixed inset-x-0 bottom-0 z-[500] border-t-2 border-paper-ink/60 shadow-dock px-[18px] pt-2 pb-[max(9px,env(safe-area-inset-bottom))] max-md:px-3 max-md:pt-2.5 {!collapsed ? 'max-md:rounded-t-panel max-md:animate-sheet-in' : ''}"
+  class="sticker-sheet fixed inset-x-0 bottom-0 z-[500] border-t-2 border-paper-ink/60 shadow-dock px-[18px] pt-2 pb-[max(9px,env(safe-area-inset-bottom))] max-md:px-3 max-md:pt-2.5 xl:[grid-area:palette] xl:static xl:z-auto xl:flex xl:h-full xl:min-h-0 xl:flex-col xl:overflow-hidden xl:border-t-0 xl:px-4 xl:shadow-none {!collapsed ? 'max-md:rounded-t-panel max-md:animate-sheet-in' : ''}"
   aria-label={t('tool.paletteAndTools')}
 >
   <div class="mx-auto flex max-w-[1560px] flex-wrap items-center gap-x-2.5 gap-y-2">
@@ -242,7 +242,7 @@
   </div>
 
   {#if !collapsed}
-    <div class="mx-auto mt-1.5 max-w-[1560px] max-h-[44vh] overflow-y-auto pr-0.5 [@media(max-height:720px)]:max-h-[27vh] max-md:max-h-[60dvh]">
+    <div class="mx-auto mt-1.5 max-w-[1560px] max-h-[44vh] overflow-y-auto pr-0.5 [@media(max-height:720px)]:max-h-[27vh] max-md:max-h-[60dvh] xl:mx-0 xl:mt-2 xl:w-full xl:min-h-0 xl:flex-1 xl:max-w-none xl:max-h-none">
       {#if selected}
         <div class="mb-[7px] flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-paper-ink/40 bg-paper-2/80 px-2.5 py-[7px] shadow-[0_1px_0_rgba(51,36,26,0.25)]" role="group" aria-label={t('tool.selectedCell')}>
           <div class="flex flex-wrap items-center gap-2">
@@ -305,7 +305,7 @@
       {/if}
 
       <div
-        class="grid grid-cols-[repeat(auto-fill,minmax(66px,1fr))] gap-[3px] py-0.5 min-[1400px]:grid-cols-[repeat(23,minmax(0,1fr))] max-md:flex max-md:flex-nowrap max-md:gap-1 max-md:overflow-x-auto max-md:snap-x"
+        class="grid grid-cols-[repeat(auto-fill,minmax(66px,1fr))] gap-[3px] py-0.5 max-md:flex max-md:flex-nowrap max-md:gap-1 max-md:overflow-x-auto max-md:snap-x"
         role="group"
         aria-label={t('tool.searchBee')}
       >
