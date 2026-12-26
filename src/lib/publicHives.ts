@@ -1,7 +1,7 @@
 import { BEE_BY_ID, BEES } from '../data/bees';
 import { BUILT_COMBOS, applyComboToCells } from './combos';
 import { buildDemo } from './demo';
-import { HIVE_SIZES, cloneCells, type Cell } from './hive';
+import { HIVE_SIZES, cloneCells, type Cell, type CellData } from './hive';
 
 export interface HiveStats {
   giftedCount: number;
@@ -199,9 +199,9 @@ export function seedPublicHives(): PublicHive[] {
     } else {
       const built = byCode.get(spec.code);
       const pool = shuffled(demo.current, rng);
-      let base: Cell[] = [];
+      let base: CellData[] = [];
       for (let j = 0; j < spec.size; j++) {
-        const c = pool[j % pool.length];
+        const c = pool[j % pool.length]!;
         base.push({ bee: c.bee, gifted: j % 9 === 0, mutation: null });
       }
       if (spec.color !== 'mixed') {

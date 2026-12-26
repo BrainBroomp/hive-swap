@@ -15,6 +15,7 @@
   import { beeName, i18n, setLang, t, tr } from "./lib/i18n.svelte";
   import { entriesToCells, hiveSizeForTotal } from "./lib/natro";
   import type { NatroEntry } from "./lib/natro";
+  import type { PublicHive } from "./lib/publicHives";
   import { planSwaps } from "./lib/solver";
   import { dismissToast, pushToast, toasts } from "./lib/toasts.svelte";
   import type {
@@ -31,15 +32,17 @@
     cellDragPayload,
   } from "./lib/uiTypes";
   import ComboCatalog from "./components/ComboCatalog.svelte";
+  import ExploreGallery from "./components/ExploreGallery.svelte";
   import HelpPage from "./components/HelpPage.svelte";
   import HivePanel from "./components/HivePanel.svelte";
   import ImportModal from "./components/ImportModal.svelte";
   import NatroModal from "./components/NatroModal.svelte";
   import PaletteDock from "./components/PaletteDock.svelte";
   import PlanPanel from "./components/PlanPanel.svelte";
+  import PublishHiveModal from "./components/PublishHiveModal.svelte";
 
-  type Tab = "planner" | "combos" | "help";
-  const TABS: readonly Tab[] = ["planner", "combos", "help"];
+  type Tab = "planner" | "combos" | "help" | "explore";
+  const TABS: readonly Tab[] = ["planner", "combos", "help", "explore"];
 
   let tab = $state<Tab>("planner");
   let tool = $state<Tool>("brush");
@@ -64,6 +67,7 @@
   });
   let importHive = $state<HiveId | null>(null);
   let natroHive = $state<HiveId | null>(null);
+  let publishOpen = $state(false);
   let confirmReset = $state(false);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
   let tabEls: (HTMLButtonElement | undefined)[] = [];
@@ -117,6 +121,12 @@
   }
 
   // ------------------------------------------------------------- navigation
+  function tabLabel(tb: Tab): string {
+    return tb === "explore"
+      ? tr("Обзор", "Explore")
+      : t(`tab.${tb}`);
+  }
+
   function switchTab(next: Tab): void {
     tab = next;
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -357,6 +367,22 @@
     pushToast(t("app.everythingCleared"), "info");
   }
 
+  function loadSuggested(h: PublicHive, mode: "current" | "target" | "both"): void {
+    if (h.size !== size) hivesStore.dispatch({ type: "setSize", size: h.size });
+    if (mode === "current" || mode === "both")
+      hivesStore.dispatch({ type: "setCells", hive: "current", cells: h.cells });
+    if (mode === "target" || mode === "both")
+      hivesStore.dispatch({
+        type: "setCells",
+        hive: "target",
+        cells: (mode === "both" ? h.targetCells : h.cells) ?? h.cells,
+      });
+    setSelected(null);
+    tool = "brush";
+    switchTab("planner");
+    pushToast(tr("Предложенный хайв загружен", "Loaded suggested hive"), "ok");
+  }
+
   function copyCurrentToTarget(): void {
     if (countBees(current, size) === 0) {
       pushToast(t("app.currentHiveEmpty"), "info");
@@ -578,7 +604,7 @@
   // --------------------------------------------------------------- keyboard
   $effect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (importHive || natroHive) return;
+      if (importHive || natroHive || publishOpen) return;
       const el = e.target as HTMLElement | null;
       const typing =
         !!el &&
@@ -691,7 +717,7 @@
             onclick={() => (tb === "combos" ? openCatalog() : switchTab(tb))}
             onkeydown={(e) => onTabKeydown(e, i)}
           >
-            {t(`tab.${tb}`)}
+            {tabLabel(tb)}
             {#if tb === "combos"}
               <span
                 class="rounded-full bg-paper-ink/15 px-1.5 py-px text-[10.5px] font-extrabold tabular-nums"
@@ -834,6 +860,19 @@
                   />
                 </svg>
                 {t("app.demo")}
+              </button>
+
+              <button
+                type="button"
+                class={btnGhost + btnSm}
+                disabled={!hasCurrent}
+                onclick={() => (publishOpen = true)}
+                title={tr(
+                  "Опубликовать текущий хайв в обзор",
+                  "Publish the current hive to the gallery",
+                )}
+              >
+                {tr("Опубликовать хайв", "Publish hive")}
               </button>
 
               {#if confirmReset}
@@ -1052,6 +1091,12 @@
           onGoPlanner={() => switchTab("planner")}
         />
       </div>
+    {:else if tab === "explore"}
+      <ExploreGallery
+        onUseAsCurrent={(h) => loadSuggested(h, "current")}
+        onUseAsTarget={(h) => loadSuggested(h, "target")}
+        onUseBoth={(h) => loadSuggested(h, "both")}
+      />
     {:else}
       <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
         <HelpPage
@@ -1071,6 +1116,21 @@
       onToast={pushToast}
     />
   {/if}
+
+  <PublishHiveModal
+    open={publishOpen}
+    hiveCells={current}
+    targetCells={target}
+    {size}
+    onClose={() => (publishOpen = false)}
+    onPublished={(h) => {
+      publishOpen = false;
+      pushToast(
+        tr("Хайв опубликован: " + h.name, "Hive published: " + h.name),
+        "ok",
+      );
+    }}
+  />
 
   {#if natroHive}
     <NatroModal
