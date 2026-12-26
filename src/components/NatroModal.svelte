@@ -296,17 +296,19 @@
 >
   <div
     bind:this={shellEl}
-    class="rounded-panel border-line-strong bg-panel shadow-pop animate-modal-in flex max-h-[calc(100dvh-36px)] w-[min(720px,100%)] flex-col overflow-hidden border"
+    class="paper-card animate-modal-in relative flex max-h-[calc(100dvh-36px)] w-[min(720px,100%)] flex-col overflow-hidden"
     role="dialog"
     aria-modal="true"
     aria-labelledby={titleId}
   >
+    <span aria-hidden="true" class="tape-strip tape-strip-blue absolute -top-2 left-8 z-[6] h-[24px] w-[110px] -rotate-[3deg]"></span>
+    <span aria-hidden="true" class="tape-strip absolute -top-2 right-8 z-[6] h-[24px] w-[110px] rotate-[2deg]"></span>
     <header
-      class="border-line-2 flex items-start justify-between gap-3 border-b p-4"
+      class="border-paper-ink/25 flex items-start justify-between gap-3 border-b p-4 pt-[18px]"
     >
       <div>
         <div class="eyebrow">Natro Macro · {hiveTitle}</div>
-        <h2 id={titleId} class="font-display mt-1 text-[19px]">
+        <h2 id={titleId} class="font-hand mt-1 -rotate-[0.5deg] text-[32px] leading-none text-paper-ink">
           {tab === "import"
             ? t("natro.titleImport")
             : tr(
@@ -316,12 +318,12 @@
         </h2>
       </div>
       <div class="flex items-center gap-2">
-        <span class="chip !cursor-default tabular-nums"
+        <span class="chip-paper !cursor-default tabular-nums"
           >{tr(currentSize + " слотов", currentSize + " slots")}</span
         >
         <button
           type="button"
-          class="rounded-control border-line-2 bg-panel-2 text-text hover:border-line-strong grid size-11 place-items-center border"
+          class="grid size-11 rotate-3 place-items-center rounded-full border-2 border-paper-ink/50 bg-gold text-gold-ink shadow-[0_2px_0_rgba(51,36,26,0.35)] transition hover:-rotate-3 hover:brightness-105"
           onclick={onClose}
           disabled={busy}
           title={t("action.close")}
@@ -343,7 +345,7 @@
     </header>
 
     <div
-      class="border-line-2 bg-input flex flex-wrap gap-1.5 border-b px-4 py-2.5"
+      class="border-paper-ink/25 flex flex-wrap gap-1.5 border-b px-4 py-2.5"
       role="tablist"
       tabindex="-1"
       aria-label={tr(
@@ -362,8 +364,8 @@
         tabindex={tab === "import" ? 0 : -1}
         class="rounded-control inline-flex items-center gap-1.5 border px-3.5 py-[7px] text-[13px] font-bold transition-colors duration-150 {tab ===
         'import'
-          ? 'border-natro/60 bg-natro/15 text-natro-soft'
-          : 'border-line-2 text-muted hover:border-line-strong hover:text-text'} [@media(pointer:coarse)]:min-h-11"
+          ? 'border-marker-blue/70 bg-marker-blue/15 text-paper-ink'
+          : 'border-paper-ink/35 bg-paper-2/60 text-paper-ink-soft hover:border-paper-ink hover:text-paper-ink'} [@media(pointer:coarse)]:min-h-11"
         onclick={() => (tab = "import")}
       >
         <svg
@@ -390,8 +392,8 @@
         tabindex={tab === "export" ? 0 : -1}
         class="rounded-control inline-flex items-center gap-1.5 border px-3.5 py-[7px] text-[13px] font-bold transition-colors duration-150 {tab ===
         'export'
-          ? 'border-natro/60 bg-natro/15 text-natro-soft'
-          : 'border-line-2 text-muted hover:border-line-strong hover:text-text'} [@media(pointer:coarse)]:min-h-11"
+          ? 'border-marker-blue/70 bg-marker-blue/15 text-paper-ink'
+          : 'border-paper-ink/35 bg-paper-2/60 text-paper-ink-soft hover:border-paper-ink hover:text-paper-ink'} [@media(pointer:coarse)]:min-h-11"
         onclick={() => (tab = "export")}
       >
         <svg
@@ -408,7 +410,7 @@
         </svg>
         {tr("Экспорт в Natro", "Export to Natro")}
         <span
-          class="bg-input text-gold-soft grid min-w-5 place-items-center rounded-full px-[5px] text-[11px] leading-[18px] font-extrabold tabular-nums"
+          class="bg-gold text-gold-ink grid min-w-5 place-items-center rounded-full px-[5px] text-[11px] leading-[18px] font-extrabold tabular-nums"
           >{exported.total}</span
         >
       </button>
@@ -422,38 +424,38 @@
         aria-labelledby="natro-tab-import"
       >
         <div
-          class="rounded-control border-natro/40 bg-natro/10 text-text border px-[11px] py-[9px] text-[12.5px] leading-[1.5]"
+          class="rounded-control border-marker-blue/40 bg-paper-2/80 text-paper-ink border px-[11px] py-[9px] text-[12.5px] leading-[1.5] shadow-[0_1px_0_rgba(51,36,26,0.2)]"
         >
           {#if i18n.lang === "ru"}
-            В Natro Macro откройте <b class="text-gold-soft"
+            В Natro Macro откройте <b class="text-[#8a5a00]"
               >Hive Tools → Export Hive Bee List (for Hive Builder)</b
             >, скопируйте JSON и вставьте его сюда. Понимает и простой текст:
             <code
-              class="bg-input text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
               >16 Vector</code
             >,
             <code
-              class="bg-input text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
               >Precise x8 gifted</code
             >,
             <code
-              class="bg-input text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
               >Basic: 2</code
             >.
           {:else}
-            In Natro Macro open <b class="text-gold-soft"
+            In Natro Macro open <b class="text-[#8a5a00]"
               >Hive Tools → Export Hive Bee List (for Hive Builder)</b
             >, copy the JSON and paste it here. Plain text works too:
             <code
-              class="bg-input text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
               >16 Vector</code
             >,
             <code
-              class="bg-input text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
               >Precise x8 gifted</code
             >,
             <code
-              class="bg-input text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
               >Basic: 2</code
             >.
           {/if}
@@ -526,7 +528,7 @@
           />
           {#if fileName}
             <span
-              class="bg-input text-gold-soft rounded px-1.5 py-px font-mono text-[11px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-1.5 py-px font-mono text-[11px]"
               >{fileName}</span
             >
           {/if}
@@ -558,7 +560,7 @@
 
         {#if errorText}
           <div
-            class="rounded-control border-danger/50 bg-danger/10 text-danger-soft border px-[11px] py-2 text-[12.5px] font-semibold"
+            class="rounded-control border-marker-red/60 bg-paper-2/80 text-[#b3352f] border px-[11px] py-2 text-[12.5px] font-semibold"
             role="alert"
           >
             ! {errorText}
@@ -569,7 +571,7 @@
           <div class="flex flex-col gap-2">
             <div class="flex flex-wrap gap-1.5">
               <span
-                class="chip border-green/40 bg-green/10 text-green-soft !cursor-default"
+                class="chip-paper border-green-700/40 bg-green-100 !cursor-default !text-green-900"
                 >✓ {tr(
                   "Распознано: " + parsed.total + " пчёл",
                   "Recognized: " + parsed.total + " bees",
@@ -577,21 +579,21 @@
               >
               {#if parsed.giftedTotal > 0}
                 <span
-                  class="chip border-gold/40 bg-gold/10 text-gold-pale !cursor-default"
+                  class="chip-paper border-gold-deep/50 bg-gold/25 !cursor-default !text-paper-ink"
                   >★ {tr(
                     "подарочных: " + parsed.giftedTotal,
                     "gifted: " + parsed.giftedTotal,
                   )}</span
                 >
               {/if}
-              <span class="chip !cursor-default tabular-nums"
+              <span class="chip-paper !cursor-default tabular-nums"
                 >{tr(
                   "хайв: " + nextSize + " слотов",
                   "hive: " + nextSize + " slots",
                 )}</span
               >
               {#if parsed.format}
-                <span class="chip !cursor-default">
+                <span class="chip-paper !cursor-default">
                   {parsed.format === "natro-json"
                     ? "Natro Macro JSON"
                     : parsed.format === "json"
@@ -604,7 +606,7 @@
               {#each parsed.entries as e (e.bee + "|" + (e.gifted ? 1 : 0))}
                 <span
                   class="inline-flex items-center gap-[5px] rounded-full border py-[3px] pr-[9px] pl-1 text-xs font-bold tabular-nums {e.gifted
-                    ? 'border-gold/50 bg-gold/10 text-gold-soft'
+                    ? 'border-gold-deep/60 bg-gold/25 text-paper-ink'
                     : 'border-line-2 bg-panel-2 text-text'}"
                 >
                   <img
@@ -621,10 +623,10 @@
               {/each}
             </div>
             <div
-              class="text-muted flex flex-col gap-1 text-[12.5px] leading-[1.45]"
+              class="text-paper-ink-soft flex flex-col gap-1 text-[12.5px] leading-[1.45]"
             >
               {#if nextSize > currentSize}
-                <p class="text-hazard-soft">
+                <p class="font-semibold text-[#b3352f]">
                   {tr(
                     "Хайв будет увеличен с " +
                       currentSize +
@@ -685,7 +687,7 @@
       <footer
         class="border-line-2 flex flex-wrap items-center justify-between gap-2.5 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
-        <span class="text-muted text-[12.5px] font-semibold"
+        <span class="text-paper-ink-soft text-[12.5px] font-semibold"
           >{t("natro.importWarning")}</span
         >
         <div class="flex flex-wrap items-center gap-2">
@@ -719,24 +721,24 @@
         aria-labelledby="natro-tab-export"
       >
         <div
-          class="rounded-control border-natro/40 bg-natro/10 text-text border px-[11px] py-[9px] text-[12.5px] leading-[1.5]"
+          class="rounded-control border-marker-blue/40 bg-paper-2/80 text-paper-ink border px-[11px] py-[9px] text-[12.5px] leading-[1.5] shadow-[0_1px_0_rgba(51,36,26,0.2)]"
         >
           {#if i18n.lang === "ru"}
-            Это тот же JSON, который копирует кнопка <b class="text-gold-soft"
+            Это тот же JSON, который копирует кнопка <b class="text-[#8a5a00]"
               >Hive Tools → Export Hive Bee List (for Hive Builder)</b
             >
             в Natro Macro. Вставьте его в команду
             <code
-              class="bg-input text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
               >/hive import</code
             > Hive Builder или сохраните файлом.
           {:else}
             This is the same JSON Natro Macro copies with <b
-              class="text-gold-soft"
+              class="text-[#8a5a00]"
               >Hive Tools → Export Hive Bee List (for Hive Builder)</b
             >. Paste it into Hive Builder’s
             <code
-              class="bg-input text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+              class="bg-paper-ink/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
               >/hive import</code
             > command or save it as a file.
           {/if}
@@ -755,26 +757,26 @@
           <div class="flex flex-col gap-2">
             <div class="flex flex-wrap gap-1.5">
               <span
-                class="chip border-green/40 bg-green/10 text-green-soft !cursor-default"
+                class="chip-paper border-green-700/40 bg-green-100 !cursor-default !text-green-900"
                 >✓ {tr(
                   "пчёл: " + exported.total,
                   "bees: " + exported.total,
                 )}</span
               >
               <span
-                class="chip border-gold/40 bg-gold/10 text-gold-pale !cursor-default"
+                class="chip-paper border-gold-deep/50 bg-gold/25 !cursor-default !text-paper-ink"
                 >★ {tr(
                   "подарочных: " + exported.gifted,
                   "gifted: " + exported.gifted,
                 )}</span
               >
-              <span class="chip !cursor-default tabular-nums"
+              <span class="chip-paper !cursor-default tabular-nums"
                 >{tr(
                   "видов: " + exported.kinds,
                   "species: " + exported.kinds,
                 )}</span
               >
-              <span class="chip !cursor-default tabular-nums"
+              <span class="chip-paper !cursor-default tabular-nums"
                 >{tr(
                   "хайв: " + currentSize + " слотов",
                   "hive: " + currentSize + " slots",
@@ -785,7 +787,7 @@
               {#each exported.entries as e (e.bee)}
                 <span
                   class="inline-flex items-center gap-[5px] rounded-full border py-[3px] pr-[9px] pl-1 text-xs font-bold tabular-nums {e.gifted
-                    ? 'border-gold/50 bg-gold/10 text-gold-soft'
+                    ? 'border-gold-deep/60 bg-gold/25 text-paper-ink'
                     : 'border-line-2 bg-panel-2 text-text'}"
                 >
                   <img
@@ -817,7 +819,7 @@
         {/if}
 
         <div
-          class="text-muted flex flex-col gap-1.5 text-[12.5px] leading-[1.45]"
+          class="text-paper-ink-soft flex flex-col gap-1.5 text-[12.5px] leading-[1.45]"
         >
           <p>
             {tr(
@@ -827,7 +829,7 @@
           </p>
           {#if exported.mixed.length > 0}
             <div
-              class="rounded-control border-hazard/50 bg-hazard/10 text-hazard-soft border px-[11px] py-2 font-semibold"
+              class="rounded-control border-marker-red/60 bg-paper-2/80 text-[#b3352f] border px-[11px] py-2 font-semibold"
               role="alert"
             >
               ! {tr(
@@ -877,9 +879,9 @@
       <footer
         class="border-line-2 flex flex-wrap items-center justify-between gap-2.5 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
-        <span class="text-muted text-[12.5px] font-semibold">
+        <span class="text-paper-ink-soft text-[12.5px] font-semibold">
           {tr("Файл: ", "File: ")}<code
-            class="bg-input text-gold-soft rounded px-1.5 py-px font-mono text-[11px]"
+            class="bg-paper-ink/85 text-gold-soft rounded px-1.5 py-px font-mono text-[11px]"
             >{exportFileName}</code
           >
         </span>

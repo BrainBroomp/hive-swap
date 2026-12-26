@@ -64,7 +64,7 @@
   const btnDangerGhost =
     btnGhost + " text-rose-soft hover:not-disabled:border-rose/50";
   const iconBtn =
-    "grid size-11 place-items-center rounded-[10px] border border-line-2 bg-panel-2 text-text transition duration-150 hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright disabled:opacity-35";
+    "grid size-11 rotate-3 place-items-center rounded-full border-2 border-paper-ink/50 bg-gold text-gold-ink shadow-[0_2px_0_rgba(51,36,26,0.35)] transition duration-150 hover:-rotate-3 hover:not-disabled:brightness-105 disabled:opacity-35";
   const kbdCls =
     "rounded-[5px] border border-line-2 bg-white/10 px-[5px] py-px text-[11px] font-extrabold";
 
@@ -412,7 +412,7 @@
   >
     <div
       bind:this={shellEl}
-      class="animate-modal-in rounded-modal border-line-strong shadow-pop flex max-h-[calc(100dvh-36px)] w-[min(1180px,100%)] flex-col overflow-hidden border bg-panel"
+      class="paper-card animate-modal-in relative flex max-h-[calc(100dvh-36px)] w-[min(1180px,100%)] flex-col overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -420,9 +420,11 @@
       onkeydown={onShellKeyDown}
     >
       <div class="sr-only" role="status" aria-live="polite">{statusMsg}</div>
+      <span aria-hidden="true" class="tape-strip absolute -top-2 left-8 z-[6] h-[24px] w-[118px] -rotate-[4deg]"></span>
+      <span aria-hidden="true" class="tape-strip tape-strip-pink absolute -top-2 right-8 z-[6] h-[24px] w-[118px] rotate-[3deg]"></span>
 
       <header
-        class="border-line-2 flex items-start justify-between gap-3 border-b px-3 pt-[15px] pb-3 md:px-5"
+        class="border-paper-ink/25 flex items-start justify-between gap-3 border-b px-3 pt-[18px] pb-3 md:px-5"
       >
         <div class="min-w-0">
           <div class="eyebrow">
@@ -435,18 +437,18 @@
             bind:this={titleEl}
             id={titleId}
             tabindex="-1"
-            class="font-display mt-[3px] text-[19px] outline-none"
+            class="font-hand mt-[3px] -rotate-[0.5deg] text-[32px] leading-none text-paper-ink outline-none"
           >
             {stepTitle}
           </h2>
           <ol class="mt-2 flex items-center gap-1.5" aria-label={tr('Шаги импорта', 'Import steps')}>
-            <li class="flex items-center gap-1.5" aria-current={step === 'upload' ? 'step' : undefined}><span class="h-1 w-8 rounded-full {step === 'upload' ? 'bg-gold' : 'bg-panel-3'}"></span><span class="text-[11px] font-bold {step === 'upload' ? 'text-gold-soft' : 'text-muted'}">{t('import.stepUpload')}</span></li>
-            <li class="flex items-center gap-1.5" aria-current={step === 'calibrate' ? 'step' : undefined}><span class="h-1 w-8 rounded-full {(step === 'calibrate' || step === 'review') ? 'bg-gold' : 'bg-panel-3'}"></span><span class="text-[11px] font-bold {step === 'calibrate' ? 'text-gold-soft' : 'text-muted'}">{t('import.stepCalibrate')}</span></li>
-            <li class="flex items-center gap-1.5" aria-current={step === 'review' ? 'step' : undefined}><span class="h-1 w-8 rounded-full {step === 'review' ? 'bg-gold' : 'bg-panel-3'}"></span><span class="text-[11px] font-bold {step === 'review' ? 'text-gold-soft' : 'text-muted'}">{t('import.stepReview')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'upload' ? 'step' : undefined}><span class="h-1.5 w-8 -rotate-1 rounded-full {step === 'upload' ? 'bg-gold' : 'bg-paper-ink/25'}"></span><span class="text-[11px] font-bold {step === 'upload' ? 'text-paper-ink' : 'text-paper-ink-soft'}">{t('import.stepUpload')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'calibrate' ? 'step' : undefined}><span class="h-1.5 w-8 -rotate-1 rounded-full {(step === 'calibrate' || step === 'review') ? 'bg-gold' : 'bg-paper-ink/25'}"></span><span class="text-[11px] font-bold {step === 'calibrate' ? 'text-paper-ink' : 'text-paper-ink-soft'}">{t('import.stepCalibrate')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'review' ? 'step' : undefined}><span class="h-1.5 w-8 -rotate-1 rounded-full {step === 'review' ? 'bg-gold' : 'bg-paper-ink/25'}"></span><span class="text-[11px] font-bold {step === 'review' ? 'text-paper-ink' : 'text-paper-ink-soft'}">{t('import.stepReview')}</span></li>
           </ol>
         </div>
         <div class="flex items-center gap-2">
-          <span class="chip !cursor-default tabular-nums">
+          <span class="chip-paper !cursor-default tabular-nums">
             {tr(
               size + " слотов · " + rows + " рядов",
               size + " slots · " + rows + " rows",
@@ -477,11 +479,11 @@
 
       {#if confirmClose || confirmRerun}
         <div
-          class="border-hazard/40 bg-hazard/10 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-5"
+          class="border-marker-red/50 bg-paper-2/70 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-5"
           role="group"
           aria-label={tr("Подтверждение", "Confirmation")}
         >
-          <span class="text-hazard-soft text-[12.5px] font-bold">
+          <span class="text-[12.5px] font-bold text-[#b3352f]">
             {confirmClose
               ? tr(
                   "Есть несохранённые правки. Отменить их и закрыть?",
@@ -526,9 +528,9 @@
       {/if}
 
       {#if step === "calibrate" && busy}
-        <div class="border-line-2 border-b px-3 py-2 md:px-5">
+        <div class="border-paper-ink/25 border-b px-3 py-2 md:px-5">
           <div
-            class="rounded-control border-line-2 border bg-black/30 px-[11px] py-[9px]"
+            class="rounded-control border-paper-ink/30 border bg-paper-2/70 px-[11px] py-[9px]"
             role="progressbar"
             aria-label={t("import.recognizing")}
             aria-valuenow={progress.done}
@@ -539,13 +541,13 @@
               `Recognizing bees… ${progressPct}%`,
             )}
           >
-            <div class="text-gold-soft mb-1.5 text-xs font-bold tabular-nums">
+            <div class="mb-1.5 text-xs font-bold tabular-nums text-paper-ink">
               {tr(
                 `Распознаём пчёлок… ${progressPct}%`,
                 `Recognizing bees… ${progressPct}%`,
               )}
             </div>
-            <div class="h-[7px] overflow-hidden rounded-full bg-panel-3">
+            <div class="h-[7px] overflow-hidden rounded-full bg-paper-ink/15">
               <div
                 class="h-full rounded-full bg-gold transition-[width] duration-150"
                 style="width:{progressPct}%"
@@ -559,10 +561,11 @@
         {#if step === "upload"}
           <div class="flex flex-col gap-3">
             <div
-              class="relative rounded-[18px] border-2 border-gold-deep bg-gold px-4 py-3.5 text-gold-ink"
+              class="relative -rotate-[0.5deg] rounded-[18px] border-2 border-gold-deep bg-gold px-4 py-3.5 text-gold-ink shadow-[3px_5px_0_rgba(51,36,26,0.35)]"
             >
+              <span aria-hidden="true" class="tape-strip absolute -top-3 left-1/2 z-[2] h-[24px] w-[130px] -translate-x-1/2 -rotate-2"></span>
               <div
-                class="font-display flex items-center gap-2 text-base leading-[1.25] font-bold text-gold-ink"
+                class="font-display flex items-center gap-2 pt-2 text-base leading-[1.25] font-bold text-gold-ink"
               >
                 <svg class="size-5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4V7Z" /><circle cx="12" cy="13" r="3.5" /></svg>
                 {tr(
@@ -577,7 +580,7 @@
                   class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[13px] font-black text-gold-pale"
+                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-bold leading-none text-gold-pale"
                     >1</span
                   >
                   <span>
@@ -601,7 +604,7 @@
                   class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[13px] font-black text-gold-pale"
+                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-bold leading-none text-gold-pale"
                     >2</span
                   >
                   <span>
@@ -625,7 +628,7 @@
                   class="flex items-start gap-[9px] rounded-[13px] border border-gold-ink/25 bg-gold-soft px-2.5 py-[9px] text-[12.5px] leading-[1.4] text-gold-ink"
                 >
                   <span
-                    class="font-display grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[13px] font-black text-gold-pale"
+                    class="font-hand grid size-[26px] flex-none place-items-center rounded-full bg-gold-ink text-[19px] font-bold leading-none text-gold-pale"
                     >3</span
                   >
                   <span>
@@ -661,7 +664,7 @@
             />
 
             <div
-              class="hex-texture border-gold/40 hover:border-gold flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-[20px] border-2 border-dashed px-[18px] py-5 text-center transition {dragOver
+              class="hex-texture -rotate-[0.4deg] border-gold-deep/70 hover:border-gold-deep flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-[20px] border-2 border-dashed px-[18px] py-5 text-center shadow-[3px_5px_0_rgba(51,36,26,0.3)] transition {dragOver
                 ? 'border-gold bg-panel-3'
                 : 'bg-panel-2'}"
               role="group"

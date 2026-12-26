@@ -394,19 +394,19 @@
         aria-valuetext={tr(`${summary.reviewed} из ${size} проверено`, `${summary.reviewed} of ${size} reviewed`)}
       >
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[12px] font-extrabold text-gold-soft tabular-nums">
+          <span class="text-[12px] font-extrabold text-paper-ink tabular-nums">
             {tr(`${summary.reviewed} из ${size} проверено`, `${summary.reviewed} of ${size} reviewed`)}
           </span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-green/40 bg-green/10 px-2 py-0.5 text-[11px] font-extrabold text-green-soft tabular-nums">✓ {tr('уверенно', 'confident')} {summary.ok}</span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-hazard/45 bg-hazard/10 px-2 py-0.5 text-[11px] font-extrabold text-hazard-soft tabular-nums">? {tr('проверить', 'check')} {summary.check}</span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-danger/45 bg-danger/10 px-2 py-0.5 text-[11px] font-extrabold text-danger-soft tabular-nums">✕ {t('label.notRecognized')} {summary.none}</span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-line-2 bg-panel-2 px-2 py-0.5 text-[11px] font-extrabold text-muted tabular-nums">— {t('label.empty')} {summary.empty}</span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-green-700/40 bg-green-100 px-2 py-0.5 text-[11px] font-extrabold text-green-900 tabular-nums">✓ {tr('уверенно', 'confident')} {summary.ok}</span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-amber-700/40 bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 tabular-nums">? {tr('проверить', 'check')} {summary.check}</span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-marker-red/50 bg-paper-2 px-2 py-0.5 text-[11px] font-extrabold text-[#b3352f] tabular-nums">✕ {t('label.notRecognized')} {summary.none}</span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-paper-ink/30 bg-paper-2/80 px-2 py-0.5 text-[11px] font-extrabold text-paper-ink-soft tabular-nums">— {t('label.empty')} {summary.empty}</span>
         </div>
-        <div class="mt-1.5 h-[3px] w-full bg-panel-3">
+        <div class="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-paper-ink/15">
           <div class="h-full bg-gold transition-[width] duration-150" style="width:{size ? (summary.reviewed / size) * 100 : 0}%"></div>
         </div>
       </div>
-      <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted">
+      <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-paper-ink-soft">
         <input type="checkbox" class="size-4 accent-gold" bind:checked={onlyProblems} />
         {tr('подсветить только спорные', 'highlight only uncertain cells')}
       </label>
@@ -441,7 +441,7 @@
       </div>
 
       {#if imageOpen}
-        <div class="relative inline-block max-w-full self-start overflow-hidden rounded-control border border-line-2 bg-bg leading-none">
+        <div class="relative inline-block max-w-full self-start overflow-hidden rounded-control border-2 border-paper-ink/50 bg-bg leading-none shadow-[3px_5px_0_rgba(51,36,26,0.35)]">
           <img
             src={imgUrl}
             alt={t('import.screenshotAlt')}
@@ -507,7 +507,7 @@
             {/each}
           </svg>
         </div>
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-paper-ink-soft">
           <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-green bg-green/20"></i>{tr('уверенно', 'confident')}</span>
           <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-hazard bg-hazard/20"></i>{tr('проверить', 'check')}</span>
           <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-danger bg-danger/20"></i>{t('label.notRecognized')}</span>
