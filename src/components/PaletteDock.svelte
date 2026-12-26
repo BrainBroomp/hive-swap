@@ -82,7 +82,7 @@
   const btn =
     'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-paper-ink/35 bg-paper-2/70 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-paper-ink-soft shadow-[0_1px_0_rgba(51,36,26,0.25)] transition-colors duration-150 hover:border-paper-ink hover:text-paper-ink data-[active=true]:border-gold-deep data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-8';
   const chipBtn =
-    'chip-paper px-2.5 py-1 text-[11.5px] font-bold [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-paper-ink';
+    'chip-paper rounded-[5px] border-paper-ink/20 px-2 py-[3px] text-[11px] font-bold [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-paper-ink';
   const selectCls =
     'rounded-[8px] border border-paper-ink/35 bg-paper-2 px-2 py-1.5 text-[12px] font-bold text-paper-ink cursor-pointer outline-none focus:border-gold-deep [&>option]:bg-paper-2';
 
@@ -104,11 +104,10 @@
 
 <section
   bind:this={dockEl}
-  class="sticker-sheet fixed inset-x-0 bottom-0 z-[500] border-t-2 border-paper-ink/60 shadow-dock px-[18px] pt-[11px] pb-[max(11px,env(safe-area-inset-bottom))] max-md:px-3 max-md:pt-2.5 {!collapsed ? 'max-md:rounded-t-panel max-md:animate-sheet-in' : ''}"
+  class="sticker-sheet fixed inset-x-0 bottom-0 z-[500] border-t-2 border-paper-ink/60 shadow-dock px-[18px] pt-2 pb-[max(9px,env(safe-area-inset-bottom))] max-md:px-3 max-md:pt-2.5 {!collapsed ? 'max-md:rounded-t-panel max-md:animate-sheet-in' : ''}"
   aria-label={t('tool.paletteAndTools')}
 >
-  <div class="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
-    <div class="flex flex-wrap items-center gap-2">
+  <div class="mx-auto flex max-w-[1560px] flex-wrap items-center gap-x-2.5 gap-y-2">
       <div class="relative hidden md:flex items-center gap-[7px] whitespace-nowrap pt-1 -rotate-1">
         <span aria-hidden="true" class="tape-strip absolute -top-2 left-3 z-[1] h-[13px] w-[44px] -rotate-[5deg]"></span>
         <span class="size-2 rounded-full border border-paper-ink/50 bg-gold"></span>
@@ -157,13 +156,10 @@
         </button>
       </div>
 
+      {#if brushBee}
       <div class="inline-flex min-h-[34px] max-w-[210px] items-center gap-1.5 overflow-hidden rounded-[8px] border border-paper-ink/35 bg-paper-2/80 py-0.5 pr-2 pl-[3px] text-[12.5px] font-bold text-paper-ink shadow-[0_1px_0_rgba(51,36,26,0.25)]" title={t('tool.currentBrush')}>
-        {#if brushBee}
           <img src={BEE_ICON[brushBee.id]} alt="" class="bee-tile size-[27px] rounded-[6px] p-0.5 object-contain" />
           <span class="truncate">{beeName(brushBee.id, i18n.lang)}</span>
-        {:else}
-          <span class="text-[12px] font-semibold text-paper-ink-soft">{t('tool.noBeeSelected')}</span>
-        {/if}
         {#if brush.gifted}
           <span class="flex-none -rotate-6" title={t('tool.brushGiftedTitle')}>
             <svg class="size-3.5 text-gold" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -172,6 +168,7 @@
           </span>
         {/if}
       </div>
+      {/if}
 
       <button
         type="button"
@@ -212,10 +209,7 @@
           <path d={collapsed ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
         </svg>
       </button>
-    </div>
-
-    <div class="flex flex-1 flex-wrap items-center justify-end gap-2 min-w-[260px] max-md:flex-none max-md:min-w-0">
-      <div class="relative w-[250px] max-md:w-full">
+      <div class="relative ml-auto w-[210px] max-md:ml-0 max-md:w-full max-md:basis-full">
         <svg class="text-paper-ink-soft pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input
           class="w-full rounded-[8px] border border-paper-ink/35 bg-paper-2 pr-2.5 pl-8 py-1.5 text-[12.5px] text-paper-ink placeholder:text-paper-ink-soft/70 outline-none focus:border-gold-deep min-h-11 md:min-h-8"
@@ -225,7 +219,7 @@
           aria-label={t('tool.searchBee')}
         />
       </div>
-      <div class="flex flex-wrap gap-1 max-md:max-w-[56%] max-md:flex-nowrap max-md:overflow-x-auto">
+      <div class="flex flex-wrap gap-[3px] rounded-[8px] border border-paper-ink/25 bg-paper-2/50 p-[3px] max-md:max-w-full max-md:flex-nowrap max-md:overflow-x-auto">
         {#each rarityFilters as r (r.value)}
           <button
             type="button"
@@ -245,11 +239,10 @@
       >
         {collapsed ? tr('Палитра', 'Palette') : tr('Свернуть', 'Collapse')}
       </button>
-    </div>
   </div>
 
   {#if !collapsed}
-    <div class="mx-auto mt-[7px] max-w-[1560px] max-h-[44vh] overflow-y-auto pr-0.5 [@media(max-height:720px)]:max-h-[27vh] max-md:max-h-[60dvh]">
+    <div class="mx-auto mt-1.5 max-w-[1560px] max-h-[44vh] overflow-y-auto pr-0.5 [@media(max-height:720px)]:max-h-[27vh] max-md:max-h-[60dvh]">
       {#if selected}
         <div class="mb-[7px] flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-paper-ink/40 bg-paper-2/80 px-2.5 py-[7px] shadow-[0_1px_0_rgba(51,36,26,0.25)]" role="group" aria-label={t('tool.selectedCell')}>
           <div class="flex flex-wrap items-center gap-2">
@@ -312,14 +305,14 @@
       {/if}
 
       <div
-        class="grid grid-cols-[repeat(auto-fill,minmax(54px,1fr))] gap-1 py-0.5 max-md:flex max-md:flex-nowrap max-md:gap-1 max-md:overflow-x-auto max-md:snap-x"
+        class="grid grid-cols-[repeat(auto-fill,minmax(66px,1fr))] gap-[3px] py-0.5 min-[1400px]:grid-cols-[repeat(23,minmax(0,1fr))] max-md:flex max-md:flex-nowrap max-md:gap-1 max-md:overflow-x-auto max-md:snap-x"
         role="group"
         aria-label={t('tool.searchBee')}
       >
         {#each filtered.map((b) => ({ b, active: brush.bee === b.id, name: beeName(b.id, i18n.lang) })) as item (item.b.id)}
           <button
             type="button"
-            class="relative flex min-w-0 flex-col items-center gap-0.5 rounded-[8px] border border-paper-ink/30 bg-paper-2 px-0.5 pt-1 pb-[3px] text-paper-ink-soft shadow-[0_1px_0_rgba(51,36,26,0.25)] transition-[color,border-color,background-color,transform,box-shadow] duration-150 hover:border-paper-ink/60 hover:text-paper-ink hover:animate-sticker-wiggle hover:sticker-ring data-[active=true]:border-gold-deep data-[active=true]:bg-gold/25 data-[active=true]:text-paper-ink data-[active=true]:sticker-ring min-h-11 max-md:flex-[0_0_58px] max-md:snap-start"
+            class="relative flex min-w-0 flex-col items-center gap-0.5 rounded-[8px] border border-paper-ink/30 bg-paper-2 px-0 pt-1 pb-[3px] text-paper-ink-soft shadow-[0_1px_0_rgba(51,36,26,0.25)] transition-[color,border-color,background-color,transform,box-shadow] duration-150 hover:border-paper-ink/60 hover:text-paper-ink hover:animate-sticker-wiggle hover:sticker-ring data-[active=true]:border-gold-deep data-[active=true]:bg-gold/25 data-[active=true]:text-paper-ink data-[active=true]:sticker-ring min-h-11 max-md:flex-[0_0_64px] max-md:snap-start"
             data-active={item.active}
             aria-pressed={item.active}
             onclick={() => pickBee(item.b.id)}
@@ -327,8 +320,8 @@
             ondragstart={(e) => handlePaletteDragStart(e, item.b.id)}
             title="{item.name} ({item.b.id}) · {rarityLabel(item.b.rarity, i18n.lang)} · {item.b.giftedDesc}"
           >
-            <img src={BEE_ICON[item.b.id]} alt={item.name} draggable="false" class="bee-tile size-[33px] rounded-[7px] p-0.5 object-contain pointer-events-none" />
-            <span class="w-full truncate text-[9.5px] font-bold leading-[1.15] max-md:max-w-[54px]">{item.name}</span>
+            <img src={BEE_ICON[item.b.id]} alt={item.name} draggable="false" class="bee-tile size-[30px] rounded-[7px] p-0.5 object-contain pointer-events-none" />
+            <span class="w-full min-w-0 truncate text-[9.5px] font-bold leading-[1.15] tracking-[-0.03em] max-md:max-w-[60px]">{item.name}</span>
             <span class="absolute right-1 top-1 size-[7px] rounded-full border border-ink/60" style:background={RARITY_COLOR[item.b.rarity]}></span>
           </button>
         {/each}
