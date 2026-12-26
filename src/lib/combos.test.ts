@@ -3,6 +3,7 @@ import { BEES, MUTATION_GROUPS } from '../data/bees';
 import {
   BUILT_COMBOS,
   COMBOS,
+  builtCombo,
   GIFT_TREAT,
   MUTATION_TREAT,
   applyComboToCells,
@@ -695,5 +696,78 @@ describe('combos', () => {
     ]);
     expect(plan.steps.map((s) => s.order)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(plan.steps.filter((s) => s.action === 'swap').every((s) => s.treat === null)).toBe(true);
+  });
+
+  // 12) Regression: stamping HC369 must not destroy a Fuzzy(Convert Rate) that
+  //     is needed by HC368 — swap in an exact Fuzzy(Attack) donor instead.
+  it('preserves existing mutations when stamping HC369 alongside HC368', () => {
+    const hc368 = COMBOS.find((c) => c.code === 'HC368')!;
+    const hc369 = COMBOS.find((c) => c.code === 'HC369')!;
+    const pl368 = builtCombo('HC368')!.placements.find((p) => p.cells.every((c) => c < 50))!;
+    const cells = applyComboToCells(emptyCells(), hc368, 50, pl368)!.cells;
+    const free = [...Array(50).keys()].filter((i) => !pl368.cells.includes(i));
+    const donors = free.slice(0, 3);
+    cells[donors[0]] = { bee: 'Fuzzy', gifted: false, mutation: 'Attack' };
+    cells[donors[1]] = { bee: 'Rage', gifted: false, mutation: 'Attack' };
+    cells[donors[2]] = { bee: 'Lion', gifted: false, mutation: 'Attack' };
+    const before = multiset(cells);
+    const pl369 = builtCombo('HC369')!.placements.find(
+      (p) =>
+        p.cells.every((c) => c < 50) &&
+        !p.cells.some((c) => pl368.cells.includes(c) || donors.includes(c)),
+    )!;
+    const res = applyComboToCells(cells, hc369, 50, pl369)!;
+    expect(res.destroyedMutations).toBe(0);
+    expect(res.preservedMutations).toBeGreaterThanOrEqual(3);
+    expect(res.mutationChanged).toBe(0);
+    expect(res.swapped).toBeGreaterThanOrEqual(1);
+    expect(sameMultiset(before, multiset(res.cells))).toBe(true);
+    const active = findActiveCombos(res.cells, 50).map((a) => a.code);
+    expect(active).toContain('HC368');
+    expect(active).toContain('HC369');
+  });
+
+  it('prefers a cheaper partial donor over destroying an existing mutation', () => {
+    const hc369 = COMBOS.find((c) => c.code === 'HC369')!;
+    const pl = builtCombo('HC369')!.placements[0];
+    const cells = emptyCells();
+    cells[pl.cells[0]] = { bee: 'Fuzzy', gifted: false, mutation: 'Convert Rate' };
+    cells[pl.cells[1]] = { bee: 'Rage', gifted: false, mutation: 'Attack' };
+    cells[pl.cells[2]] = { bee: 'Lion', gifted: false, mutation: 'Attack' };
+    const donor = [...Array(50).keys()].find((i) => !pl.cells.includes(i))!;
+    cells[donor] = { bee: 'Fuzzy', gifted: false, mutation: null };
+    const res = applyComboToCells(cells, hc369, 50, pl)!;
+    expect(res.destroyedMutations).toBe(0);
+    expect(res.mutationChanged).toBe(1);
+    expect(res.swapped).toBe(1);
+    expect(res.cells[donor]?.mutation).toBe('Convert Rate');
+    expect(res.cells[pl.cells[0]]?.mutation).toBe('Attack');
+  });
+
+  it('counts giftedAdded and destroyedMutations separately when no donor exists', () => {
+    const hc369 = COMBOS.find((c) => c.code === 'HC369')!;
+    const pl = builtCombo('HC369')!.placements[0];
+    const cells = emptyCells();
+    cells[pl.cells[0]] = { bee: 'Fuzzy', gifted: false, mutation: 'Convert Rate' };
+    cells[pl.cells[1]] = { bee: 'Rage', gifted: false, mutation: 'Attack' };
+    cells[pl.cells[2]] = { bee: 'Lion', gifted: false, mutation: 'Attack' };
+    const res = applyComboToCells(cells, hc369, 50, pl)!;
+    expect(res.giftedAdded).toBe(0);
+    expect(res.mutationChanged).toBe(1);
+    expect(res.upgraded).toBe(1);
+    expect(res.destroyedMutations).toBe(1);
+    expect(res.preservedMutations).toBe(2);
+
+    const hc312 = COMBOS.find((c) => c.code === 'HC312')!;
+    const pl312 = builtCombo('HC312')!.placements[0];
+    const giftedCells = emptyCells();
+    ['Stubborn', 'Exhausted', 'Tabby'].forEach((bee, i) => {
+      giftedCells[pl312.cells[i]] = { bee, gifted: false, mutation: null };
+    });
+    const gres = applyComboToCells(giftedCells, hc312, 50, pl312)!;
+    expect(gres.giftedAdded).toBe(3);
+    expect(gres.mutationChanged).toBe(0);
+    expect(gres.upgraded).toBe(3);
+    expect(gres.destroyedMutations).toBe(0);
   });
 });

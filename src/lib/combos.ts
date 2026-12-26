@@ -373,8 +373,16 @@ export interface ApplyComboResult {
   placement: ComboPlacement;
   /** Slots that already held the right bee (with required gifted/mutation). */
   matched: number;
-  /** Same bee was already there, but gifted/mutation requirement was added to it. */
+  /** Legacy total of giftedAdded + mutationChanged. */
   upgraded: number;
+  /** Existing bees gifted with a Star Treat. */
+  giftedAdded: number;
+  /** Existing bees whose mutation group was applied or rerolled. */
+  mutationChanged: number;
+  /** Existing mutation groups destroyed by a different mutation or a species overwrite. */
+  destroyedMutations: number;
+  /** Existing mutation groups left intact in the hive. */
+  preservedMutations: number;
   /** Slots filled by moving an existing bee from elsewhere in the hive (set is preserved). */
   swapped: number;
   /** Slots where a different bee was replaced by a new one (that bee is lost from the hive). */
@@ -390,6 +398,10 @@ interface ComboStampPlan {
   cells: Cell[];
   matched: number;
   upgraded: number;
+  giftedAdded: number;
+  mutationChanged: number;
+  destroyedMutations: number;
+  preservedMutations: number;
   swapped: number;
   overwritten: number;
   emptyFilled: number;
@@ -408,22 +420,61 @@ function satisfiesSlot(cell: Cell, combo: Combo, slot: ComboSlot): boolean {
 }
 
 /** Builds the exact cell value required for a slot, keeping extra stats of a same-bee cell. */
-function slotCellValue(existing: Cell, combo: Combo, slot: ComboSlot): NonNullable<Cell> {
+function slotCellValue(
+  existing: Cell,
+  combo: Combo,
+  slot: ComboSlot,
+): { cell: NonNullable<Cell>; giftedAdded: number; mutationChanged: number; destroyedMutation: number } {
   const sameBee = existing?.bee === slot.bee;
+  const gifted = slot.gifted ? true : sameBee ? !!existing?.gifted : false;
+  const mutation = combo.mutation ? combo.mutation : sameBee ? existing?.mutation ?? null : null;
+  const prevMut = existing?.mutation ?? null;
   return {
-    bee: slot.bee,
-    gifted: slot.gifted ? true : sameBee ? !!existing?.gifted : false,
-    mutation: combo.mutation ? combo.mutation : sameBee ? existing?.mutation ?? null : null,
+    cell: { bee: slot.bee, gifted, mutation },
+    giftedAdded: gifted && !existing?.gifted ? 1 : 0,
+    mutationChanged: mutation !== prevMut ? 1 : 0,
+    destroyedMutation: prevMut !== null && prevMut !== mutation ? 1 : 0,
   };
+}
+
+/** True when taking donorIdx still leaves a same-species source for every other unsatisfied slot. */
+function canSpareDonor(
+  i: number,
+  donorIdx: number,
+  work: Cell[],
+  pl: ComboPlacement,
+  settled: boolean[],
+  inPlacement: Set<number>,
+  size: number,
+  combo: Combo,
+): boolean {
+  const bee = combo.slots[i].bee;
+  let otherNeed = 0;
+  for (let k = 0; k < combo.slots.length; k++) {
+    if (!settled[k] && k !== i && combo.slots[k].bee === bee) otherNeed++;
+  }
+  if (otherNeed === 0) return true;
+  let avail = 0;
+  for (let k = 0; k < combo.slots.length; k++) {
+    if (settled[k]) continue;
+    const cidx = pl.cells[k];
+    const cell = cidx === donorIdx ? work[pl.cells[i]] : work[cidx];
+    if (cell?.bee === bee) avail++;
+  }
+  for (let j = 0; j < size; j++) {
+    if (inPlacement.has(j) || j === donorIdx) continue;
+    if (work[j]?.bee === bee) avail++;
+  }
+  return avail >= otherNeed;
 }
 
 /**
  * Simulates stamping a combo at one placement.
- * Strategy: keep already-correct slots; upgrade same-bee slots in place; then
- * try to source missing bees from other cells of the hive (preferring cells of
- * the same shape that are not settled yet, then the rest of the hive) so the
- * hive's bee multiset stays intact and the swap plan stays feasible. Only when
- * no donor exists does the combo overwrite a cell or create a bee in an empty one.
+ * Strategy: keep already-correct slots; source exact donors from unsettled
+ * placement cells and the rest of the hive; prefer a cheaper-to-upgrade donor
+ * over mutating a bee that already has a valuable different mutation; only
+ * then upgrade in place, overwrite a different species, or fill an empty slot.
+ * Preserving existing mutations and gifted status is scored explicitly.
  */
 function planComboStamp(cells: Cell[], combo: Combo, size: number, pl: ComboPlacement): ComboStampPlan {
   const work = cells.map((c) => (c ? { ...c } : null));
@@ -431,75 +482,145 @@ function planComboStamp(cells: Cell[], combo: Combo, size: number, pl: ComboPlac
   const inPlacement = new Set(pl.cells);
   const settled = new Array<boolean>(n).fill(false);
   let matched = 0;
-  let upgraded = 0;
+  let giftedAdded = 0;
+  let mutationChanged = 0;
+  let destroyedMutations = 0;
   let swapped = 0;
   let overwritten = 0;
   let emptyFilled = 0;
 
-  // Pass 1: already satisfied slots stay untouched.
-  for (let i = 0; i < n; i++) {
-    const idx = pl.cells[i];
+  const donorCandidates = (i: number, idx: number): number[] => {
     const slot = combo.slots[i];
-    const cur = work[idx];
-    if (satisfiesSlot(cur, combo, slot)) {
-      settled[i] = true;
-      matched += 1;
-    } else if (cur && cur.bee === slot.bee) {
-      // Same bee, only gifted/mutation requirement missing — upgrade in place.
-      work[idx] = slotCellValue(cur, combo, slot);
-      settled[i] = true;
-      upgraded += 1;
-    }
-  }
-
-  // Pass 2: move existing bees into the remaining slots (no bee is lost).
-  const tryFindDonor = (i: number, idx: number): number => {
-    const slot = combo.slots[i];
-    // (a) a not-yet-settled cell of the same shape
+    const out: number[] = [];
+    // (a) not-yet-settled cells of the same shape
     for (let j = 0; j < n; j++) {
       if (settled[j]) continue;
       const jdx = pl.cells[j];
-      if (jdx === idx) continue;
-      if (satisfiesSlot(work[jdx], combo, slot)) return jdx;
+      if (jdx !== idx && work[jdx]?.bee === slot.bee) out.push(jdx);
     }
     // (b) any other cell of the hive. Cells that already gave a bee may give
     // again: the displaced bee simply moves there, so chains/cycles still work.
     for (let j = 0; j < size; j++) {
       if (inPlacement.has(j)) continue;
-      if (satisfiesSlot(work[j], combo, slot)) return j;
+      if (work[j]?.bee === slot.bee) out.push(j);
     }
-    return -1;
+    return out;
   };
 
+  const swapDonor = (i: number, idx: number, donor: number) => {
+    const tmp = work[idx];
+    work[idx] = work[donor];
+    work[donor] = tmp;
+    settled[i] = true;
+    swapped += 1;
+  };
+
+  // Pass 1: already satisfied slots stay untouched.
   for (let i = 0; i < n; i++) {
-    if (settled[i]) continue;
     const idx = pl.cells[i];
-    const donor = tryFindDonor(i, idx);
-    if (donor >= 0) {
-      const tmp = work[idx];
-      work[idx] = work[donor];
-      work[donor] = tmp;
+    if (satisfiesSlot(work[idx], combo, combo.slots[i])) {
       settled[i] = true;
-      swapped += 1;
+      matched += 1;
     }
   }
 
-  // Pass 3: whatever is left has no donor — overwrite or fill an empty slot.
+  // Pass 2: exact donors (no gift or mutation needed).
   for (let i = 0; i < n; i++) {
     if (settled[i]) continue;
     const idx = pl.cells[i];
     const slot = combo.slots[i];
-    if (work[idx]) overwritten += 1;
-    else emptyFilled += 1;
-    work[idx] = slotCellValue(work[idx], combo, slot);
+    const donor = donorCandidates(i, idx).find(
+      (j) =>
+        satisfiesSlot(work[j], combo, slot) &&
+        canSpareDonor(i, j, work, pl, settled, inPlacement, size, combo),
+    );
+    if (donor !== undefined) swapDonor(i, idx, donor);
+  }
+
+  // Pass 2b: a partial donor cheaper to upgrade than the bee currently in the
+  // slot — e.g. an unmutated Fuzzy instead of Fuzzy(Convert Rate) when the
+  // combo needs Fuzzy(Attack). Swapping preserves the displaced mutation.
+  for (let i = 0; i < n; i++) {
+    if (settled[i]) continue;
+    const idx = pl.cells[i];
+    const slot = combo.slots[i];
+    const needMut = combo.mutation ?? null;
+    const inPlaceCost =
+      slotUpgradeCost(slot, work[idx] ?? { bee: '', gifted: false, mutation: null }, needMut) ??
+      Infinity;
+    let best = -1;
+    let bestCost = inPlaceCost;
+    for (const j of donorCandidates(i, idx)) {
+      const c = slotUpgradeCost(slot, work[j]!, needMut) ?? Infinity;
+      if (c < bestCost && canSpareDonor(i, j, work, pl, settled, inPlacement, size, combo)) {
+        best = j;
+        bestCost = c;
+      }
+    }
+    if (best >= 0) {
+      swapDonor(i, idx, best);
+      const change = slotCellValue(work[idx], combo, slot);
+      work[idx] = change.cell;
+      giftedAdded += change.giftedAdded;
+      mutationChanged += change.mutationChanged;
+      destroyedMutations += change.destroyedMutation;
+    }
+  }
+
+  // Pass 3: no better donor — upgrade in place (same species), overwrite a
+  // different species, or fill an empty slot.
+  for (let i = 0; i < n; i++) {
+    if (settled[i]) continue;
+    const idx = pl.cells[i];
+    const slot = combo.slots[i];
+    const sameSpecies = work[idx]?.bee === slot.bee;
+    if (!work[idx]) emptyFilled += 1;
+    else if (!sameSpecies) {
+      overwritten += 1;
+      if (work[idx]!.mutation) destroyedMutations += 1;
+    }
+    const change = slotCellValue(work[idx], combo, slot);
+    work[idx] = change.cell;
+    if (sameSpecies) {
+      giftedAdded += change.giftedAdded;
+      mutationChanged += change.mutationChanged;
+      destroyedMutations += change.destroyedMutation;
+    }
     settled[i] = true;
   }
 
+  // Swaps move bees (and their mutations) intact; only upgrades/overwrites above
+  // destroy a mutation group.
+  let totalMutations = 0;
+  for (let j = 0; j < size; j++) if (cells[j]?.mutation) totalMutations += 1;
+  const preservedMutations = totalMutations - destroyedMutations;
+
+  const upgraded = giftedAdded + mutationChanged;
   // Active detection (findActiveCombos) is the expensive part, so it is done
   // lazily by applyComboToCells only for placements that can still win.
   const baseScore =
-    matched * 100 + upgraded * 70 + swapped * 45 + emptyFilled * 12 - overwritten * 25;
-  return { placement: pl, cells: work, matched, upgraded, swapped, overwritten, emptyFilled, baseScore };
+    matched * 100 +
+    swapped * 45 +
+    emptyFilled * 12 -
+    overwritten * 25 +
+    giftedAdded * 15 +
+    mutationChanged * 10 +
+    preservedMutations * 5 -
+    destroyedMutations * 40;
+  return {
+    placement: pl,
+    cells: work,
+    matched,
+    upgraded,
+    giftedAdded,
+    mutationChanged,
+    destroyedMutations,
+    preservedMutations,
+    swapped,
+    overwritten,
+    emptyFilled,
+    baseScore,
+  };
 }
 
 function isBetterPlan(a: ComboStampPlan, b: ComboStampPlan): boolean {
@@ -560,6 +681,10 @@ export function applyComboToCells(cells: Cell[], combo: Combo, size: number, pre
     placement: best.placement,
     matched: best.matched,
     upgraded: best.upgraded,
+    giftedAdded: best.giftedAdded,
+    mutationChanged: best.mutationChanged,
+    destroyedMutations: best.destroyedMutations,
+    preservedMutations: best.preservedMutations,
     swapped: best.swapped,
     overwritten: best.overwritten,
     emptyFilled: best.emptyFilled,
