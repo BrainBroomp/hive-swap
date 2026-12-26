@@ -27,6 +27,7 @@ import {
   recognizeCellsCore,
   recognizePatchCore,
   refineGridByIconsCore,
+  SYNTH_SRC_BASE,
   samplePatch,
   summarizeRecognition,
 } from './recognizeCore';
@@ -376,6 +377,56 @@ function hiveImage(rows: number, ch: number, margin = 8): { img: RgbaImage; grid
   const grid: GridParams = { cx: cw / 2 + margin, cy: ch / 2 + margin + ch / 2, cw, ch };
   return { img, grid };
 }
+
+describe('per-bee pruning and synth box downweighting', () => {
+  test('per-bee pruning prevents a multi-template bee from crowding out other bees', () => {
+    const query = patches.find((p) => p.bee === 'Basic' && p.src < 1000)!;
+    const vector = patches.find((p) => p.bee === 'Vector' && p.src < 1000)!;
+    // 20 Vector templates with slightly varied box colours + the true Basic
+    // template. Template-level top-14 pruning would keep only Vector copies;
+    // per-bee pruning keeps Basic among the 14 BEES and scores it fully.
+    const tpls = buildTemplatesFromPatches([
+      ...Array.from({ length: 20 }, (_, i) => ({
+        bee: 'Vector',
+        src: i,
+        rgba: new Uint8ClampedArray(vector.rgba).map((v, j) => (j % 4 < 3 ? Math.min(255, v + i) : v)),
+      })),
+      { bee: 'Basic', src: query.src, rgba: query.rgba },
+    ]);
+    const r = recognizePatchCore(patchImage(query.rgba), 16, 16, CH, tpls);
+    console.log(`per-bee pruning: top1=${r.top[0]?.bee} score=${r.score.toFixed(4)} scoresLen=${r.scores?.length}`);
+    expect(r.top[0]?.bee).toBe('Basic');
+    expect(r.scores?.length).toBe(46);
+  });
+
+  test('synth templates skip the box mismatch penalty in colorCheckForBeeCore', () => {
+    const synthBee = patches.find((p) => p.src >= SYNTH_SRC_BASE)!;
+    const tpls = buildTemplatesFromPatches([synthBee]);
+    // Same face silhouette on a deliberately different box colour: boxSim
+    // drops, beeSim stays high.
+    const box = descriptorFromRgba(synthBee.rgba).box.map((c) => Math.round(c * 255));
+    const shifted = new Uint8ClampedArray(synthBee.rgba);
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        if (x < 4 || x >= 28) {
+          const o = (y * 32 + x) * 4;
+          shifted[o] = 255 - box[0];
+          shifted[o + 1] = 255 - box[1];
+          shifted[o + 2] = 255 - box[2];
+        }
+      }
+    }
+    const synthCheck = colorCheckForBeeCore(patchImage(shifted), 16, 16, CH, synthBee.bee, tpls)!;
+    const realBee = patches.find((p) => p.bee === 'Basic' && p.src < 1000)!;
+    const realCheck = colorCheckForBeeCore(patchImage(realBee.rgba), 16, 16, CH, 'Basic', buildTemplatesFromPatches([realBee]))!;
+    console.log(
+      `colorCheck: synth beeSim=${synthCheck.beeSim.toFixed(3)} boxSim=${synthCheck.boxSim.toFixed(3)} colorSim=${synthCheck.colorSim.toFixed(3)}; real colorSim=${realCheck.colorSim.toFixed(3)}`,
+    );
+    expect(synthCheck.boxSim).toBeLessThan(0.5);
+    expect(synthCheck.colorSim).toBeCloseTo(synthCheck.beeSim, 6);
+    expect(realCheck.colorSim).toBeCloseTo(Math.min(realCheck.beeSim, realCheck.boxSim), 6);
+  });
+});
 
 describe('recognizeCellsCore hive-wide inference', () => {
   test('synthetic 5x10 hive: repeated bees, singletons, empties and occlusion', () => {

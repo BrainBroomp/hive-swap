@@ -72,9 +72,9 @@ export interface CellRecognition {
   empty?: boolean;
   /**
    * Score vector aligned to BEE_IDS (BEES order, 46 entries).
-   * Evaluated (top-PRUNE_TOP_K) bees carry the full shift-searched score;
-   * pruned bees carry a conservative cheap box/inner-histogram score
-   * (0.5 * (boxSim + innerHist) - 0.05, mapped onto the full-score scale).
+   * Evaluated (top-PRUNE_TOP_K bees, all their templates) carry the full
+   * shift-searched score; pruned bees carry a conservative cheap score
+   * (cheap - 0.05, mapped onto the full-score scale).
    */
   scores?: Float64Array;
   /** Probability of a gifted gold hex ring, 0..1 (hive-wide inference). */
@@ -495,8 +495,11 @@ const COARSE_SHIFTS = [-0.12, -0.06, 0, 0.06, 0.12];
 const FINE_OFFSETS = [-0.03, 0, 0.03];
 /** Colour-only shifts for colorCheckForBeeCore (3x3). */
 const EDGE_SHIFTS = [-0.042, 0, 0.042];
-/** Templates kept after cheap box-colour + inner-histogram pruning. */
+/** Bees kept after per-bee cheap box-colour + inner-histogram pruning. */
 const PRUNE_TOP_K = 14;
+/** Templates with src >= SYNTH_SRC_BASE are synthesized (matching gen_templates.py). */
+export const SYNTH_SRC_BASE = 1000;
+const isSynthTemplate = (t: { src: number }): boolean => t.src >= SYNTH_SRC_BASE;
 /** Empty-cell thresholds, calibrated on solid-fill patches vs all 56 templates. */
 export const EMPTY_EDGE_MAX = 0.06;
 export const EMPTY_COLOR_DEV_MAX = 0.02;
@@ -556,8 +559,9 @@ export function isPatchEmpty(m: EmptyMetrics): boolean {
 
 /**
  * Recognizes the bee in one hive cell of an RGBA screenshot.
- * Uses a cheap centre-crop box/inner-histogram pre-filter to keep the top
- * PRUNE_TOP_K templates, a 5x5 coarse shift search, and a 3x3 fine refinement
+ * Uses a per-bee cheap centre-crop box/inner-histogram pre-filter to keep the
+ * top PRUNE_TOP_K bees (all their templates fully scored), a 5x5 coarse shift
+ * search, and a 3x3 fine refinement
  * around the winning (template, shift). Three complementary signals are
  * combined: pixel structure (RGB NCC), edge structure (Sobel NCC) and colour
  * (hue/saturation/value histogram + box and mean colour).
@@ -576,25 +580,34 @@ export function recognizePatchCore(
   const center = descriptorFromRgba(centerRgba);
   const empty = isPatchEmpty(emptyMetricsFromRgba(centerRgba, center));
 
-  // Cheap pre-filter: box colour + inner icon histogram from the centre crop.
-  // Keep the cheap score for ALL 46 bees so hive-wide inference has a full
-  // score matrix; only the top PRUNE_TOP_K bees get the expensive shift search.
+  // Per-bee cheap pre-filter: max over that bee's templates of a weighted
+  // box-colour + inner-histogram score from the centre crop. Synthesized
+  // templates downweight the box term (0.3 box / 0.7 inner histogram) because
+  // their box colour is a cluster estimate rather than the bee's measured box;
+  // real templates keep 0.5 / 0.5. Keep the cheap score for ALL 46 bees so
+  // hive-wide inference has a full score matrix; only the top PRUNE_TOP_K
+  // BEES get the expensive shift search, and all templates of those bees are
+  // fully scored (per-bee rather than per-template pruning avoids letting a
+  // multi-template bee such as Vector crowd out other bees).
   const cheap = new Float64Array(BEE_IDS.length);
-  const rankedScored = templates.map((tpl) => {
-    const c = boxColorSimilarity(center, tpl) + innerHistIntersection(center.innerHist, tpl.innerHist);
+  for (const tpl of templates) {
+    const box = boxColorSimilarity(center, tpl);
+    const inner = innerHistIntersection(center.innerHist, tpl.innerHist);
+    const c = isSynthTemplate(tpl) ? 0.7 * inner + 0.3 * box : 0.5 * (box + inner);
     const bi = BEE_INDEX.get(tpl.bee);
     if (bi !== undefined && c > cheap[bi]) cheap[bi] = c;
-    return { tpl, cheap: c };
-  });
-  const ranked = rankedScored
-    .sort((a, b) => b.cheap - a.cheap)
-    .slice(0, PRUNE_TOP_K)
-    .map((x) => x.tpl);
+  }
+  const keptBees = new Set(
+    Array.from({ length: BEE_IDS.length }, (_, b) => b)
+      .sort((a, b) => cheap[b] - cheap[a])
+      .slice(0, PRUNE_TOP_K),
+  );
+  const ranked = templates.filter((tpl) => keptBees.has(BEE_INDEX.get(tpl.bee) ?? -1));
 
   const scores = new Float64Array(BEE_IDS.length);
-  // 0.5 * (boxSim + innerHist) - 0.05 maps the 0..2 cheap sum onto the 0..1
-  // full-score scale and keeps pruned bees conservative (below a real match).
-  for (let b = 0; b < BEE_IDS.length; b++) scores[b] = 0.5 * cheap[b] - 0.05;
+  // cheap - 0.05 maps the 0..1 cheap score onto the full-score scale and keeps
+  // pruned bees conservative (below a real match).
+  for (let b = 0; b < BEE_IDS.length; b++) scores[b] = cheap[b] - 0.05;
 
   const gameScores = new Map<string, number>();
   const gameColor = new Map<string, number>();
@@ -834,6 +847,7 @@ export function colorCheckForBeeCore(
   let bestRank = -1;
   let bestBee = 0;
   let bestBox = 0;
+  let bestSynth = false;
   let cropBee: [number, number, number] = [0, 0, 0];
   let expBee: [number, number, number] = [0, 0, 0];
   let cropBox: [number, number, number] = [0, 0, 0];
@@ -849,6 +863,7 @@ export function colorCheckForBeeCore(
           bestRank = rank;
           bestBee = beeSim;
           bestBox = boxSim;
+          bestSynth = isSynthTemplate(t);
           cropBee = p.innerMean;
           expBee = t.innerMean;
           cropBox = p.box;
@@ -869,7 +884,10 @@ export function colorCheckForBeeCore(
     expectedBox: to255(expBox),
     beeSim: bestBee,
     boxSim: bestBox,
-    colorSim: Math.min(bestBee, bestBox),
+    // Synthesized templates use an estimated cluster box colour, so a box
+    // mismatch should not veto an otherwise matching bee face: overall
+    // colorSim is beeSim alone. beeSim/boxSim remain populated for inspection.
+    colorSim: bestSynth ? bestBee : Math.min(bestBee, bestBox),
   };
 }
 
