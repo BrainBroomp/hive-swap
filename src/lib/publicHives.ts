@@ -89,7 +89,8 @@ export function computeHiveStats(cells: readonly Cell[]): HiveStats {
   };
 }
 
-/** Same color rule as server/server.ts hiveColor (keeps local/remote results consistent). */
+/** Canonical rule (server/server.ts hiveColor): colorless if no red/blue,
+ *  mixed within max(2, floor(size * 0.15)), else dominant red/blue. */
 function matchesColor(h: PublicHive, color: NonNullable<HiveFilter['color']>): boolean {
   const { redCount, blueCount } = h.stats;
   const derived = redCount === 0 && blueCount === 0

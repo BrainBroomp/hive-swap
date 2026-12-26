@@ -116,6 +116,31 @@ describe('applyHiveFilter', () => {
     expect(applyHiveFilter(all, { ...F, q: 'bumble' }).map((h) => h.id)).toEqual(['b']);
     expect(applyHiveFilter(all, { ...F, q: 'zzz' })).toEqual([]);
   });
+
+  test('canonical color boundary at tolerance and tolerance+1, nulls ignored', () => {
+    const mk = (id: string, size: number, red: number, blue: number, filler: Cell = null) => {
+      const cells: Cell[] = [
+        ...Array(red).fill(bee('Rad')),
+        ...Array(blue).fill(bee('Cool')),
+      ];
+      while (cells.length < size) cells.push(filler);
+      return hive({ id, size, cells });
+    };
+    // size 50 -> tolerance = max(2, floor(50 * 0.15)) = 7
+    const atTol = mk('at-tol', 50, 10, 3);
+    const overRed = mk('over-red', 50, 11, 3);
+    const overBlue = mk('over-blue', 50, 3, 11);
+    const noColor = mk('no-color', 50, 0, 0, bee('Basic'));
+    const boundary = [atTol, overRed, overBlue, noColor];
+    expect(applyHiveFilter(boundary, { ...F, color: 'mixed' }).map((h) => h.id)).toEqual(['at-tol']);
+    expect(applyHiveFilter(boundary, { ...F, color: 'red' }).map((h) => h.id)).toEqual(['over-red']);
+    expect(applyHiveFilter(boundary, { ...F, color: 'blue' }).map((h) => h.id)).toEqual(['over-blue']);
+    expect(applyHiveFilter(boundary, { ...F, color: 'colorless' }).map((h) => h.id)).toEqual(['no-color']);
+    // size 25 -> tolerance 3; 2 red + 23 nulls is mixed, not red
+    const sparse = mk('sparse', 25, 2, 0);
+    expect(applyHiveFilter([sparse], { ...F, color: 'mixed' }).map((h) => h.id)).toEqual(['sparse']);
+    expect(applyHiveFilter([sparse], { ...F, color: 'red' })).toEqual([]);
+  });
 });
 
 describe('seedPublicHives', () => {
