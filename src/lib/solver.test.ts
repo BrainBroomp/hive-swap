@@ -1,24 +1,71 @@
-import { applySwaps, planSwaps } from './solver';
-import type { Cell } from './hive';
-import { cellKey } from './hive';
+import { describe, expect, it } from "bun:test";
+import { applySwaps, planSwaps, simulateStates } from "./solver";
+import type { PlanOptions, PlanResult } from "./solver";
+import type { Cell } from "./hive";
+import { EMPTY_KEY, cellKey } from "./hive";
 
 function mk(bee: string, gifted = false, mutation: string | null = null): Cell {
   return { bee, gifted, mutation };
 }
 
-function check(n: number, cur: Cell[], tgt: Cell[], label: string) {
-  const plan = planSwaps(cur, tgt, n);
-  if (!plan.feasible) throw new Error(`${label}: unexpectedly infeasible`);
-  // 1. simulated result equals target
+/** Deterministic PRNG (mulberry32). */
+function mulberry32(seed: number): () => number {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle<T>(arr: T[], rng: () => number): T[] {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+/** Asserts plan validity: simulation, length identity, and cycle accounting. */
+function check(
+  n: number,
+  cur: Cell[],
+  tgt: Cell[],
+  label: string,
+  options?: PlanOptions,
+): PlanResult {
+  const plan = planSwaps(cur, tgt, n, options);
+  expect(plan.feasible, `${label}: unexpectedly infeasible`).toBe(true);
+  expect(plan.matched + plan.mismatched, `${label}: matched+mismatched`).toBe(
+    n,
+  );
+  expect(plan.cycleSizes.length, `${label}: cycleSizes.length`).toBe(
+    plan.cycleCount,
+  );
+  expect(
+    plan.cycleSizes.reduce((a, b) => a + b, 0),
+    `${label}: cycleSizes sum`,
+  ).toBe(plan.mismatched);
+
   const out = applySwaps(cur, plan.swaps, n);
   for (let i = 0; i < n; i++) {
-    if (cellKey(out[i] ?? null) !== cellKey(tgt[i] ?? null)) {
-      throw new Error(`${label}: simulation mismatch at ${i}: ${cellKey(out[i] ?? null)} vs ${cellKey(tgt[i] ?? null)}`);
-    }
+    expect(
+      cellKey(out[i] ?? null),
+      `${label}: simulation mismatch at ${i}: ${cellKey(out[i] ?? null)} vs ${cellKey(tgt[i] ?? null)}`,
+    ).toBe(cellKey(tgt[i] ?? null));
   }
-  // 2. length identity
-  if (plan.swaps.length !== plan.mismatched - plan.cycleCount) {
-    throw new Error(`${label}: length identity broken`);
+  expect(plan.swaps.length, `${label}: length identity broken`).toBe(
+    plan.mismatched - plan.cycleCount,
+  );
+  for (const { a, b } of plan.swaps) {
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(b).toBeGreaterThanOrEqual(0);
+    expect(a).toBeLessThan(n);
+    expect(b).toBeLessThan(n);
   }
   return plan;
 }
@@ -26,8 +73,8 @@ function check(n: number, cur: Cell[], tgt: Cell[], label: string) {
 function bfsMin(cur: Cell[], tgt: Cell[]): number {
   const keysCur = cur.map((c) => cellKey(c ?? null));
   const keysTgt = tgt.map((c) => cellKey(c ?? null));
-  const start = keysCur.join('|');
-  const goal = keysTgt.join('|');
+  const start = keysCur.join("|");
+  const goal = keysTgt.join("|");
   if (start === goal) return 0;
   const seen = new Set<string>([start]);
   let frontier: string[][] = [keysCur];
@@ -43,7 +90,7 @@ function bfsMin(cur: Cell[], tgt: Cell[]): number {
           const tmp = cp[i];
           cp[i] = cp[j];
           cp[j] = tmp;
-          const key = cp.join('|');
+          const key = cp.join("|");
           if (key === goal) return depth;
           if (!seen.has(key)) {
             seen.add(key);
@@ -57,89 +104,238 @@ function bfsMin(cur: Cell[], tgt: Cell[]): number {
   return -1;
 }
 
-// Deterministic RNG
-let seed = 123456789;
-function rnd() {
-  seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-  return seed / 0x7fffffff;
+function percentile(sorted: number[], q: number): number {
+  if (!sorted.length) return 0;
+  return sorted[
+    Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))
+  ];
 }
 
-// --- basic tests ---
-{
-  const cur = [mk('A'), mk('B'), mk('C'), mk('D'), mk('E')];
-  const tgt = [mk('B'), mk('C'), mk('A'), mk('D'), mk('E')];
-  const p = check(5, cur, tgt, '3-cycle');
-  if (p.swaps.length !== 2) throw new Error('3-cycle should need 2 swaps, got ' + p.swaps.length);
-}
-{
-  const cur = [mk('A'), mk('B'), mk('C')];
-  const tgt = [mk('C'), mk('B'), mk('A')];
-  const p = check(3, cur, tgt, '2-cycle');
-  if (p.swaps.length !== 1) throw new Error('2-cycle should need 1 swap');
-}
-{
-  // duplicates allow 2 swaps instead of 3
-  const cur = [mk('A'), mk('A'), mk('B'), mk('C')];
-  const tgt = [mk('A'), mk('B'), mk('A'), mk('C')];
-  const p = check(4, cur, tgt, 'dup');
-  if (p.swaps.length !== 1) throw new Error('dup should need 1 swap');
-}
-{
-  const cur = [mk('A', true), mk('A', false)];
-  const tgt = [mk('A', false), mk('A', true)];
-  const p = check(2, cur, tgt, 'gifted');
-  if (p.swaps.length !== 1) throw new Error('gifted flag must matter');
-}
-{
-  const cur = [mk('A'), mk('B')];
-  const tgt = [mk('A'), mk('B'), mk('C')].slice(0, 2);
-  tgt[1] = mk('C');
-  const p = planSwaps(cur, tgt, 2);
-  if (p.feasible || p.diff.missing.length !== 1 || p.diff.extra.length !== 1) throw new Error('diff failed');
-}
+describe("basic swap plans", () => {
+  it("resolves a 3-cycle in 2 swaps", () => {
+    const cur = [mk("A"), mk("B"), mk("C"), mk("D"), mk("E")];
+    const tgt = [mk("B"), mk("C"), mk("A"), mk("D"), mk("E")];
+    const p = check(5, cur, tgt, "3-cycle");
+    expect(p.swaps.length).toBe(2);
+    expect(p.exact).toBe(true);
+  });
 
-// --- random tests against BFS for n <= 7 ---
-const alphabet = ['A', 'B', 'C', 'D'];
-let total = 0;
-for (let t = 0; t < 500; t++) {
-  const n = 2 + Math.floor(rnd() * 6); // 2..7
-  // Generate random permutation-with-duplicates by shuffling a random multiset.
-  const base: Cell[] = [];
-  for (let i = 0; i < n; i++) base.push(mk(alphabet[Math.floor(rnd() * alphabet.length)]));
-  const tgt = base.slice();
-  for (let i = n - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    const tmp = tgt[i];
-    tgt[i] = tgt[j];
-    tgt[j] = tmp;
-  }
-  const plan = check(n, base, tgt, `rand#${t}`);
-  const opt = bfsMin(base, tgt);
-  if (plan.swaps.length !== opt) {
-    throw new Error(
-      `rand#${t}: solver=${plan.swaps.length} vs bfs=${opt}; cur=${base.map((c) => cellKey(c)).join(',')} tgt=${tgt.map((c) => cellKey(c)).join(',')}`,
+  it("resolves a 2-cycle in 1 swap", () => {
+    const cur = [mk("A"), mk("B"), mk("C")];
+    const tgt = [mk("C"), mk("B"), mk("A")];
+    const p = check(3, cur, tgt, "2-cycle");
+    expect(p.swaps.length).toBe(1);
+    expect(p.exact).toBe(true);
+  });
+
+  it("exploits duplicate bees", () => {
+    const cur = [mk("A"), mk("A"), mk("B"), mk("C")];
+    const tgt = [mk("A"), mk("B"), mk("A"), mk("C")];
+    const p = check(4, cur, tgt, "dup");
+    expect(p.swaps.length).toBe(1);
+    expect(p.exact).toBe(true);
+  });
+
+  it("treats gifted flag as part of the key", () => {
+    const cur = [mk("A", true), mk("A", false)];
+    const tgt = [mk("A", false), mk("A", true)];
+    const p = check(2, cur, tgt, "gifted");
+    expect(p.swaps.length).toBe(1);
+    expect(p.exact).toBe(true);
+  });
+
+  it("treats mutation as part of the key", () => {
+    const cur = [mk("A", false, "Attack"), mk("A", false, null)];
+    const tgt = [mk("A", false, null), mk("A", false, "Attack")];
+    const p = check(2, cur, tgt, "mutation");
+    expect(p.swaps.length).toBe(1);
+    expect(p.exact).toBe(true);
+  });
+
+  it("reports multiset diff when infeasible", () => {
+    const cur = [mk("A"), mk("B")];
+    const tgt = [mk("A"), mk("C")];
+    const p = planSwaps(cur, tgt, 2);
+    expect(p.feasible).toBe(false);
+    expect(p.diff.missing.length).toBe(1);
+    expect(p.diff.extra.length).toBe(1);
+    expect(p.diff.missing[0].key).toBe(cellKey(mk("C")));
+    expect(p.diff.extra[0].key).toBe(cellKey(mk("B")));
+    expect(p.swaps).toEqual([]);
+    expect(p.exact).toBe(true);
+  });
+
+  it("handles all-equal and n=0 inputs", () => {
+    const same = [mk("A"), mk("B"), mk("A")];
+    const p = check(3, same, same, "all-equal");
+    expect(p.swaps.length).toBe(0);
+    expect(p.mismatched).toBe(0);
+    expect(p.cycleCount).toBe(0);
+    expect(p.exact).toBe(true);
+
+    const empty = planSwaps([], [], 0);
+    expect(empty.feasible).toBe(true);
+    expect(empty.swaps).toEqual([]);
+    expect(empty.mismatched).toBe(0);
+    expect(empty.exact).toBe(true);
+  });
+
+  it("treats empty slots as a normal key", () => {
+    const cur: Cell[] = [null, mk("A"), null, mk("B")];
+    const tgt: Cell[] = [mk("A"), null, mk("B"), null];
+    const p = check(4, cur, tgt, "empty-slots");
+    expect(p.swaps.length).toBe(2);
+    expect(p.exact).toBe(true);
+
+    const cur2: Cell[] = [null, mk("A"), mk("B")];
+    const tgt2: Cell[] = [mk("A"), mk("B"), null];
+    const p2 = check(3, cur2, tgt2, "empty-slots-3cycle");
+    expect(p2.swaps.length).toBe(2);
+    expect(p2.exact).toBe(true);
+    expect(cellKey(null)).toBe(EMPTY_KEY);
+  });
+
+  it("produces intermediate states consistent with simulateStates", () => {
+    const cur = [mk("A"), mk("B"), mk("C"), mk("D")];
+    const tgt = [mk("B"), mk("C"), mk("D"), mk("A")];
+    const p = check(4, cur, tgt, "simulateStates");
+    const states = simulateStates(cur, p.swaps);
+    expect(states.length).toBe(p.swaps.length + 1);
+    expect(states[0].map(cellKey)).toEqual(cur.map(cellKey));
+    expect(states.at(-1)!.map(cellKey)).toEqual(tgt.map(cellKey));
+  });
+});
+
+describe("exact minimality vs BFS", () => {
+  it("matches BFS minimum on 500 seeded cases (n <= 7) with exact=true", () => {
+    const rng = mulberry32(123456789);
+    const alphabet = ["A", "B", "C", "D"];
+    for (let t = 0; t < 500; t++) {
+      const n = 2 + Math.floor(rng() * 6); // 2..7
+      const base: Cell[] = [];
+      for (let i = 0; i < n; i++)
+        base.push(mk(alphabet[Math.floor(rng() * alphabet.length)]));
+      const tgt = shuffle(base, rng);
+      const plan = check(n, base, tgt, `rand#${t}`);
+      expect(plan.exact, `rand#${t}: expected exact plan`).toBe(true);
+      const opt = bfsMin(base, tgt);
+      expect(
+        plan.swaps.length,
+        `rand#${t}: solver=${plan.swaps.length} vs bfs=${opt}; cur=${base.map((c) => cellKey(c)).join(",")} tgt=${tgt.map((c) => cellKey(c)).join(",")}`,
+      ).toBe(opt);
+    }
+  });
+
+  it("matches BFS minimum on 150 seeded gifted/mutation/empty cases (n <= 6)", () => {
+    const rng = mulberry32(0x9e3779b9);
+    const pool: Cell[] = [
+      null,
+      mk("A", false, null),
+      mk("A", true, null),
+      mk("A", false, "Attack"),
+      mk("A", true, "Attack"),
+      mk("B", false, null),
+      mk("B", true, "Attack"),
+    ];
+    for (let t = 0; t < 150; t++) {
+      const n = 2 + Math.floor(rng() * 5); // 2..6
+      const base: Cell[] = [];
+      for (let i = 0; i < n; i++)
+        base.push(pool[Math.floor(rng() * pool.length)]);
+      const tgt = shuffle(base, rng);
+      const plan = check(n, base, tgt, `prop#${t}`);
+      expect(plan.exact, `prop#${t}: expected exact plan`).toBe(true);
+      expect(plan.swaps.length).toBe(bfsMin(base, tgt));
+    }
+  });
+
+  it("reports gifted/mutation differences in the infeasible diff", () => {
+    const cur = [mk("A", true, "Attack"), mk("B", false, null)];
+    const tgt = [mk("A", false, "Attack"), mk("B", false, null)];
+    const p = planSwaps(cur, tgt, 2);
+    expect(p.feasible).toBe(false);
+    expect(p.diff.missing).toEqual([
+      { key: cellKey(mk("A", false, "Attack")), count: 1 },
+    ]);
+    expect(p.diff.extra).toEqual([
+      { key: cellKey(mk("A", true, "Attack")), count: 1 },
+    ]);
+  });
+});
+
+describe("balanced 50-cell performance", () => {
+  const SIZE = 50;
+  const TRIALS = 80;
+  const generousCI = 3;
+
+  it.each([8, 12, 16, 20, 25])(
+    "stays fast and valid at %i distinct keys",
+    (distinctKeyCount) => {
+      const rng = mulberry32(0x5eed + distinctKeyCount * 7919);
+      const keyCells: Cell[] = Array.from(
+        { length: distinctKeyCount },
+        (_, i) => ({
+          bee: "K" + i,
+          gifted: i % 3 === 0,
+          mutation: i % 4 === 0 ? "Attack" : null,
+        }),
+      );
+      const current: Cell[] = Array.from(
+        { length: SIZE },
+        (_, j) => keyCells[j % distinctKeyCount],
+      );
+      const times: number[] = [];
+
+      for (let t = 0; t < TRIALS; t++) {
+        const target = shuffle(current, rng);
+        const t0 = performance.now();
+        check(SIZE, current, target, `balanced-${distinctKeyCount}#${t}`);
+        times.push(performance.now() - t0);
+      }
+      times.sort((a, b) => a - b);
+      const p95 = percentile(times, 0.95);
+      const max = times.at(-1) ?? 0;
+      expect(
+        p95,
+        `${distinctKeyCount} keys p95=${p95.toFixed(1)}ms`,
+      ).toBeLessThan(50 * generousCI);
+      expect(
+        max,
+        `${distinctKeyCount} keys max=${max.toFixed(1)}ms`,
+      ).toBeLessThan(200);
+    },
+  );
+});
+
+describe("heuristic fallback contract", () => {
+  it("returns exact=false with a valid plan when the budget is tiny", () => {
+    const rng = mulberry32(0x5eed + 16 * 7919);
+    const keyCells: Cell[] = Array.from({ length: 16 }, (_, i) => ({
+      bee: "K" + i,
+      gifted: i % 3 === 0,
+      mutation: i % 4 === 0 ? "Attack" : null,
+    }));
+    const current: Cell[] = Array.from(
+      { length: 50 },
+      (_, j) => keyCells[j % 16],
     );
-  }
-  total++;
-}
+    const target = shuffle(current, rng);
 
-// --- performance / stress: 50 cells, 6 types, several random shuffles ---
-const alpha2 = ['A', 'B', 'C', 'D', 'E', 'F'];
-let worstMs = 0;
-for (let t = 0; t < 60; t++) {
-  const base: Cell[] = [];
-  for (let i = 0; i < 50; i++) base.push(mk(alpha2[Math.floor(rnd() * alpha2.length)]));
-  const tgt = base.slice();
-  for (let i = 49; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    const tmp = tgt[i];
-    tgt[i] = tgt[j];
-    tgt[j] = tmp;
-  }
-  const t0 = performance.now();
-  const plan = check(50, base, tgt, `stress#${t}`);
-  const ms = performance.now() - t0;
-  worstMs = Math.max(worstMs, ms);
-  if (!plan.exact) console.log(`stress#${t}: greedy fallback (${ms.toFixed(1)}ms)`);
-}
-console.log(`OK: basic + ${total} random BFS comparisons passed; 50-cell stress worst ${worstMs.toFixed(1)} ms`);
+    const optimal = check(50, current, target, "fallback-reference");
+    expect(optimal.exact).toBe(true);
+
+    const forced = check(50, current, target, "fallback-tiny-time", {
+      timeBudgetMs: 0,
+    });
+    expect(forced.exact).toBe(false);
+    expect(forced.swaps.length).toBeGreaterThanOrEqual(optimal.swaps.length);
+
+    const forcedStates = check(50, current, target, "fallback-tiny-states", {
+      exactBudget: 1,
+    });
+    expect(forcedStates.exact).toBe(false);
+    expect(forcedStates.swaps.length).toBeGreaterThanOrEqual(
+      optimal.swaps.length,
+    );
+  });
+});

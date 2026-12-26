@@ -1,5 +1,5 @@
-import type { Cell } from './hive';
-import { EMPTY_KEY, cellKey, cloneCells } from './hive';
+import type { Cell } from "./hive";
+import { EMPTY_KEY, cellKey, cloneCells } from "./hive";
 
 export interface SwapStep {
   /** 0-based cell indices. */
@@ -128,7 +128,8 @@ export function planSwaps(
     if (t > c) missing.push({ key, count: t - c });
     else if (c > t) extra.push({ key, count: c - t });
   }
-  const byKey = (a: KeyCount, b: KeyCount) => b.count - a.count || a.key.localeCompare(b.key);
+  const byKey = (a: KeyCount, b: KeyCount) =>
+    b.count - a.count || a.key.localeCompare(b.key);
   missing.sort(byKey);
   extra.sort(byKey);
 
@@ -233,24 +234,41 @@ export function planSwaps(
     } catch (e) {
       if (!(e instanceof SearchAborted)) throw e;
       exact = false;
-      typeCycles = heuristicPack(V, T, eu, ev, outAdj, Uint8Array.from(initCounts), totalEdges, deadline);
+      typeCycles = heuristicPack(
+        V,
+        T,
+        eu,
+        ev,
+        outAdj,
+        Uint8Array.from(initCounts),
+        totalEdges,
+        deadline,
+      );
     }
 
     for (const cyc of typeCycles) {
       const positions: number[] = [];
       for (const t of cyc) {
         const p = bucketOfType[t].pop();
-        if (p === undefined) throw new Error('Swap solver bucket underflow');
+        if (p === undefined) throw new Error("Swap solver bucket underflow");
         positions.push(p);
       }
       cyclesOut.push({ positions });
     }
 
-    cyclesOut.sort((a, b) => a.positions.length - b.positions.length || Math.min(...a.positions) - Math.min(...b.positions));
+    cyclesOut.sort(
+      (a, b) =>
+        a.positions.length - b.positions.length ||
+        Math.min(...a.positions) - Math.min(...b.positions),
+    );
     return finish(true, matched, mismatched, cyclesOut, exact);
   }
 
-  cyclesOut.sort((a, b) => a.positions.length - b.positions.length || Math.min(...a.positions) - Math.min(...b.positions));
+  cyclesOut.sort(
+    (a, b) =>
+      a.positions.length - b.positions.length ||
+      Math.min(...a.positions) - Math.min(...b.positions),
+  );
   return finish(true, matched, mismatched, cyclesOut, true);
 }
 
@@ -305,7 +323,20 @@ function buildContext(
   const weight = new Float64Array(T);
   for (let t = 0; t < T; t++) weight[t] = M / lens[t];
 
-  return { V, T, eu, ev, outAdj, weight, M, deadline, maxStates, states: 0, memo: new Map(), keyBuf: new Uint16Array(T) };
+  return {
+    V,
+    T,
+    eu,
+    ev,
+    outAdj,
+    weight,
+    M,
+    deadline,
+    maxStates,
+    states: 0,
+    memo: new Map(),
+    keyBuf: new Uint16Array(T),
+  };
 }
 
 function gcd(a: number, b: number): number {
@@ -330,7 +361,10 @@ function packCounts(counts: Uint8Array, buf: Uint16Array): string {
     const c = counts[t];
     if (c) buf[len++] = (t << 6) | c;
   }
-  return String.fromCharCode.apply(null, buf.subarray(0, len) as unknown as number[]);
+  return String.fromCharCode.apply(
+    null,
+    buf.subarray(0, len) as unknown as number[],
+  );
 }
 
 function activeOutDegrees(ctx: SearchContext, counts: Uint8Array): Uint8Array {
@@ -386,7 +420,10 @@ function enumerateCycles(
       const nx = ev[t];
       if (nx === start) {
         candidates.push(path.concat(t));
-        if (candidates.length >= limit || (++checks & 1023) === 0 && performance.now() > deadline) {
+        if (
+          candidates.length >= limit ||
+          ((++checks & 1023) === 0 && performance.now() > deadline)
+        ) {
           truncated = true;
           return;
         }
@@ -405,7 +442,11 @@ function enumerateCycles(
 }
 
 /** Shortest simple cycle through edge type e0 in the active subgraph (BFS). */
-function shortestCycleThrough(ctx: SearchContext, e0: number, counts: Uint8Array): number[] | null {
+function shortestCycleThrough(
+  ctx: SearchContext,
+  e0: number,
+  counts: Uint8Array,
+): number[] | null {
   const { V, eu, ev, outAdj } = ctx;
   const start = eu[e0];
   const second = ev[e0];
@@ -447,7 +488,11 @@ function shortestCycleThrough(ctx: SearchContext, e0: number, counts: Uint8Array
 }
 
 /** Picks the most constrained active edge type to branch on. */
-function selectEdge(ctx: SearchContext, counts: Uint8Array, deg: Uint8Array): number {
+function selectEdge(
+  ctx: SearchContext,
+  counts: Uint8Array,
+  deg: Uint8Array,
+): number {
   const { T, eu, ev, weight } = ctx;
   let best = -1;
   let bestScore = -Infinity;
@@ -459,7 +504,11 @@ function selectEdge(ctx: SearchContext, counts: Uint8Array, deg: Uint8Array): nu
     const score = -weight[t];
     const d = deg[ev[t]];
     const td = deg[eu[t]];
-    if (score > bestScore || (score === bestScore && (d < bestDeg || (d === bestDeg && td < bestTailDeg)))) {
+    if (
+      score > bestScore ||
+      (score === bestScore &&
+        (d < bestDeg || (d === bestDeg && td < bestTailDeg)))
+    ) {
       best = t;
       bestScore = score;
       bestDeg = d;
@@ -469,7 +518,11 @@ function selectEdge(ctx: SearchContext, counts: Uint8Array, deg: Uint8Array): nu
   return best;
 }
 
-function degreeScore(ctx: SearchContext, deg: Uint8Array, cyc: number[]): number {
+function degreeScore(
+  ctx: SearchContext,
+  deg: Uint8Array,
+  cyc: number[],
+): number {
   let score = 0;
   for (const t of cyc) score += deg[ctx.eu[t]] + deg[ctx.ev[t]];
   return score;
@@ -482,7 +535,12 @@ interface Candidate {
   degree: number;
 }
 
-function orderedCandidates(ctx: SearchContext, deg: Uint8Array, totalSum: number, cands: number[][]): Candidate[] {
+function orderedCandidates(
+  ctx: SearchContext,
+  deg: Uint8Array,
+  totalSum: number,
+  cands: number[][],
+): Candidate[] {
   const out: Candidate[] = [];
   for (const cyc of cands) {
     const w = cycleWeight(ctx, cyc);
@@ -494,7 +552,10 @@ function orderedCandidates(ctx: SearchContext, deg: Uint8Array, totalSum: number
     });
   }
   // Best-first: highest achievable bound, then shortest cycle, then highest degree.
-  out.sort((a, b) => b.bound - a.bound || a.cyc.length - b.cyc.length || b.degree - a.degree);
+  out.sort(
+    (a, b) =>
+      b.bound - a.bound || a.cyc.length - b.cyc.length || b.degree - a.degree,
+  );
   return out;
 }
 
@@ -508,12 +569,17 @@ function undoCycle(counts: Uint8Array, cyc: number[], times: number): void {
 
 function checkBudget(ctx: SearchContext): void {
   ctx.states++;
-  if (ctx.states > ctx.maxStates || (ctx.states & 15) === 0 && performance.now() > ctx.deadline) {
+  if (ctx.states > ctx.maxStates || performance.now() > ctx.deadline) {
     throw new SearchAborted();
   }
 }
 
-function solveExact(ctx: SearchContext, counts: Uint8Array, total: number, totalSum: number): number {
+function solveExact(
+  ctx: SearchContext,
+  counts: Uint8Array,
+  total: number,
+  totalSum: number,
+): number {
   if (total === 0) return 0;
   checkBudget(ctx);
   const key = packCounts(counts, ctx.keyBuf);
@@ -539,7 +605,12 @@ function solveExact(ctx: SearchContext, counts: Uint8Array, total: number, total
     for (const t of cyc) if (counts[t] < times) times = counts[t];
     const w = times * cycleWeight(ctx, cyc);
     applyCycle(counts, cyc, times);
-    const sub = solveExact(ctx, counts, total - times * cyc.length, totalSum - w);
+    const sub = solveExact(
+      ctx,
+      counts,
+      total - times * cyc.length,
+      totalSum - w,
+    );
     undoCycle(counts, cyc, times);
     const choice: number[][] = [];
     for (let k = 0; k < times; k++) choice.push(cyc);
@@ -554,7 +625,12 @@ function solveExact(ctx: SearchContext, counts: Uint8Array, total: number, total
     if (c.bound <= best) break;
     applyCycle(counts, c.cyc, 1);
     const subKey = packCounts(counts, ctx.keyBuf);
-    const sub = solveExact(ctx, counts, total - c.cyc.length, totalSum - c.weight);
+    const sub = solveExact(
+      ctx,
+      counts,
+      total - c.cyc.length,
+      totalSum - c.weight,
+    );
     const subChoice = ctx.memo.get(subKey)?.choice ?? [];
     undoCycle(counts, c.cyc, 1);
     const val = 1 + sub;
@@ -568,12 +644,17 @@ function solveExact(ctx: SearchContext, counts: Uint8Array, total: number, total
   return best;
 }
 
-function reconstruct(ctx: SearchContext, counts: Uint8Array, total: number): number[][] {
+function reconstruct(
+  ctx: SearchContext,
+  counts: Uint8Array,
+  total: number,
+): number[][] {
   const out: number[][] = [];
   let rem = total;
   while (rem > 0) {
     const entry = ctx.memo.get(packCounts(counts, ctx.keyBuf));
-    if (!entry || !entry.choice.length) throw new Error('Swap solver reconstruction failed');
+    if (!entry || !entry.choice.length)
+      throw new Error("Swap solver reconstruction failed");
     for (const cyc of entry.choice) {
       applyCycle(counts, cyc, 1);
       rem -= cyc.length;
@@ -600,8 +681,18 @@ function heuristicPack(
   deadline: number,
 ): number[][] {
   const dummy: SearchContext = {
-    V, T, eu, ev, outAdj, weight: new Float64Array(T), M: 1,
-    deadline, maxStates: 0, states: 0, memo: new Map(), keyBuf: new Uint16Array(T),
+    V,
+    T,
+    eu,
+    ev,
+    outAdj,
+    weight: new Float64Array(T),
+    M: 1,
+    deadline,
+    maxStates: 0,
+    states: 0,
+    memo: new Map(),
+    keyBuf: new Uint16Array(T),
   };
   const cycles: number[][] = [];
   let rem = total;
@@ -633,10 +724,26 @@ function heuristicPack(
   const localDeadline = Math.min(deadline, performance.now() + 15);
   const MAX_PAIRS = 1500;
   let pairs = 0;
-  for (let pass = 0; pass < 3 && pairs < MAX_PAIRS && performance.now() < localDeadline; pass++) {
+  for (
+    let pass = 0;
+    pass < 3 && pairs < MAX_PAIRS && performance.now() < localDeadline;
+    pass++
+  ) {
     let improved = false;
-    for (let i = 0; i < cycles.length && pairs < MAX_PAIRS && performance.now() < localDeadline; i++) {
-      for (let j = i + 1; j < cycles.length && pairs < MAX_PAIRS && performance.now() < localDeadline; j++) {
+    for (
+      let i = 0;
+      i < cycles.length &&
+      pairs < MAX_PAIRS &&
+      performance.now() < localDeadline;
+      i++
+    ) {
+      for (
+        let j = i + 1;
+        j < cycles.length &&
+        pairs < MAX_PAIRS &&
+        performance.now() < localDeadline;
+        j++
+      ) {
         pairs++;
         const localCounts = new Uint8Array(T);
         for (const t of cycles[i]) localCounts[t]++;
@@ -644,7 +751,12 @@ function heuristicPack(
         const localTotal = cycles[i].length + cycles[j].length;
         const localCtx = buildContext(V, T, eu, ev, outAdj, localDeadline, 600);
         try {
-          solveExact(localCtx, localCounts, localTotal, totalWeight(localCtx, localCounts));
+          solveExact(
+            localCtx,
+            localCounts,
+            localTotal,
+            totalWeight(localCtx, localCounts),
+          );
           const better = reconstruct(localCtx, localCounts, localTotal);
           if (better.length > 2) {
             cycles[i] = better[0];
@@ -695,7 +807,11 @@ function finish(
 }
 
 /** Applies swaps in order and returns the resulting cells (does not mutate input). */
-export function applySwaps(cells: Cell[], swaps: SwapStep[], upTo = swaps.length): Cell[] {
+export function applySwaps(
+  cells: Cell[],
+  swaps: SwapStep[],
+  upTo = swaps.length,
+): Cell[] {
   const out = cloneCells(cells);
   const n = Math.min(upTo, swaps.length);
   for (let i = 0; i < n; i++) {
