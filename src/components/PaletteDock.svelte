@@ -38,24 +38,6 @@
 
   let query = $state('');
   let rarity = $state<Rarity | 'all'>('all');
-  let collapsed = $state(false);
-  let dockEl: HTMLElement | undefined = $state();
-
-  // The fixed dock must publish its real height so the page spacer never guesses.
-  $effect(() => {
-    const el = dockEl;
-    if (!el || typeof document === 'undefined') return;
-    const update = () => {
-      document.documentElement.style.setProperty('--dock-h', `${Math.ceil(el.getBoundingClientRect().height)}px`);
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      document.documentElement.style.removeProperty('--dock-h');
-    };
-  });
 
   const rarityFilters: { value: Rarity | 'all'; label: string }[] = [
     { value: 'all', label: t('label.all') },
@@ -80,11 +62,13 @@
   const selMut = $derived(selectedCell?.mutation ? MUTATION_COLORS[selectedCell.mutation] : undefined);
 
   const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-paper-ink/35 bg-paper-2/70 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-paper-ink-soft shadow-[0_1px_0_rgba(51,36,26,0.25)] transition-colors duration-150 hover:border-paper-ink hover:text-paper-ink data-[active=true]:border-gold-deep data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold data-[active=true]:text-gold-ink disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
   const chipBtn =
-    'chip-paper rounded-[5px] border-paper-ink/20 px-2 py-[3px] text-[11px] font-bold [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-paper-ink';
+    'inline-flex items-center rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft [@media(pointer:coarse)]:min-h-11';
   const selectCls =
-    'rounded-[8px] border border-paper-ink/35 bg-paper-2 px-2 py-1.5 text-[12px] font-bold text-paper-ink cursor-pointer outline-none focus:border-gold-deep [&>option]:bg-paper-2';
+    'min-h-11 min-w-0 flex-1 cursor-pointer rounded-md border border-line-2 bg-bg px-2 py-1.5 text-[12px] font-semibold text-text outline-none transition-colors duration-[120ms] focus:border-gold md:min-h-8 [&>option]:bg-panel-2';
+  const toolBtn =
+    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[5px] px-1 py-1.5 text-[12px] font-semibold whitespace-nowrap text-muted transition-colors duration-[120ms] hover:text-text data-[active=true]:bg-gold data-[active=true]:text-gold-ink md:min-h-9';
 
   function pickBee(id: string) {
     onBrushChange({ ...brush, bee: id });
@@ -103,245 +87,217 @@
 </script>
 
 <section
-  bind:this={dockEl}
-  class="sticker-sheet fixed inset-x-0 bottom-0 z-[500] border-t-2 border-paper-ink/60 shadow-dock px-[18px] pt-2 pb-[max(9px,env(safe-area-inset-bottom))] max-md:px-3 max-md:pt-2.5 xl:[grid-area:palette] xl:static xl:z-auto xl:flex xl:h-full xl:min-h-0 xl:flex-col xl:overflow-hidden xl:border-t-0 xl:px-4 xl:shadow-none {!collapsed ? 'max-md:rounded-t-panel max-md:animate-sheet-in' : ''}"
+  class="panel-card relative flex min-w-0 flex-col gap-3 overflow-hidden p-4 [grid-area:palette] md:sticky md:top-[92px] md:h-[calc(100dvh-108px)] md:self-start xl:static xl:h-full xl:min-h-0"
   aria-label={t('tool.paletteAndTools')}
 >
-  <div class="mx-auto flex max-w-[1560px] flex-wrap items-center gap-x-2.5 gap-y-2">
-      <div class="relative hidden md:flex items-center gap-[7px] whitespace-nowrap pt-1 -rotate-1">
-        <span aria-hidden="true" class="tape-strip absolute -top-2 left-3 z-[1] h-[13px] w-[44px] -rotate-[5deg]"></span>
-        <span class="size-2 rounded-full border border-paper-ink/50 bg-gold"></span>
-        <span class="font-hand text-[21px] font-semibold leading-none text-paper-ink">{t('tool.hiveEditor')}</span>
-      </div>
+  <div class="flex items-baseline justify-between gap-2">
+    <span class="eyebrow">{t('tool.hiveEditor')}</span>
+    <span class="font-mono text-[11px] text-faint tabular-nums">{filtered.length} / {BEES.length}</span>
+  </div>
 
-      <div class="flex items-center gap-1 rounded-[8px] border border-paper-ink/35 bg-paper-2/70 p-0.5 shadow-[0_1px_0_rgba(51,36,26,0.25)]" role="group" aria-label={t('tool.tool')}>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-paper-ink-soft hover:text-paper-ink data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-7"
-          data-active={tool === 'brush'}
-          aria-pressed={tool === 'brush'}
-          onclick={() => onToolChange('brush')}
-          title={tr('Кисть: кликните по ячейке, чтобы поставить пчёлку', 'Brush: click a cell to place the selected bee')}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m14 4 6 6-8 8-6-6 8-8Z" /><path d="M6 12 3 21l9-3" />
-          </svg>
-          {t('tool.brush')}
-        </button>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-paper-ink-soft hover:text-paper-ink data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-7"
-          data-active={tool === 'select'}
-          aria-pressed={tool === 'select'}
-          onclick={() => onToolChange('select')}
-          title={tr('Выбор: кликните по ячейке, чтобы изменить подарок или мутацию', 'Select: click a cell to edit its gifted status or mutation')}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m5 3 14 9-6 1-3 6-5-16Z" />
-          </svg>
-          {t('tool.select')}
-        </button>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] font-bold text-paper-ink-soft hover:text-paper-ink data-[active=true]:bg-gold data-[active=true]:text-gold-ink min-h-11 md:min-h-7"
-          data-active={tool === 'erase'}
-          aria-pressed={tool === 'erase'}
-          onclick={() => onToolChange('erase')}
-          title={t('tool.eraserTitle')}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m7 20-4-4 10-10 6 6-8 8H7Z" /><path d="M11 8 17 14M9 20h12" />
-          </svg>
-          {t('tool.eraser')}
-        </button>
-      </div>
+  <div class="grid grid-cols-3 gap-1 rounded-md border border-line-2 bg-bg p-1" role="group" aria-label={t('tool.tool')}>
+    <button
+      type="button"
+      class={toolBtn}
+      data-active={tool === 'brush'}
+      aria-pressed={tool === 'brush'}
+      onclick={() => onToolChange('brush')}
+      title={tr('Кисть: кликните по ячейке, чтобы поставить пчёлку', 'Brush: click a cell to place the selected bee')}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m14 4 6 6-8 8-6-6 8-8Z" /><path d="M6 12 3 21l9-3" />
+      </svg>
+      {t('tool.brush')}
+    </button>
+    <button
+      type="button"
+      class={toolBtn}
+      data-active={tool === 'select'}
+      aria-pressed={tool === 'select'}
+      onclick={() => onToolChange('select')}
+      title={tr('Выбор: кликните по ячейке, чтобы изменить подарок или мутацию', 'Select: click a cell to edit its gifted status or mutation')}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m5 3 14 9-6 1-3 6-5-16Z" />
+      </svg>
+      {t('tool.select')}
+    </button>
+    <button
+      type="button"
+      class={toolBtn}
+      data-active={tool === 'erase'}
+      aria-pressed={tool === 'erase'}
+      onclick={() => onToolChange('erase')}
+      title={t('tool.eraserTitle')}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m7 20-4-4 10-10 6 6-8 8H7Z" /><path d="M11 8 17 14M9 20h12" />
+      </svg>
+      {t('tool.eraser')}
+    </button>
+  </div>
 
-      {#if brushBee}
-      <div class="inline-flex min-h-[34px] max-w-[210px] items-center gap-1.5 overflow-hidden rounded-[8px] border border-paper-ink/35 bg-paper-2/80 py-0.5 pr-2 pl-[3px] text-[12.5px] font-bold text-paper-ink shadow-[0_1px_0_rgba(51,36,26,0.25)]" title={t('tool.currentBrush')}>
-          <img src={BEE_ICON[brushBee.id]} alt="" class="bee-tile size-[27px] rounded-[6px] p-0.5 object-contain" />
-          <span class="truncate">{beeName(brushBee.id, i18n.lang)}</span>
+  <div class="flex items-stretch gap-2">
+    {#if brushBee}
+      <div class="inline-flex min-h-[34px] min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-md border border-line-2 bg-panel-2 py-0.5 pr-2 pl-[3px] text-[12.5px] font-semibold text-text" title={t('tool.currentBrush')}>
+        <img src={BEE_ICON[brushBee.id]} alt="" class="bee-tile size-[27px] flex-none rounded-md p-0.5 object-contain" />
+        <span class="truncate">{beeName(brushBee.id, i18n.lang)}</span>
         {#if brush.gifted}
-          <span class="flex-none -rotate-6" title={t('tool.brushGiftedTitle')}>
+          <span class="flex-none" title={t('tool.brushGiftedTitle')}>
             <svg class="size-3.5 text-gold" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
+              <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.6.9z" />
             </svg>
           </span>
         {/if}
       </div>
-      {/if}
-
-      <button
-        type="button"
-        class={btn}
-        data-active={brush.gifted}
-        aria-pressed={brush.gifted}
-        onclick={() => onBrushChange({ ...brush, gifted: !brush.gifted })}
-        title={tr('Ставить подарочных пчёл', 'Place gifted bees (some combos require them)')}
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
-        </svg>
-        {t('label.gifted')}
-      </button>
-
-      <label class="inline-flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft" title={t('tool.mutationGroup')}>
-        <span>{t('label.mutation')}</span>
-        <select
-          class={selectCls}
-          value={brush.mutation ?? ''}
-          onchange={(e) => onBrushChange({ ...brush, mutation: e.currentTarget.value || null })}
-        >
-          <option value="">{t('label.none')}</option>
-          {#each MUTATION_GROUPS as m (m.id)}
-            <option value={m.id}>{mutationName(m.id, i18n.lang)}</option>
-          {/each}
-        </select>
-      </label>
-
-      <button
-        type="button"
-        class="{btn} md:hidden"
-        onclick={() => (collapsed = !collapsed)}
-        aria-expanded={!collapsed}
-        title={collapsed ? tr('Развернуть палитру', 'Expand the palette') : tr('Свернуть палитру', 'Collapse the palette')}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d={collapsed ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} />
-        </svg>
-      </button>
-      <div class="relative ml-auto w-[210px] max-md:ml-0 max-md:w-full max-md:basis-full">
-        <svg class="text-paper-ink-soft pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input
-          class="w-full rounded-[8px] border border-paper-ink/35 bg-paper-2 pr-2.5 pl-8 py-1.5 text-[12.5px] text-paper-ink placeholder:text-paper-ink-soft/70 outline-none focus:border-gold-deep min-h-11 md:min-h-8"
-          type="search"
-          placeholder={t('tool.searchBeePlaceholder')}
-          bind:value={query}
-          aria-label={t('tool.searchBee')}
-        />
-      </div>
-      <div class="flex flex-wrap gap-[3px] rounded-[8px] border border-paper-ink/25 bg-paper-2/50 p-[3px] max-md:max-w-full max-md:flex-nowrap max-md:overflow-x-auto">
-        {#each rarityFilters as r (r.value)}
-          <button
-            type="button"
-            class={chipBtn}
-            data-active={rarity === r.value}
-            aria-pressed={rarity === r.value}
-            onclick={() => (rarity = r.value)}
-          >{r.label}</button>
-        {/each}
-      </div>
-      <button
-        type="button"
-        class="{btn} max-md:hidden"
-        onclick={() => (collapsed = !collapsed)}
-        aria-expanded={!collapsed}
-        title={collapsed ? tr('Развернуть палитру', 'Expand the palette') : tr('Свернуть палитру', 'Collapse the palette')}
-      >
-        {collapsed ? tr('Палитра', 'Palette') : tr('Свернуть', 'Collapse')}
-      </button>
+    {/if}
+    <button
+      type="button"
+      class="{btn} {brushBee ? '' : 'flex-1'}"
+      data-active={brush.gifted}
+      aria-pressed={brush.gifted}
+      onclick={() => onBrushChange({ ...brush, gifted: !brush.gifted })}
+      title={tr('Ставить подарочных пчёл', 'Place gifted bees (some combos require them)')}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
+      </svg>
+      {t('label.gifted')}
+    </button>
   </div>
 
-  {#if !collapsed}
-    <div class="mx-auto mt-1.5 max-w-[1560px] max-h-[44vh] overflow-y-auto pr-0.5 [@media(max-height:720px)]:max-h-[27vh] max-md:max-h-[60dvh] xl:mx-0 xl:mt-2 xl:w-full xl:min-h-0 xl:flex-1 xl:max-w-none xl:max-h-none">
-      {#if selected}
-        <div class="mb-[7px] flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-paper-ink/40 bg-paper-2/80 px-2.5 py-[7px] shadow-[0_1px_0_rgba(51,36,26,0.25)]" role="group" aria-label={t('tool.selectedCell')}>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-[6px] border border-gold-deep/50 bg-gold/30 px-1.5 py-px text-[11px] font-extrabold tabular-nums text-paper-ink">
-              {t('hive.slotLabel', { n: selected.idx + 1 })}
-            </span>
-            <span class="text-[12px] text-paper-ink-soft">{selectedHiveLabel}</span>
-            {#if selBee}
-              <img src={BEE_ICON[selBee.id]} alt="" class="bee-tile size-7 rounded-[6px] p-0.5 object-contain" />
-              <span class="text-[13px] font-extrabold text-paper-ink">{beeName(selBee.id, i18n.lang)}</span>
-              <span class="text-[11.5px] text-paper-ink-soft">({selBee.id})</span>
-            {:else}
-              <span class="text-[12.5px] font-bold text-paper-ink">{t('tool.emptyPickBee')}</span>
-            {/if}
-          </div>
-          {#if selectedCell}
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                class={btn}
-                data-active={selectedCell.gifted}
-                aria-pressed={selectedCell.gifted}
-                onclick={() => onSelectedCellChange((c) => (c ? { ...c, gifted: !c.gifted } : c))}
-                title={tr('Переключить подарочность выбранной пчёлы', 'Toggle gifted status of the selected bee')}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
-                </svg>
-                {t('label.gifted')}
-              </button>
-              <label class="inline-flex items-center gap-1.5 text-[12px] font-bold text-paper-ink-soft">
-                <span>{t('label.mutation')}</span>
-                <select
-                  class={selectCls}
-                  style:border-color={selMut}
-                  value={selectedCell.mutation ?? ''}
-                  onchange={(e) => onSelectedCellChange((c) => (c ? { ...c, mutation: e.currentTarget.value || null } : c))}
-                >
-                  <option value="">{t('label.none')}</option>
-                  {#each MUTATION_GROUPS as m (m.id)}
-                    <option value={m.id}>{mutationName(m.id, i18n.lang)}</option>
-                  {/each}
-                </select>
-              </label>
-              <button type="button" class={btn} onclick={onClearSelected}>{t('action.clear')}</button>
-            </div>
-          {/if}
-          <button
-            type="button"
-            class="grid place-items-center size-11 md:size-8 rounded-[8px] border border-paper-ink/35 bg-paper-2 text-paper-ink-soft hover:border-gold-deep hover:text-paper-ink"
-            onclick={onDeselect}
-            title={tr('Снять выделение', 'Deselect')}
-            aria-label={tr('Снять выделение', 'Deselect')}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </div>
-      {/if}
+  <label class="flex items-center gap-2 text-[12px] font-semibold text-muted" title={t('tool.mutationGroup')}>
+    <span class="flex-none">{t('label.mutation')}</span>
+    <select
+      class={selectCls}
+      value={brush.mutation ?? ''}
+      onchange={(e) => onBrushChange({ ...brush, mutation: e.currentTarget.value || null })}
+    >
+      <option value="">{t('label.none')}</option>
+      {#each MUTATION_GROUPS as m (m.id)}
+        <option value={m.id}>{mutationName(m.id, i18n.lang)}</option>
+      {/each}
+    </select>
+  </label>
 
-      <div
-        class="grid grid-cols-[repeat(auto-fill,minmax(66px,1fr))] gap-[3px] py-0.5 max-md:flex max-md:flex-nowrap max-md:gap-1 max-md:overflow-x-auto max-md:snap-x"
-        role="group"
-        aria-label={t('tool.searchBee')}
-      >
-        {#each filtered.map((b) => ({ b, active: brush.bee === b.id, name: beeName(b.id, i18n.lang) })) as item (item.b.id)}
+  <div class="relative">
+    <svg class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+    <input
+      class="min-h-11 w-full rounded-md border border-line-2 bg-bg py-2 pr-2.5 pl-8 text-[13px] text-text placeholder:text-faint transition-colors duration-[120ms] outline-none hover:border-line-strong focus:border-gold md:min-h-9"
+      type="search"
+      placeholder={t('tool.searchBeePlaceholder')}
+      bind:value={query}
+      aria-label={t('tool.searchBee')}
+    />
+  </div>
+
+  <div class="flex flex-wrap gap-1" role="group" aria-label={t('label.rarity')}>
+    {#each rarityFilters as r (r.value)}
+      <button
+        type="button"
+        class={chipBtn}
+        data-active={rarity === r.value}
+        aria-pressed={rarity === r.value}
+        onclick={() => (rarity = r.value)}
+      >{r.label}</button>
+    {/each}
+  </div>
+
+  {#if selected}
+    <div class="flex flex-col gap-2 rounded-md border border-line-2 bg-panel-2 p-2.5" role="group" aria-label={t('tool.selectedCell')}>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-md border border-gold/60 bg-gold/15 px-1.5 py-px font-mono text-[11px] font-semibold tabular-nums text-gold-soft">
+          {t('hive.slotLabel', { n: selected.idx + 1 })}
+        </span>
+        <span class="text-[12px] text-muted">{selectedHiveLabel}</span>
+        {#if selBee}
+          <img src={BEE_ICON[selBee.id]} alt="" class="bee-tile size-7 rounded-md p-0.5 object-contain" />
+          <span class="min-w-0 truncate text-[13px] font-semibold text-text">{beeName(selBee.id, i18n.lang)}</span>
+          <span class="text-[11.5px] text-faint">({selBee.id})</span>
+        {:else}
+          <span class="text-[12.5px] font-semibold text-text">{t('tool.emptyPickBee')}</span>
+        {/if}
+        <button
+          type="button"
+          class="ml-auto grid size-11 flex-none place-items-center rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text md:size-8"
+          onclick={onDeselect}
+          title={tr('Снять выделение', 'Deselect')}
+          aria-label={tr('Снять выделение', 'Deselect')}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      {#if selectedCell}
+        <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="relative flex min-w-0 flex-col items-center gap-0.5 rounded-[8px] border border-paper-ink/30 bg-paper-2 px-0 pt-1 pb-[3px] text-paper-ink-soft shadow-[0_1px_0_rgba(51,36,26,0.25)] transition-[color,border-color,background-color,transform,box-shadow] duration-150 hover:border-paper-ink/60 hover:text-paper-ink hover:animate-sticker-wiggle hover:sticker-ring data-[active=true]:border-gold-deep data-[active=true]:bg-gold/25 data-[active=true]:text-paper-ink data-[active=true]:sticker-ring min-h-11 max-md:flex-[0_0_64px] max-md:snap-start"
-            data-active={item.active}
-            aria-pressed={item.active}
-            onclick={() => pickBee(item.b.id)}
-            draggable="true"
-            ondragstart={(e) => handlePaletteDragStart(e, item.b.id)}
-            title="{item.name} ({item.b.id}) · {rarityLabel(item.b.rarity, i18n.lang)} · {item.b.giftedDesc}"
+            class={btn}
+            data-active={selectedCell.gifted}
+            aria-pressed={selectedCell.gifted}
+            onclick={() => onSelectedCellChange((c) => (c ? { ...c, gifted: !c.gifted } : c))}
+            title={tr('Переключить подарочность выбранной пчёлы', 'Toggle gifted status of the selected bee')}
           >
-            <img src={BEE_ICON[item.b.id]} alt={item.name} draggable="false" class="bee-tile size-[30px] rounded-[7px] p-0.5 object-contain pointer-events-none" />
-            <span class="w-full min-w-0 truncate text-[9.5px] font-bold leading-[1.15] tracking-[-0.03em] max-md:max-w-[60px]">{item.name}</span>
-            <span class="absolute right-1 top-1 size-[7px] rounded-full border border-ink/60" style:background={RARITY_COLOR[item.b.rarity]}></span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
+            </svg>
+            {t('label.gifted')}
           </button>
-        {/each}
-      </div>
-      {#if filtered.length === 0}
-        <div class="py-3 text-center text-[12.5px] text-paper-ink-soft">
-          {tr('Ничего не найдено. Измените запрос или фильтр редкости.', 'Nothing found. Try another query or reset the rarity filter.')}
+          <label class="flex min-w-0 flex-1 items-center gap-1.5 text-[12px] font-semibold text-muted">
+            <span class="flex-none">{t('label.mutation')}</span>
+            <select
+              class={selectCls}
+              style:border-color={selMut}
+              value={selectedCell.mutation ?? ''}
+              onchange={(e) => onSelectedCellChange((c) => (c ? { ...c, mutation: e.currentTarget.value || null } : c))}
+            >
+              <option value="">{t('label.none')}</option>
+              {#each MUTATION_GROUPS as m (m.id)}
+                <option value={m.id}>{mutationName(m.id, i18n.lang)}</option>
+              {/each}
+            </select>
+          </label>
+          <button type="button" class={btn} onclick={onClearSelected}>{t('action.clear')}</button>
         </div>
-      {/if}
-    </div>
-  {:else}
-    <div class="mx-auto mt-[5px] hidden max-w-[1560px] items-center gap-1.5 text-[12.5px] text-paper-ink-soft md:flex">
-      {#if brushBee}
-        <span>{t('tool.brush')}:</span>
-        <img src={BEE_ICON[brushBee.id]} alt="" class="bee-tile size-5 rounded-[4px] p-px object-contain" />
-        <b class="text-paper-ink">{beeName(brushBee.id, i18n.lang)}</b>
-        {#if brush.mutation}<span class="text-paper-ink-soft">· {mutationName(brush.mutation, i18n.lang)}</span>{/if}
-      {:else}
-        <span>{tr('Палитра свёрнута — разверните, чтобы выбрать пчёлку.', 'Palette is collapsed — expand it to pick a bee.')}</span>
       {/if}
     </div>
   {/if}
+
+  <div class="min-h-0 flex-1 overflow-y-auto pr-0.5 max-md:max-h-[320px]">
+    <div
+      class="grid grid-cols-3 gap-2 md:grid-cols-2"
+      role="group"
+      aria-label={t('tool.searchBee')}
+    >
+      {#each filtered.map((b) => ({ b, active: brush.bee === b.id, name: beeName(b.id, i18n.lang) })) as item (item.b.id)}
+        <button
+          type="button"
+          class="relative flex min-h-11 min-w-0 flex-col items-center gap-0.5 rounded-md border border-line bg-panel-2 px-1 pt-2 pb-1.5 text-muted transition-[color,border-color,background-color] duration-[120ms] hover:border-line-strong hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold/10 data-[active=true]:text-text"
+          data-active={item.active}
+          aria-pressed={item.active}
+          onclick={() => pickBee(item.b.id)}
+          draggable="true"
+          ondragstart={(e) => handlePaletteDragStart(e, item.b.id)}
+          title="{item.name} ({item.b.id}) · {rarityLabel(item.b.rarity, i18n.lang)} · {item.b.giftedDesc}"
+        >
+          <img src={BEE_ICON[item.b.id]} alt={item.name} draggable="false" class="bee-tile pointer-events-none size-[34px] rounded-md p-0.5 object-contain" />
+          <span class="w-full min-w-0 truncate text-[11px] font-semibold leading-[1.2]">{item.name}</span>
+          <span class="font-mono text-[8.5px] tracking-[0.1em] text-faint uppercase">{rarityLabel(item.b.rarity, i18n.lang)}</span>
+          <span class="absolute top-1.5 right-1.5 size-[7px] rounded-full border border-black/50" style:background={RARITY_COLOR[item.b.rarity]}></span>
+        </button>
+      {/each}
+    </div>
+    {#if filtered.length === 0}
+      <div class="py-3 text-center text-[12.5px] text-faint">
+        {tr('Ничего не найдено. Измените запрос или фильтр редкости.', 'Nothing found. Try another query or reset the rarity filter.')}
+      </div>
+    {/if}
+  </div>
+
+  <p class="border-t border-line pt-2.5 text-[10.5px] leading-relaxed text-faint">
+    <span class="mr-1 inline-block size-[9px] rounded-full border border-gold align-[-1px]"></span>{t('label.gifted')} ·
+    <span class="mx-0.5 inline-flex gap-[3px] align-[-1px]" aria-hidden="true"><i class="block size-[5px] rounded-full bg-text/80"></i><i class="block size-[5px] rounded-full bg-text/80"></i><i class="block size-[5px] rounded-full bg-text/80"></i></span>
+    {tr('мутация', 'mutation')}
+  </p>
 </section>

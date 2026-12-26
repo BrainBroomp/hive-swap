@@ -77,49 +77,43 @@
   const allGifted = $derived(filled > 0 && giftedCount === filled);
 
   const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-paper-ink/35 bg-paper-2/70 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-paper-ink-soft shadow-[0_1px_0_rgba(51,36,26,0.25)] transition-colors duration-150 hover:border-paper-ink hover:text-paper-ink disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
   const btnGold =
-    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-gold-deep bg-gold px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-gold-ink shadow-[0_1px_0_rgba(51,36,26,0.35)] transition-colors duration-150 hover:brightness-105 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-gold bg-gold px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-[120ms] hover:bg-gold-2 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
   const btnNatro =
-    'inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-marker-blue/60 bg-paper-2/70 px-2.5 py-1.5 text-[12px] font-bold leading-[1.2] whitespace-nowrap text-[#17667a] shadow-[0_1px_0_rgba(51,36,26,0.25)] transition-colors duration-150 hover:border-marker-blue hover:text-paper-ink';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text';
   const iconBtn =
-    'grid place-items-center size-11 md:size-8 rounded-[8px] border border-paper-ink/35 bg-paper-2/70 text-paper-ink-soft shadow-[0_1px_0_rgba(51,36,26,0.25)] transition-colors duration-150 hover:border-paper-ink hover:text-paper-ink disabled:opacity-35';
+    'grid place-items-center size-11 md:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-35';
 </script>
 
 <section
-  class="kraft-card relative min-w-0 scroll-mt-[86px] p-3 pb-3 {accent === 'current' ? '-rotate-[0.4deg] xl:[grid-area:current]' : 'rotate-[0.4deg] xl:[grid-area:target]'}"
+  class="panel-card relative flex min-w-0 scroll-mt-[86px] flex-col p-4 xl:h-full xl:min-h-0 {accent === 'current' ? '[grid-area:current]' : '[grid-area:target]'}"
   id="{id}-hive-card"
   aria-label={title}
 >
-  <span
-    aria-hidden="true"
-    class="tape-strip absolute -top-3 left-7 z-[6] h-[26px] w-[104px] -rotate-[38deg] {accent === 'current' ? '' : 'tape-strip-pink'}"
-  ></span>
-  <span
-    aria-hidden="true"
-    class="tape-strip tape-strip-blue absolute -top-3 right-7 z-[6] h-[26px] w-[104px] rotate-[36deg] {accent === 'current' ? '' : 'tape-strip-pink'}"
-  ></span>
+  
+  
 
   <header class="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
     <div class="min-w-0">
-      <div class="eyebrow -rotate-1">{eyebrow}</div>
-      <h2 class="font-hand text-[32px] leading-[0.95] mt-[2px] mb-[3px] text-paper-ink -rotate-[0.5deg]">{title}</h2>
-      <div class="flex flex-wrap items-center gap-[7px] text-[12.5px] font-semibold tabular-nums text-paper-ink-soft">
+      <div class="eyebrow">{eyebrow}</div>
+      <h2 class="mt-1 text-[16px] leading-tight font-semibold text-text">{title}</h2>
+      <div class="mt-1 flex flex-wrap items-center gap-x-[7px] gap-y-0.5 font-mono text-[11px] tabular-nums text-faint">
         <span>{formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang])}</span>
         <span class="opacity-50">·</span>
         <span>{formatCount(i18n.lang, filled, PLURAL_FORMS.bees[i18n.lang])}</span>
         {#if giftedCount > 0}
           <span class="opacity-50">·</span>
-          <span class="font-extrabold text-[#8a5a00]">
+          <span class="font-extrabold text-gold">
             {formatCount(i18n.lang, giftedCount, PLURAL_FORMS.gifted[i18n.lang])}
           </span>
         {/if}
         {#if allGifted}
           <span class="opacity-50">·</span>
-          <span class="font-extrabold text-[#8a5a00]">{t('hive.allGifted')}</span>
+          <span class="font-extrabold text-gold">{t('hive.allGifted')}</span>
         {/if}
         <span class="opacity-50">·</span>
-        <span class={activeCombos.length ? 'font-extrabold text-[#8a5a00]' : ''}>
+        <span class={activeCombos.length ? 'font-extrabold text-gold' : ''}>
           {formatCount(i18n.lang, activeCombos.length, PLURAL_FORMS.combos[i18n.lang])}
         </span>
       </div>
@@ -197,7 +191,7 @@
       </button>
       <button
         type="button"
-        class="{iconBtn} hover:border-marker-red/60 hover:text-marker-red"
+        class="{iconBtn} hover:border-danger/60 hover:text-danger"
         onclick={onClearAll}
         title={t('hive.clear')}
         aria-label={t('hive.clear')}
@@ -209,7 +203,7 @@
     </div>
   </header>
 
-  <div class="mt-2.5">
+  <div class="mt-2 flex min-h-0 flex-1 flex-col justify-center xl:overflow-hidden">
     <HiveBoard
       {cells}
       {size}
@@ -229,21 +223,21 @@
     />
   </div>
 
-  <footer class="mt-2 border-t border-paper-ink/20 pt-2 flex flex-col gap-1.5">
+  <footer class="mt-2 flex flex-col gap-1.5 border-t border-line pt-2">
     {#if activeCombos.length === 0}
-      <div class="flex items-center gap-2 text-[12.5px] text-paper-ink-soft">
-        <span class="size-2 rounded-full border border-paper-ink/40 bg-paper-2/70"></span>
+      <div class="flex items-center gap-2 text-[12.5px] text-muted">
+        <span class="size-2 rounded-full border border-line bg-panel-2/70"></span>
         {t('hive.noActiveCombos')}
       </div>
     {:else}
-      <div class="font-hand text-[17px] font-semibold leading-none text-paper-ink-soft tabular-nums">
+      <div class="eyebrow">
         {tr(`Активные комбо · ${activeCombos.length}`, `Active combos · ${activeCombos.length}`)}
       </div>
       <div class="flex flex-wrap gap-1.5">
         {#each activeCombos as c (c.code)}
           <button
             type="button"
-            class="inline-flex items-center gap-1 rounded-[7px] border border-paper-ink/35 bg-paper-2/80 px-1.5 py-0.5 text-[11.5px] font-bold text-paper-ink shadow-[0_1px_0_rgba(51,36,26,0.25)] hover:border-marker-pink/70 min-h-11 md:min-h-6"
+            class="inline-flex items-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:min-h-6"
             onclick={() => onOpenCombo(c.code)}
             title="{c.combo.name} ({c.code}) — {c.combo.effect.join('; ')}"
           >
@@ -256,7 +250,7 @@
     {#if onShowPossibleCombos}
       <button
         type="button"
-        class="inline-flex items-center justify-center gap-1.5 self-start rounded-[8px] border border-paper-ink/40 bg-paper-2/70 px-2.5 py-1.5 text-[12px] font-bold text-paper-ink shadow-[0_1px_0_rgba(51,36,26,0.25)] hover:border-gold-deep min-h-11 md:min-h-8 disabled:opacity-40"
+        class="inline-flex items-center justify-center gap-1.5 self-start rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:min-h-8 disabled:opacity-40"
         onclick={onShowPossibleCombos}
         disabled={filled === 0}
         title={filled === 0
@@ -270,7 +264,7 @@
           <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" /><path d="M4 7.5 12 12l8-4.5M12 12v9" />
         </svg>
         {t('hive.combosFromMyBees')}
-        <span class="rounded-full border border-gold-deep/60 bg-gold px-1.5 text-[11px] font-extrabold tabular-nums text-gold-ink">{possibleCombosCount}</span>
+        <span class="rounded-md bg-gold px-1.5 font-mono text-[11px] font-semibold tabular-nums text-gold-ink">{possibleCombosCount}</span>
       </button>
     {/if}
   </footer>
