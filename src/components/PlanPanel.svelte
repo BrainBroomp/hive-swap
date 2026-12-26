@@ -559,14 +559,14 @@
 
     {#if stepsCount > 0}
       <div
-        class="rounded-card border-line bg-input flex flex-col gap-[7px] border px-2.5 pt-2 pb-[11px]"
+        class="rounded-card border-line bg-input flex flex-col gap-[7px] border px-1.5 pt-1.5 pb-2"
       >
-        <div class="pointer-events-none mx-auto w-full max-w-[322px]">
+        <div class="pointer-events-none mx-auto w-full">
           <HiveBoard
             cells={playerCells}
             {size}
             combos={playerCombos}
-            maxScale={0.62}
+            maxScale={0.85}
             showNumbers
             highlight={lastSwap ? [lastSwap.a, lastSwap.b] : []}
             ariaLabel={tr(

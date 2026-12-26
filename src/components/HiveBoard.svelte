@@ -241,7 +241,7 @@
 
 <div
   bind:this={wrapEl}
-  class="relative w-full overflow-hidden rounded-card px-0.5 pt-3 pb-2"
+  class="relative w-full overflow-hidden rounded-card px-0.5 pt-2 pb-1"
   style="height: {baseH * fit.scale}px"
 >
   <div
@@ -303,13 +303,13 @@
       >
         <span
           aria-hidden="true"
-          class="hex-clip absolute inset-[3px] {s.isEmpty
+          class="hex-clip absolute inset-[2px] {s.isEmpty
             ? '[background:linear-gradient(150deg,var(--color-frame-empty-a),var(--color-frame-empty-b)_48%,var(--color-frame-empty-c))]'
             : '[background:linear-gradient(150deg,var(--color-frame-a),var(--color-frame-b)_42%,var(--color-frame-c))]'}"
         ></span>
         <span
           class="hex-clip absolute flex items-center justify-center overflow-hidden transition-transform duration-150 group-hover:scale-[1.03]
-            {s.combo && !s.hintRole && !s.isSelected && !s.isHl ? 'inset-[8.5px]' : 'inset-[7.5px]'}
+            {s.combo && !s.hintRole && !s.isSelected && !s.isHl ? 'inset-[7.5px]' : 'inset-[6.5px]'}
             {s.hintRole
               ? '[box-shadow:inset_0_0_0_3.5px_var(--hc),inset_0_0_0_6.5px_var(--color-paper-2),inset_0_0_22px_var(--hc)]'
               : s.isSelected
@@ -330,7 +330,7 @@
         >
           {#if showNumbers}
             <span
-              class="pointer-events-none absolute left-[12%] top-[11%] z-[3] -rotate-2 rounded-[5px] border border-paper-ink/25 bg-paper-2/95 px-1 text-[11px] font-extrabold leading-[15px] tabular-nums text-paper-ink shadow-[0_1px_2px_rgba(43,29,18,0.35)]"
+              class="pointer-events-none absolute left-[12%] top-[11%] z-[3] -rotate-2 rounded-[4px] border border-paper-ink/15 bg-paper-2/75 px-[3px] text-[10px] font-bold leading-[13px] tabular-nums text-paper-ink-soft"
             >
               {s.idx + 1}
             </span>
