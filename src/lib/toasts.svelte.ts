@@ -13,7 +13,8 @@ export function dismissToast(id: number): void {
   if (i !== -1) toasts.splice(i, 1);
 }
 
-export function pushToast(msg: string, kind: Toast['kind'] = 'info', sticky = false): number {
+export function pushToast(msg: string, kind: Toast['kind'] | 'ok' = 'info', sticky = false): number {
+  const normalized: Toast['kind'] = kind === 'ok' ? 'info' : kind;
   const id = ++seq;
   while (toasts.length >= 3) {
     const idx = toasts.findIndex((x) => x.kind !== 'error');
@@ -21,9 +22,9 @@ export function pushToast(msg: string, kind: Toast['kind'] = 'info', sticky = fa
     toasts.splice(idx, 1);
   }
   if (toasts.length >= 3) toasts.splice(0, toasts.length - 2);
-  toasts.push({ id, msg, kind });
+  toasts.push({ id, msg, kind: normalized });
   if (!sticky) {
-    setTimeout(() => dismissToast(id), kind === 'error' ? 8000 : 4600);
+    setTimeout(() => dismissToast(id), normalized === 'error' ? 8000 : 4600);
   }
   return id;
 }
