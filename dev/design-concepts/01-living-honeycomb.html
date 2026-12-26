@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HiveSwap — Concept 01 · Living Honeycomb</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#160b03; --bg2:#201004; --panel:#2a1807; --panel2:#351f0a; --panel3:#40260d;
+  --ink:#fff3d6; --muted:#d9b77e; --faint:#a9855a;
+  --honey:#ffb31e; --honey2:#ffcd4d; --amber:#e67e17; --deep:#8a4b0f; --cream:#ffe9b0;
+  --red:#ff6a4a; --blue:#5ec2ff; --violet:#9d7bff; --teal:#3fe0c0;
+  --line:rgba(255,205,77,.22); --line2:rgba(255,243,214,.10);
+  --hexclip:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);
+  --shadow:dropshadow;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);
+  background:
+    radial-gradient(1100px 620px at 18% -8%,#5a2e06 0%,transparent 55%),
+    radial-gradient(900px 700px at 105% 12%,#4a2404 0%,transparent 55%),
+    radial-gradient(800px 800px at 55% 115%,#3d1e03 0%,transparent 60%),
+    linear-gradient(160deg,#1d0e03,#120802 55%,#1a0d02);
+  min-height:100vh; overflow-x:hidden;
+}
+/* caustic light + grain */
+.caustic{position:fixed;inset:-40%;z-index:0;pointer-events:none;opacity:.55;mix-blend-mode:screen;
+  background:
+   radial-gradient(circle at 20% 30%,rgba(255,190,60,.20) 0 90px,transparent 170px),
+   radial-gradient(circle at 75% 20%,rgba(255,150,30,.16) 0 120px,transparent 220px),
+   radial-gradient(circle at 55% 75%,rgba(255,220,130,.13) 0 100px,transparent 200px),
+   radial-gradient(circle at 30% 80%,rgba(255,170,40,.12) 0 80px,transparent 160px);
+  background-size:520px 520px,640px 640px,470px 470px,560px 560px;
+  animation:causticDrift 16s ease-in-out infinite alternate}
+@keyframes causticDrift{from{background-position:0 0,80px 40px,0 90px,120px 0}to{background-position:90px 60px,-40px 110px,130px -30px,-60px 80px}}
+.grain{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.9'/%3E%3C/svg%3E")}
+/* drifting glow orbs */
+.orb{position:fixed;border-radius:50%;z-index:0;pointer-events:none;filter:blur(2px);
+  background:radial-gradient(circle,rgba(255,214,110,.95) 0%,rgba(255,170,40,.45) 38%,transparent 70%);
+  animation:orbDrift 18s ease-in-out infinite alternate}
+.orb.o1{width:18px;height:18px;left:8%;top:22%}.orb.o2{width:11px;height:11px;left:88%;top:18%;animation-duration:22s;animation-delay:-6s}
+.orb.o3{width:14px;height:14px;left:72%;top:68%;animation-duration:26s;animation-delay:-12s}
+.orb.o4{width:8px;height:8px;left:18%;top:76%;animation-duration:15s;animation-delay:-4s}
+.orb.o5{width:22px;height:22px;left:46%;top:8%;opacity:.55;animation-duration:30s;animation-delay:-18s}
+@keyframes orbDrift{from{transform:translate(0,0)}to{transform:translate(70px,-46px)}}
+.wrap{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:22px 22px 40px}
+/* ---------- header ---------- */
+header.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 18px;border:1px solid var(--line);
+  border-radius:22px;background:linear-gradient(145deg,rgba(62,36,9,.92),rgba(34,19,5,.94));
+  box-shadow:inset 0 1px 0 rgba(255,230,160,.18),inset 0 -14px 28px rgba(0,0,0,.35),0 18px 40px rgba(0,0,0,.45);position:relative;overflow:hidden}
+header.top::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,220,140,.10) 45%,transparent 60%);transform:translateX(-120%);animation:sheenHeader 7s ease-in-out infinite;pointer-events:none}
+@keyframes sheenHeader{0%,72%{transform:translateX(-120%)}88%,100%{transform:translateX(120%)}}
+.logohex{width:52px;height:46px;flex:0 0 auto;filter:drop-shadow(0 6px 12px rgba(255,170,30,.45))}
+.wordmark{line-height:1}
+.wordmark b{font-family:"Fraunces",Georgia,serif;font-weight:900;font-size:27px;letter-spacing:.2px;color:var(--cream)}
+.wordmark b span{color:var(--honey)}
+.eyebrow{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--honey2);margin-top:5px}
+.concept-pill{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.live{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.14em;color:#2a1600;background:linear-gradient(180deg,var(--honey2),var(--honey));
+  padding:6px 11px;border-radius:999px;font-weight:800;display:flex;gap:7px;align-items:center}
+.live i{width:7px;height:7px;border-radius:50%;background:#7a3c00;display:block;animation:blink 1.8s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.btn{font:inherit;font-weight:700;font-size:13px;color:var(--ink);background:linear-gradient(180deg,#4a2c0e,#33200b);
+  border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;position:relative;overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255,230,160,.22),0 6px 14px rgba(0,0,0,.35);transition:transform .18s,border-color .18s}
+.btn:hover{transform:translateY(-2px);border-color:rgba(255,205,77,.6)}
+.btn.primary{background:linear-gradient(180deg,#ffd970,#ffab1a 55%,#f08c0e);color:#341b00;border-color:#ffe1a0;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(150,70,0,.45),0 10px 22px rgba(255,160,20,.35)}
+.btn.primary::after{content:"";position:absolute;left:22px;bottom:-3px;width:9px;height:12px;border-radius:50% 50% 60% 60%/40% 40% 70% 70%;
+  background:linear-gradient(180deg,#ffcf5e,#f59a12);animation:dripTip 3.4s ease-in-out infinite;transform-origin:top center}
+@keyframes dripTip{0%,55%{transform:scaleY(.35);opacity:.7}75%{transform:scaleY(1.15);opacity:1}92%,100%{transform:scaleY(.3) translateY(7px);opacity:0}}
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 368px;gap:18px;margin-top:18px;align-items:start}
+@media(max-width:980px){.layout{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:24px;position:relative;overflow:hidden;
+  background:linear-gradient(160deg,rgba(58,34,10,.96),rgba(30,17,4,.97) 60%,rgba(42,22,6,.96));
+  box-shadow:inset 0 1px 0 rgba(255,230,160,.16),inset 0 -18px 34px rgba(0,0,0,.38),0 22px 44px rgba(0,0,0,.45)}
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background:radial-gradient(420px 180px at 20% 0%,rgba(255,195,80,.14),transparent 70%),radial-gradient(380px 200px at 95% 100%,rgba(255,150,30,.10),transparent 70%)}
+.card>*{position:relative}
+.card-pad{padding:20px 22px}
+h2{font-family:"Fraunces",Georgia,serif;font-size:23px;margin:0;color:var(--cream);font-weight:900}
+h2 .thin{font-family:"Outfit",sans-serif;font-weight:600;font-size:13px;color:var(--muted);letter-spacing:.02em;margin-left:8px}
+.kicker{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--honey2)}
+.sub{color:var(--muted);font-size:13.5px;margin:6px 0 0;line-height:1.5}
+.board-head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.tabs{margin-left:auto;display:flex;background:rgba(0,0,0,.35);border:1px solid var(--line2);border-radius:999px;padding:4px}
+.tabs button{font:inherit;font-weight:700;font-size:12.5px;border:0;background:transparent;color:var(--muted);padding:7px 16px;border-radius:999px;cursor:pointer}
+.tabs button.on{background:linear-gradient(180deg,var(--honey2),var(--honey));color:#341b00;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:7px}
+.sw{width:14px;height:14px;clip-path:var(--hexclip);background:linear-gradient(145deg,var(--honey2),var(--amber));display:inline-block}
+.sw.ring{background:transparent;border:0;box-shadow:inset 0 0 0 2px var(--goldring,#ffd970);background:rgba(255,205,77,.25);border-radius:3px;width:13px;height:13px}
+.mdot{display:inline-flex;gap:3px}.mdot i{width:7px;height:7px;border-radius:50%;display:block}
+/* ---------- board ---------- */
+.board-shell{margin:16px 22px 0;border-radius:20px;border:1px solid rgba(255,205,77,.16);
+  background:radial-gradient(560px 380px at 50% 30%,rgba(122,66,10,.55),rgba(20,10,2,.65) 75%),linear-gradient(180deg,#2e1a05,#1c0f02);
+  box-shadow:inset 0 2px 0 rgba(255,230,160,.10),inset 0 24px 44px rgba(0,0,0,.45);overflow:visible}
+.board-scale-wrap{position:relative;margin:0 auto}
+.board{position:relative;width:440px;height:432px;transform-origin:top left}
+.hex{position:absolute;width:110px;height:96px;clip-path:var(--hexclip);cursor:pointer;
+  background:linear-gradient(150deg,#6b3d0c,#3a2005 70%);
+  filter:drop-shadow(0 7px 9px rgba(0,0,0,.55));
+  animation:breathe 4.8s ease-in-out infinite;animation-delay:var(--d,0s);
+  transition:transform .22s ease,filter .22s ease}
+@keyframes breathe{0%,100%{transform:scale(1) translateY(0);filter:drop-shadow(0 7px 9px rgba(0,0,0,.55)) brightness(1)}
+  50%{transform:scale(1.035) translateY(-2px);filter:drop-shadow(0 10px 13px rgba(0,0,0,.5)) brightness(1.10)}}
+.hex:hover{animation-play-state:paused;transform:scale(1.07) translateY(-5px)!important;z-index:6;
+  filter:drop-shadow(0 16px 18px rgba(0,0,0,.55)) brightness(1.14)}
+.hex-inner{position:absolute;inset:4px;clip-path:var(--hexclip);overflow:hidden;
+  background:
+   radial-gradient(circle at 32% 18%,rgba(255,255,255,.38),transparent 42%),
+   repeating-radial-gradient(circle at 30% 22%,rgba(255,255,255,.07) 0 2px,transparent 2px 8px),
+   radial-gradient(120% 120% at 50% 0%,var(--wax2),var(--wax) 52%,var(--waxdeep));
+  box-shadow:inset 0 3px 5px rgba(255,255,255,.5),inset 0 -10px 16px rgba(60,25,0,.55),inset 0 0 0 2px rgba(255,255,255,.10)}
+.hex-inner::after{content:"";position:absolute;inset:0;background:radial-gradient(90% 60% at 50% 108%,rgba(0,0,0,.38),transparent 60%)}
+.tone-gold{--wax:#e8a81c;--wax2:#ffd970;--waxdeep:#9a5b08}
+.tone-amber{--wax:#d97c16;--wax2:#ffbe55;--waxdeep:#7e4205}
+.tone-red{--wax:#c94f2e;--wax2:#ff8a5e;--waxdeep:#6e2310}
+.tone-blue{--wax:#3d7fb8;--wax2:#8fd0ff;--waxdeep:#1d4a70}
+.tone-cream{--wax:#d9b96f;--wax2:#ffedbe;--waxdeep:#96702e}
+.tone-violet{--wax:#6f52c9;--wax2:#b79dff;--waxdeep:#3a2670}
+.bee-svg{position:absolute;left:50%;top:48%;width:66px;height:50px;transform:translate(-50%,-58%);z-index:2;
+  filter:drop-shadow(0 3px 3px rgba(60,25,0,.45))}
+.hex .name{position:absolute;left:0;right:0;bottom:17px;text-align:center;z-index:3;font-weight:800;font-size:12.5px;letter-spacing:.02em;
+  color:#fff7df;text-shadow:0 1px 3px rgba(60,25,0,.75),0 0 8px rgba(0,0,0,.25)}
+.lvl{position:absolute;right:17px;bottom:13px;z-index:3;font-family:"JetBrains Mono",monospace;font-weight:800;font-size:11px;color:var(--cream);
+  background:rgba(30,15,0,.62);border:1px solid rgba(255,225,160,.35);padding:2px 7px;border-radius:999px}
+.slotno{position:absolute;left:16px;bottom:13px;z-index:3;font-family:"JetBrains Mono",monospace;font-size:10px;color:rgba(255,243,214,.75)}
+.muts{position:absolute;left:0;right:0;bottom:34px;z-index:3;display:flex;justify-content:center;gap:4px}
+.muts i{width:8px;height:8px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);box-shadow:0 0 6px rgba(0,0,0,.4)}
+.gift-ring{position:absolute;inset:5px;clip-path:var(--hexclip);z-index:1;
+  background:conic-gradient(from 210deg,#ffe89a,#ffb31e,#fff3c4,#e67e17,#ffd970,#ffe89a);
+  animation:giftShimmer 3.2s linear infinite}
+@keyframes giftShimmer{to{filter:hue-rotate(18deg) brightness(1.12)}}
+.hex.is-gifted .hex-inner{inset:9px}
+.gift-star{position:absolute;top:9px;right:22px;z-index:4;color:#ffe89a;font-size:15px;text-shadow:0 0 8px rgba(255,180,20,.9);animation:starPulse 2.2s ease-in-out infinite}
+@keyframes starPulse{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.3) rotate(14deg)}}
+.hint-badge{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;font-family:"JetBrains Mono",monospace;font-weight:800;font-size:11px;
+  padding:3px 9px;border-radius:999px;color:#2c1500;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.hint-a .hint-badge{background:linear-gradient(180deg,#ffe89a,#ffb31e)}
+.hint-b .hint-badge{background:linear-gradient(180deg,#ffb09a,#ff7a55);color:#3d0d00}
+.hex.hint-a,.hex.hint-b{animation:hintPulse 1.7s ease-in-out infinite;z-index:4}
+@keyframes hintPulse{0%,100%{filter:drop-shadow(0 7px 9px rgba(0,0,0,.55)) brightness(1.08)}50%{filter:drop-shadow(0 0 16px rgba(255,190,60,.95)) brightness(1.28)}}
+.hex.hint-b{animation-name:hintPulseB}
+@keyframes hintPulseB{0%,100%{filter:drop-shadow(0 7px 9px rgba(0,0,0,.55)) brightness(1.08)}50%{filter:drop-shadow(0 0 16px rgba(255,122,85,.95)) brightness(1.28)}}
+.hex.swap-focus{animation:swapFocus .9s ease-in-out infinite;z-index:7}
+@keyframes swapFocus{0%,100%{filter:drop-shadow(0 0 4px rgba(255,220,130,.8)) brightness(1.18)}50%{filter:drop-shadow(0 0 22px rgba(255,190,40,1)) brightness(1.42)}}
+.hex.combo-on{animation:comboGlow 1.2s ease-in-out infinite;z-index:5}
+@keyframes comboGlow{0%,100%{filter:drop-shadow(0 0 8px rgba(255,200,60,.9)) brightness(1.2)}50%{filter:drop-shadow(0 0 20px rgba(255,170,20,1)) brightness(1.45)}}
+.hex .sheen{position:absolute;top:-30%;bottom:-30%;left:-30%;width:45%;z-index:4;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,246,200,.55),transparent);transform:translateX(-160%) rotate(8deg)}
+.hex:hover .sheen{transform:translateX(420%) rotate(8deg);transition:transform .65s ease}
+.hex.empty .hex-inner{background:radial-gradient(circle at 35% 20%,rgba(255,255,255,.2),transparent 45%),radial-gradient(120% 120% at 50% 0%,#5a3a16,#3a2208 60%,#241305)}
+.plus{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;color:rgba(255,233,176,.55);z-index:2;font-weight:300}
+/* drips falling from board edge */
+.drip{position:absolute;top:0;width:11px;z-index:3;pointer-events:none;transform-origin:top center}
+.drip .stem{display:block;width:100%;border-radius:0 0 60% 60%/0 0 90% 90%;
+  background:linear-gradient(180deg,#ffcf5e,#f59a12 70%,#e67e17);box-shadow:0 0 8px rgba(255,170,30,.55);
+  animation:dripGrow 4.6s ease-in infinite;transform-origin:top center}
+@keyframes dripGrow{0%{height:4px;opacity:0}18%{opacity:1}55%{height:var(--len,44px);transform:scaleX(.8)}72%{height:calc(var(--len,44px) + 8px);transform:scaleX(.62)}88%{height:14px;opacity:1;transform:scaleX(1.5) translateY(4px)}100%{height:4px;opacity:0;transform:scaleX(1)}}
+.drip .fall{position:absolute;left:50%;top:var(--len,44px);width:10px;height:13px;margin-left:-5px;border-radius:50% 50% 62% 62%/38% 38% 72% 72%;
+  background:linear-gradient(180deg,#ffd970,#ef9410);opacity:0;animation:dripFall 4.6s ease-in infinite}
+@keyframes dripFall{0%,70%{transform:translateY(0) scaleY(.7);opacity:0}76%{opacity:1}92%{transform:translateY(52px) scaleY(1.25);opacity:1}100%{transform:translateY(74px) scaleY(1.4);opacity:0}}
+.board-foot{margin:12px 22px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--faint);font-size:12.5px}
+.board-foot .spacer{flex:1}
+.mini-stat{border:1px solid var(--line2);background:rgba(0,0,0,.3);border-radius:999px;padding:6px 13px;color:var(--muted)}
+.mini-stat b{color:var(--honey2);font-family:"JetBrains Mono",monospace}
+/* ---------- palette dock ---------- */
+.dock{margin-top:18px}
+.dock-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.chip{display:flex;align-items:center;gap:9px;padding:7px 13px 7px 7px;border-radius:16px;cursor:pointer;font:inherit;color:var(--ink);
+  background:linear-gradient(165deg,#4a2c0e,#2c1a06);border:1px solid var(--line2);position:relative;overflow:hidden;text-align:left;
+  box-shadow:inset 0 1px 0 rgba(255,230,160,.15),0 7px 15px rgba(0,0,0,.35);transition:transform .18s,border-color .18s}
+.chip:hover{transform:translateY(-4px);border-color:rgba(255,205,77,.55)}
+.chip.sel{border-color:var(--honey2);box-shadow:0 0 0 2px rgba(255,190,40,.45),0 12px 20px rgba(0,0,0,.4)}
+.chip .minihex{width:46px;height:40px;clip-path:var(--hexclip);flex:0 0 auto;display:grid;place-items:center;
+  background:radial-gradient(circle at 32% 18%,rgba(255,255,255,.4),transparent 45%),radial-gradient(120% 120% at 50% 0%,var(--wax2),var(--wax) 55%,var(--waxdeep));
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.5),inset 0 -6px 9px rgba(60,25,0,.5)}
+.chip .minihex svg{width:34px;height:26px}
+.chip b{font-size:13.5px;display:block;line-height:1.15}
+.chip small{color:var(--faint);font-size:11px;font-family:"JetBrains Mono",monospace}
+.chip .cnt{margin-left:auto;font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--honey2);background:rgba(0,0,0,.4);padding:3px 8px;border-radius:999px;border:1px solid var(--line2)}
+.chip::after{content:"";position:absolute;top:-40%;bottom:-40%;left:-25%;width:38%;background:linear-gradient(100deg,transparent,rgba(255,246,200,.4),transparent);transform:translateX(-180%) rotate(8deg)}
+.chip:hover::after{transform:translateX(420%) rotate(8deg);transition:transform .55s ease}
+.tools{margin-top:16px;border-top:1px dashed rgba(255,205,77,.25);padding-top:14px;display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.tools .tlabel{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.18em;color:var(--honey2);text-transform:uppercase;margin-right:4px}
+.tool{font:inherit;font-weight:700;font-size:12.5px;color:var(--muted);background:rgba(0,0,0,.32);border:1px solid var(--line2);
+  border-radius:999px;padding:8px 14px;cursor:pointer;display:flex;gap:7px;align-items:center;transition:all .18s}
+.tool:hover{color:var(--ink);transform:translateY(-2px);border-color:rgba(255,205,77,.5)}
+.tool.on{color:#341b00;background:linear-gradient(180deg,var(--honey2),var(--honey));border-color:#ffe1a0}
+.tool .ic{font-size:14px;line-height:1}
+.sel-note{font-size:12px;color:var(--faint);margin-top:10px}
+.sel-note b{color:var(--honey2)}
+/* ---------- aside cards ---------- */
+aside{display:grid;gap:18px}
+.steps{display:grid;gap:11px;margin-top:15px}
+.step{border:1px solid var(--line2);border-radius:18px;padding:13px 15px;background:linear-gradient(160deg,rgba(255,205,77,.07),rgba(0,0,0,.28));
+  cursor:pointer;transition:transform .18s,border-color .18s;position:relative;overflow:hidden}
+.step:hover{transform:translateY(-3px);border-color:rgba(255,205,77,.55)}
+.step.active{border-color:var(--honey2);box-shadow:0 0 0 2px rgba(255,190,40,.35),inset 0 0 24px rgba(255,170,30,.10)}
+.step .snum{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.2em;color:var(--honey2)}
+.step .srow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.tag{display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:13px;background:rgba(0,0,0,.4);border:1px solid var(--line2);padding:6px 11px;border-radius:999px}
+.tag i{width:9px;height:9px;clip-path:var(--hexclip);display:block}
+.step .why{color:var(--muted);font-size:12.5px;margin-top:9px;line-height:1.5}
+.step .why b{color:var(--cream)}
+.swaparrow{flex:0 0 auto}
+.flowline{stroke-dasharray:6 6;animation:dashFlow 1.1s linear infinite}
+@keyframes dashFlow{to{stroke-dashoffset:-24}}
+.plan-foot{display:flex;gap:9px;margin-top:15px}
+.plan-foot .btn{flex:1;text-align:center}
+.combo-shape{display:block;margin:14px auto 4px;width:min(280px,100%)}
+.flowstroke{stroke-dasharray:10 7;animation:dashFlow 1.4s linear infinite}
+.combo-meta{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.combo-meta span{font-size:12px;font-weight:700;border:1px solid var(--line2);background:rgba(0,0,0,.35);padding:6px 11px;border-radius:999px;color:var(--muted)}
+.combo-meta span b{color:var(--cream)}
+.code{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--faint);letter-spacing:.14em;text-align:center;margin-top:10px}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center}
+.stat{border:1px solid var(--line2);border-radius:16px;padding:13px 6px;background:rgba(0,0,0,.3)}
+.stat b{font-family:"Fraunces",Georgia,serif;font-size:23px;color:var(--honey2);display:block}
+.stat small{color:var(--faint);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-family:"JetBrains Mono",monospace}
+footer.note{margin-top:20px;color:var(--faint);font-size:12.5px;text-align:center}
+footer.note b{color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="caustic"></div>
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="orb o4"></div><div class="orb o5"></div>
+<div class="grain"></div>
+<div class="wrap">
+
+  <header class="top">
+    <svg class="logohex" viewBox="0 0 64 56" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd970"/><stop offset="1" stop-color="#e67e17"/></linearGradient></defs>
+      <polygon points="16,2 48,2 62,28 48,54 16,54 2,28" fill="url(#lg)"/><polygon points="21,9 43,9 54,28 43,47 21,47 10,28" fill="#2a1807"/>
+      <ellipse cx="32" cy="30" rx="11" ry="8" fill="#ffcf5e"/><path d="M28 24v12M34 23v14" stroke="#7a3c00" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="25" cy="17" rx="7" ry="4.5" fill="#fff" opacity=".75" transform="rotate(-24 25 17)"/><ellipse cx="39" cy="17" rx="7" ry="4.5" fill="#fff" opacity=".75" transform="rotate(24 39 17)"/></svg>
+    <div class="wordmark"><b>Hive<span>Swap</span></b><div class="eyebrow">Concept 01 · Living Honeycomb</div></div>
+    <div class="concept-pill">
+      <span class="live"><i></i>PROTOTYPE · LIVE</span>
+      <button class="btn" type="button">Import hive</button>
+      <button class="btn" type="button">Save plan</button>
+      <button class="btn primary" type="button">Export swaps</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main>
+      <!-- ============ HIVE BOARD ============ -->
+      <section class="card">
+        <div class="card-pad" style="padding-bottom:0">
+          <div class="board-head">
+            <div><div class="kicker">Slot Swapper · Hive excerpt</div>
+              <h2>The living hive<span class="thin">20 of 50 comb slots shown — click a bee in the dock, then a hex</span></h2></div>
+            <div class="tabs" role="tablist"><button class="on" type="button">Current</button><button type="button">Target</button><button type="button">Diff</button></div>
+          </div>
+          <div class="legend">
+            <span><i class="sw ring"></i>Gifted (gold ring)</span>
+            <span><i class="sw"></i>Hint pair A / B pulses</span>
+            <span class="mdot"><i style="background:#9d7bff"></i><i style="background:#3fe0c0"></i><i style="background:#ffb31e"></i></span>
+            <span>Mutation marks</span>
+            <span style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px">LVL · bottom right</span>
+          </div>
+        </div>
+        <div class="board-shell">
+          <div class="board-scale-wrap" id="boardWrap"><div class="board" id="board"></div></div>
+        </div>
+        <div class="board-foot">
+          <span class="mini-stat">Active combos <b>12</b></span>
+          <span class="mini-stat">Swaps to target <b>3</b></span>
+          <span class="mini-stat">Hover a step → its pair glows</span>
+          <span class="spacer"></span><span>Comb breathes · honey drips below the edge</span>
+        </div>
+      </section>
+
+      <!-- ============ PALETTE DOCK ============ -->
+      <section class="card dock">
+        <div class="card-pad">
+          <div class="kicker">Bee palette dock</div>
+          <h2 style="font-size:20px">Pour a bee into the comb</h2>
+          <div class="dock-row" id="palette"></div>
+          <div class="tools" role="toolbar" aria-label="Tools">
+            <span class="tlabel">Tools · <span lang="ar" dir="rtl">أدوات</span></span>
+            <button class="tool on" type="button" data-tool="place"><span class="ic">✥</span>Place bee</button>
+            <button class="tool" type="button" data-tool="gifted"><span class="ic">★</span>Gifted ring</button>
+            <button class="tool" type="button" data-tool="mutation"><span class="ic">●</span>Mutation dot</button>
+            <button class="tool" type="button" data-tool="hint"><span class="ic">A/B</span>Hint pair</button>
+            <button class="tool" type="button" data-tool="erase"><span class="ic">⌫</span>Erase</button>
+            <button class="tool" type="button" id="undoBtn"><span class="ic">↩</span>Undo</button>
+            <button class="tool" type="button" id="redoBtn"><span class="ic">↪</span>Redo</button>
+            <button class="tool" type="button" id="clearBtn"><span class="ic">✕</span>Clear</button>
+          </div>
+          <p class="sel-note" id="selNote">Selected: <b>Honey Bee</b> — click any hex to place it. Pick a tool above to ring it gifted, dot it mutated, or clear it.</p>
+        </div>
+      </section>
+    </main>
+
+    <aside>
+      <!-- ============ SWAP PLAN ============ -->
+      <section class="card">
+        <div class="card-pad">
+          <div class="kicker">Minimum swaps · 3</div>
+          <h2 style="font-size:21px">Swap plan</h2>
+          <p class="sub">Three pours and the comb settles. Hover or tap a step — its two hexes light up on the board.</p>
+          <div class="steps" id="steps"></div>
+          <div class="plan-foot">
+            <button class="btn" type="button">Shuffle hint</button>
+            <button class="btn primary" type="button">Apply plan</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ COMBO CARD ============ -->
+      <section class="card" id="comboCard">
+        <div class="card-pad">
+          <div class="kicker">Combo catalog · HC304</div>
+          <h2 style="font-size:21px">Honey Fountain</h2>
+          <p class="sub">Honey Marks lob <b style="color:var(--cream)">Honey Gift</b> when first activated. Hover the card — the same three bees glow on the board.</p>
+          <svg class="combo-shape" viewBox="0 0 220 150" role="img" aria-label="Honey Fountain combo shape: Carpenter, Honey and Stubborn bees in a connected triangle">
+            <defs>
+              <linearGradient id="hgrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd970"/><stop offset=".5" stop-color="#ffb31e"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
+              <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <polygon points="32,16 64,16 80,44 64,72 32,72 16,44" fill="#d97c16" stroke="#ffe1a0" stroke-width="1.6"/>
+            <polygon points="74,58 106,58 122,86 106,114 74,114 58,86" fill="#e8a81c" stroke="#ffe1a0" stroke-width="1.6"/>
+            <polygon points="156,16 188,16 204,44 188,72 156,72 140,44" fill="#d9b96f" stroke="#ffe1a0" stroke-width="1.6"/>
+            <circle cx="48" cy="44" r="10" fill="#fff3d6"/><circle cx="90" cy="86" r="11" fill="#fff3d6"/><circle cx="172" cy="44" r="10" fill="#fff3d6"/>
+            <ellipse cx="48" cy="45" rx="7" ry="5" fill="#40260a"/><ellipse cx="90" cy="87" rx="7.5" ry="5.4" fill="#40260a"/><ellipse cx="172" cy="45" rx="7" ry="5" fill="#40260a"/>
+            <path id="comboPath" d="M48 44 L90 86 L172 44" fill="none" stroke="rgba(255,170,30,.35)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+            <path class="flowstroke" d="M48 44 L90 86 L172 44" fill="none" stroke="url(#hgrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+            <circle r="5" fill="#fff0b8" filter="url(#glow)"><animateMotion dur="2.6s" repeatCount="indefinite" path="M48 44 L90 86 L172 44"/></circle>
+            <text x="48" y="90" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffe9b0" font-family="Outfit,sans-serif">Carpenter</text>
+            <text x="90" y="132" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffe9b0" font-family="Outfit,sans-serif">Honey</text>
+            <text x="172" y="90" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffe9b0" font-family="Outfit,sans-serif">Stubborn</text>
+          </svg>
+          <div class="combo-meta">
+            <span><b>3</b> connected slots</span><span>Effect · Honey Gift on activation</span><span style="color:var(--honey2)">+25% honey</span>
+          </div>
+          <div class="code">HONEY FOUNTAIN · CARPENTER → HONEY → STUBBORN</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-pad stats">
+          <div class="stat"><b>12</b><small>Combos live</small></div>
+          <div class="stat"><b>3</b><small>Swaps left</small></div>
+          <div class="stat"><b>+25%</b><small>Honey bonus</small></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="note">Concept <b>01 · Living Honeycomb</b> — design prototype only. Wet amber, breathing wax, dripping borders. Not wired to the real solver.</footer>
+</div>
+
+<script>
+"use strict";
+const TONES = {
+  gold:{body:"#f7b733",body2:"#ffdf8a",stripe:"#6b3d00"},
+  amber:{body:"#ef8f1d",body2:"#ffc46b",stripe:"#5e2c00"},
+  red:{body:"#f9603c",body2:"#ffa07e",stripe:"#5e1a0c"},
+  blue:{body:"#5fb2f2",body2:"#bfe4ff",stripe:"#174a75"},
+  cream:{body:"#f2d492",body2:"#fff0c2",stripe:"#8a6120"},
+  violet:{body:"#9d7bff",body2:"#d5c2ff",stripe:"#35215e"}
+};
+let uid = 0;
+function beeSVG(tone){
+  const t = TONES[tone] || TONES.gold, id = "b" + (++uid);
+  return '<svg class="bee-svg" viewBox="0 0 64 48" aria-hidden="true">'
+    + '<defs><linearGradient id="g'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+t.body2+'"/><stop offset="1" stop-color="'+t.body+'"/></linearGradient>'
+    + '<clipPath id="c'+id+'"><ellipse cx="32" cy="29" rx="19" ry="13"/></clipPath></defs>'
+    + '<ellipse cx="22" cy="15" rx="12" ry="6.5" fill="rgba(255,255,255,.72)" transform="rotate(-26 22 15)"/>'
+    + '<ellipse cx="42" cy="15" rx="12" ry="6.5" fill="rgba(255,255,255,.55)" transform="rotate(26 42 15)"/>'
+    + '<path d="M24 19 Q20 9 14 8 M40 19 Q44 9 50 8" stroke="#3a2200" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
+    + '<circle cx="13" cy="7" r="2.4" fill="#3a2200"/><circle cx="51" cy="7" r="2.4" fill="#3a2200"/>'
+    + '<ellipse cx="32" cy="29" rx="19" ry="13" fill="url(#g'+id+')"/>'
+    + '<g clip-path="url(#c'+id+')"><path d="M26 15h6v30h-6zM37 15h6v30h-6z" fill="'+t.stripe+'" opacity=".85"/>'
+    + '<ellipse cx="25" cy="21" rx="7" ry="3.4" fill="rgba(255,255,255,.65)" transform="rotate(-18 25 21)"/></g>'
+    + '<ellipse cx="32" cy="29" rx="19" ry="13" fill="none" stroke="rgba(60,25,0,.35)" stroke-width="1.4"/>'
+    + '<circle cx="28" cy="30" r="2" fill="#fff"/><circle cx="36" cy="30" r="2" fill="#fff"/>'
+    + '<circle cx="28.4" cy="30.4" r="1" fill="#241500"/><circle cx="36.4" cy="30.4" r="1" fill="#241500"/>'
+    + '<path d="M29 35 q3 2.4 6 0" stroke="#241500" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+    + '<path d="M24 41 l-3 5 M32 42 v6 M40 41 l3 5" stroke="#3a2200" stroke-width="2" stroke-linecap="round"/></svg>';
+}
+/* 5 cols x 4 rows (row-major). hex w110 h96, dx 82.5, dy 96, odd-col offset 48 */
+const MUT = {violet:"#9d7bff", teal:"#3fe0c0", amber:"#ffb31e", rose:"#ff7a9e"};
+const BOARD = [
+  ["Hasty","gold",15,[]],["Bubble","blue",14,["violet"]],["Basic","cream",10,[]],["Fire","red",18,["teal","amber"]],["Vector","violet",20,["violet","teal"],"gifted"],
+  ["Ninja","blue",16,[]],["Honey","gold",17,["amber"],"hint-a"],["Stubborn","cream",14,[]],["Demon","red",19,[]],["Music","gold",16,["rose","teal"]],
+  ["Bumble","blue",11,[]],["Carpenter","amber",18,[]],["Cool","blue",12,[]],["Spicy","red",20,["amber"]],["Precise","cream",15,[]],
+  ["Tadpole","blue",13,["violet"]],["Lion","gold",17,[]],["Baby","cream",12,[],"hint-b"],["Riley","red",16,[]],["Windy","violet",19,["teal"]]
+].map(a=>({name:a[0],tone:a[1],lvl:a[2],muts:a[3].slice(),flag:a[4]||null}));
+const PALETTE = [
+  ["Honey","gold","Epic","×2"],["Vector","violet","Mythic","×3"],["Bubble","blue","Epic","×1"],
+  ["Fire","red","Epic","×2"],["Cool","blue","Rare","×2"],["Carpenter","amber","Legendary","×1"],
+  ["Stubborn","cream","Rare","×2"],["Basic","cream","Common","×4"]
+];
+const boardEl = document.getElementById("board");
+const HW=110, HH=96, DX=82.5, DY=96, OFF=48, BW=440, BH=432;
+function mutDots(cell){ return cell.muts.length ? '<span class="muts">'+cell.muts.map(m=>'<i style="background:'+MUT[m]+'" title="'+m+' mutation"></i>').join("")+"</span>" : ""; }
+function renderCell(el, cell, i){
+  el.className = "hex tone-"+cell.tone + (cell.flag==="gifted"?" is-gifted":"") + (cell.flag==="hint-a"?" hint-a":"") + (cell.flag==="hint-b"?" hint-b":"") + (cell.name?"":" empty");
+  el.dataset.i = i;
+  el.setAttribute("role","button"); el.setAttribute("tabindex","0");
+  el.setAttribute("aria-label", cell.name ? ("Slot "+(i+1)+", "+cell.name+", level "+cell.lvl) : ("Slot "+(i+1)+", empty"));
+  el.innerHTML = (cell.flag==="gifted" ? '<div class="gift-ring"></div><span class="gift-star">★</span>' : "")
+    + (cell.flag==="hint-a" ? '<span class="hint-badge">A</span>' : cell.flag==="hint-b" ? '<span class="hint-badge">B</span>' : "")
+    + '<div class="hex-inner">' + (cell.name ? beeSVG(cell.tone) + '<span class="name">'+cell.name+"</span>" : '<span class="plus">+</span>')
+    + mutDots(cell)
+    + '<span class="slotno">#'+String(i+1).padStart(2,"0")+"</span>"
+    + (cell.name ? '<span class="lvl">'+cell.lvl+"</span>" : "")
+    + '<span class="sheen"></span></div>';
+}
+const cellEls = BOARD.map((cell,i)=>{
+  const col=i%5, row=(i/5)|0, el=document.createElement("div");
+  el.style.left=(col*DX)+"px"; el.style.top=(row*DY+(col%2?OFF:0))+"px";
+  el.style.setProperty("--d", ((i*0.37)%4.8).toFixed(2)+"s");
+  renderCell(el,cell,i);
+  el.addEventListener("click",()=>useOnCell(i));
+  el.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); useOnCell(i);} });
+  boardEl.appendChild(el); return el;
+});
+/* drips under the board's bottom edge */
+[[52,40,0],[128,58,1.4],[216,34,2.6],[300,52,0.8],[378,42,3.3],[168,30,4.1]].forEach(d=>{
+  const wrap=document.createElement("div"); wrap.className="drip";
+  wrap.style.left=d[0]+"px"; wrap.style.top="428px"; wrap.style.setProperty("--len",d[1]+"px");
+  wrap.innerHTML='<span class="stem" style="animation-delay:'+d[2]+'s;height:'+d[1]+'px"></span><span class="fall" style="animation-delay:'+d[2]+'s"></span>';
+  boardEl.appendChild(wrap);
+});
+/* fit board to container width */
+const wrapEl=document.getElementById("boardWrap");
+function fit(){
+  const w=wrapEl.parentElement.clientWidth-44, s=Math.min(1,w/BW);
+  boardEl.style.transform="scale("+s+")";
+  wrapEl.style.width=(BW*s)+"px"; wrapEl.style.height=((BH+72)*s)+"px";
+}
+new ResizeObserver(fit).observe(wrapEl.parentElement); fit();
+/* ---------- palette + tools ---------- */
+let selected={name:"Honey",tone:"gold"}, tool="place", cyclePos=0;
+const MUTKEYS=["violet","teal","amber","rose"];
+const palEl=document.getElementById("palette"), selNote=document.getElementById("selNote");
+PALETTE.forEach(p=>{
+  const b=document.createElement("button"); b.type="button"; b.className="chip"+(p[0]==="Honey"?" sel":"");
+  b.innerHTML='<span class="minihex tone-'+p[1]+'">'+beeSVG(p[1])+"</span><span><b>"+p[0]+"</b><small>"+p[2]+"</small></span><span class=cnt>"+p[3]+"</span>";
+  b.style.setProperty("--wax",({gold:"#e8a81c",amber:"#d97c16",red:"#c94f2e",blue:"#3d7fb8",cream:"#d9b96f",violet:"#6f52c9"})[p[1]]);
+  b.style.setProperty("--wax2",({gold:"#ffd970",amber:"#ffbe55",red:"#ff8a5e",blue:"#8fd0ff",cream:"#ffedbe",violet:"#b79dff"})[p[1]]);
+  b.style.setProperty("--waxdeep",({gold:"#9a5b08",amber:"#7e4205",red:"#6e2310",blue:"#1d4a70",cream:"#96702e",violet:"#3a2670"})[p[1]]);
+  b.addEventListener("click",()=>{ selected={name:p[0],tone:p[1]}; tool="place"; syncTools();
+    palEl.querySelectorAll(".chip").forEach(c=>c.classList.remove("sel")); b.classList.add("sel");
+    selNote.innerHTML="Selected: <b>"+p[0]+" Bee</b> — click any hex to place it."; });
+  palEl.appendChild(b);
+});
+function syncTools(){ document.querySelectorAll(".tool[data-tool]").forEach(t=>t.classList.toggle("on",t.dataset.tool===tool)); }
+document.querySelectorAll(".tool[data-tool]").forEach(t=>t.addEventListener("click",()=>{
+  tool=t.dataset.tool; syncTools();
+  const hints={place:"<b>"+selected.name+"</b> in hand — click a hex to place it.",gifted:"Gifted tool — click a hex to toggle its <b>gold ring</b>.",
+    mutation:"Mutation tool — click a hex to cycle its <b>mutation dots</b>.",hint:"Hint tool — click two hexes to mark the next <b>A / B</b> pair.",
+    erase:"Erase tool — click a hex to pour it empty."};
+  selNote.innerHTML=hints[tool]||"";
+}));
+let hintNext="hint-a";
+function useOnCell(i){
+  const cell=BOARD[i];
+  if(tool==="place"){ cell.name=selected.name; cell.tone=selected.tone; if(!cell.lvl)cell.lvl=10; }
+  else if(tool==="gifted"){ const wasGifted = cell.flag==="gifted"; BOARD.forEach(c=>{ if(c.flag==="gifted")c.flag=null; }); cell.flag = wasGifted ? null : "gifted"; }
+  else if(tool==="mutation"){ const cur=cell.muts[0]; const nxt=MUTKEYS[(MUTKEYS.indexOf(cur)+1)%MUTKEYS.length]; cell.muts = cell.muts.length? [nxt] : ["violet"]; }
+  else if(tool==="hint"){ const hasA=BOARD.some(c=>c.flag==="hint-a"), hasB=BOARD.some(c=>c.flag==="hint-b"); if(hasA&&hasB){ BOARD.forEach(c=>{ if(c.flag==="hint-a"||c.flag==="hint-b")c.flag=null; }); cell.flag="hint-a"; hintNext="hint-b"; } else { cell.flag = hasA ? "hint-b" : "hint-a"; } }
+  else if(tool==="erase"){ cell.name=null; cell.muts=[]; if(cell.flag==="gifted")cell.flag=null; }
+  renderCell(cellEls[i],cell,i); fit();
+}
+let undoStack=[];
+document.getElementById("undoBtn").addEventListener("click",()=>{ selNote.innerHTML="Undo is a prototype stub — the comb forgives this once."; });
+document.getElementById("redoBtn").addEventListener("click",()=>{ selNote.innerHTML="Redo is a prototype stub — nothing was spilled."; });
+document.getElementById("clearBtn").addEventListener("click",()=>{ BOARD.forEach((c,i)=>{ c.name=null; c.muts=[]; if(c.flag==="gifted")c.flag=null; renderCell(cellEls[i],c,i); }); fit(); });
+/* ---------- swap plan ---------- */
+const STEPS=[
+  {a:6,b:12,why:"<b>Honey (#07 · A)</b> swaps with <b>Baby (#13 · B)</b> — the pulsing hint pair. Honey lands beside Carpenter + Stubborn."},
+  {a:3,b:18,why:"<b>Fire (#04)</b> pours into <b>Riley (#19)</b>'s slot, putting flame next to Spicy for the heat combo."},
+  {a:1,b:15,why:"<b>Bubble (#02)</b> trades with <b>Tadpole (#16)</b> — two blues settle side by side."}
+];
+const stepsEl=document.getElementById("steps");
+function arrowSVG(n){
+  return '<svg class="swaparrow" width="54" height="20" viewBox="0 0 54 20" aria-hidden="true">'
+    +'<defs><marker id="ah'+n+'" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#ffcd4d"/></marker></defs>'
+    +'<path id="sp'+n+'" class="flowline" d="M4 10 H46" stroke="#ffb31e" stroke-width="2.6" fill="none" stroke-linecap="round" marker-end="url(#ah'+n+')"/>'
+    +'<circle r="3.4" fill="#fff0b8"><animateMotion dur="1.5s" repeatCount="indefinite" path="M4 10 H46"/></circle></svg>';
+}
+STEPS.forEach((s,n)=>{
+  const d=document.createElement("div"); d.className="step"; d.tabIndex=0; d.setAttribute("role","button");
+  d.setAttribute("aria-label","Step "+(n+1)+": swap slot "+(s.a+1)+" with slot "+(s.b+1));
+  d.innerHTML='<div class="snum">STEP 0'+(n+1)+'</div><div class="srow">'
+    +'<span class="tag"><i style="background:#ffb31e"></i>#'+String(s.a+1).padStart(2,"0")+" "+BOARD[s.a].name+"</span>"
+    + arrowSVG(n)
+    +'<span class="tag"><i style="background:#5ec2ff"></i>#'+String(s.b+1).padStart(2,"0")+" "+BOARD[s.b].name+"</span></div>"
+    +'<div class="why">'+s.why+"</div>";
+  const on=()=>focusStep(n), off=()=>blurStep();
+  d.addEventListener("mouseenter",on); d.addEventListener("mouseleave",off);
+  d.addEventListener("focus",on); d.addEventListener("blur",off);
+  d.addEventListener("click",on);
+  stepsEl.appendChild(d); s.el=d;
+});
+function focusStep(n){
+  STEPS.forEach((s,k)=>s.el.classList.toggle("active",k===n));
+  cellEls.forEach(e=>e.classList.remove("swap-focus"));
+  cellEls[STEPS[n].a].classList.add("swap-focus"); cellEls[STEPS[n].b].classList.add("swap-focus");
+}
+function blurStep(){ STEPS.forEach(s=>s.el.classList.remove("active")); cellEls.forEach(e=>e.classList.remove("swap-focus")); }
+let autoI=0, autoTimer=setInterval(()=>{ focusStep(autoI%3); autoI++; },3200);
+document.getElementById("steps").addEventListener("mouseenter",()=>clearInterval(autoTimer),{once:true});
+/* combo card -> board glow (Honey idx6, Stubborn idx7, Carpenter idx11) */
+const comboCard=document.getElementById("comboCard");
+comboCard.addEventListener("mouseenter",()=>{[6,7,11].forEach(i=>cellEls[i].classList.add("combo-on"));});
+comboCard.addEventListener("mouseleave",()=>{[6,7,11].forEach(i=>cellEls[i].classList.remove("combo-on"));});
+focusStep(0);
+</script>
+</body>
+</html>
