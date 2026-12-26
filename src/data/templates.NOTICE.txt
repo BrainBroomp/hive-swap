@@ -1,0 +1,104 @@
+templates.json — provenance and generation notice
+Generated: 2026-12-26
+Generator: scripts/gen_templates.py (Pillow; pure Python)
+
+CONTENTS
+--------
+24 real 32x32 in-game Hive View screenshot crops (entries 0..23, src = hive slot index),
+kept verbatim and in their original order, covering 14 bees:
+Basic, Bear, Bomber, Bubble, Bumble, Digital, Hasty, Honey, Music, Photon, Precise, Riley, Tadpole, Vector.
+32 synthesized 32x32 templates (entries 24..55, src = 1000+index),
+covering the remaining 32 bees. Schema unchanged:
+[{"bee": str, "src": int, "data": "data:image/png;base64,..."}].
+
+SOURCES / ATTRIBUTION
+---------------------
+- Face silhouettes: src/assets/bees/faces-<Bee>.webp, transparent 128x128
+  HiveUtils silhouettes (https://hiveutils.github.io/). Game art (c) Onett
+  Studio / Roblox. No new assets were downloaded for this generation.
+- Real crop templates: the 24 pre-existing entries of src/data/templates.json
+  (2026 Hive View screenshots).
+- Bee ids, rarities and colour classes: src/data/bees.ts (BSS Tools,
+  December 2026 Hive Combos update).
+- The wiki rarity palette was used only as a hypothesis to test against the
+  measured crop colours, not as a source of new art.
+
+TAXONOMY VERDICT (empirical, exact recognize.ts box sampling)
+-------------------------------------------------------------
+Box colour is sampled from x<4 or x>=28, y=8..26 with bright-weight w=0.05+v^2.
+Clustering the 24 real crops (BSS/TSS = between / total sum of squares):
+  bee identity : 0.937  (within-RMS 21.4)
+  rarity       : 0.376  (within-RMS 67.4)
+  bee colour   : 0.077  (within-RMS 82.0)
+  old beeVisual: 0.227  (within-RMS 75.0)
+Nearest-palette accuracy: wiki rarity 12/24,
+old beeVisual honey/lilac/coral/mint 1/24.
+
+Verdict: NEITHER pure taxonomy explains the real crops. The box colour is
+essentially the per-bee body colour (bee identity explains 93.7% of
+variance); rarity is only a weak proxy (37.6%), and the
+bee's None/Blue/Red pollen colour class is uncorrelated (7.7%).
+The old beeVisual 4-colour palette is contradicted (22.7%, 1/24 nearest-palette hits).
+Synthesis therefore uses the measured per-bee box colour where available (the
+14 real bees are kept verbatim) and, for the 32 missing bees, the measured
+rarity x colour cluster mean (falling back to the rarity cluster mean), since
+rarity is the stronger of the two candidate taxonomies.
+
+Measured rarity cluster RGB (per-bee mean, 0..255):
+  Common     nbees=1 RGB=(241.3, 241.5, 232.4)
+  Rare       nbees=3 RGB=(203.4, 213.8, 148.6)
+  Epic       nbees=3 RGB=(207.2, 234.3, 88.4)
+  Legendary  nbees=1 RGB=(141.2, 236.5, 203.3)
+  Mythic     nbees=3 RGB=(184.3, 198.0, 192.2)
+  Event      nbees=3 RGB=(185.2, 197.0, 81.5)
+
+Measured rarity x colour cluster RGB (per-bee mean, 0..255):
+  Common     None  nbees=1 RGB=(241.3, 241.5, 232.4)
+  Rare       None  nbees=2 RGB=(193.3, 214.8, 199.2)
+  Rare       Blue  nbees=1 RGB=(223.6, 211.9, 47.3)
+  Epic       None  nbees=1 RGB=(230.8, 230.4, 29.2)
+  Epic       Blue  nbees=1 RGB=(247.2, 229.3, 36.3)
+  Epic       Red   nbees=1 RGB=(143.4, 243.2, 199.8)
+  Legendary  None  nbees=1 RGB=(141.2, 236.5, 203.3)
+  Mythic     None  nbees=1 RGB=(204.6, 187.5, 196.2)
+  Mythic     Blue  nbees=1 RGB=(117.3, 240.3, 238.0)
+  Mythic     Red   nbees=1 RGB=(231.1, 166.3, 142.5)
+  Event      None  nbees=3 RGB=(185.2, 197.0, 81.5)
+
+Vertical gradient: top edge mean (199.2, 202.8, 159.1), bottom edge mean (191.1, 208.0, 160.1),
+difference (-8.1, 5.2, 1.0) — no consistent
+gradient, so synthesized backgrounds are solid fills.
+
+METHOD
+------
+Face silhouettes keep their own webp colours (dark ~(20,19,22), blue ~(59,142,209),
+red ~(244,73,45); 0 colour-class anomalies; neutral-gray rather than
+dark faces: Looker ~(133,133,133), Carpenter ~(144,144,144), both colorless bees).
+Calibrated global face geometry: 128x128 webp resized to 40x40 (LANCZOS)
+and composited at offset (-4, 0) on the 32x32 patch (mean edge-NCC
+0.391 against the 14 real crops). Level numbers and hex borders are not
+synthesized because they vary per screenshot.
+
+GIFTED VARIANTS: not generated. A gold border stroke inside the 32x32 patch
+would overwrite the left/right edge strips (x<4, x>=28, y=8..26) used for box
+colour sampling, turning the box gold and corrupting colour checks; the
+recognizer-core lane adds a dedicated gifted-ring classifier instead. No
+gifted variants exist for the 14 real-crop bees either.
+
+QUALITY GATE
+------------
+Synthesis-vs-real alignment edge-NCC (same geometry, real bees' measured box
+colour): mean 0.390, median 0.379.
+Mean edge-NCC of synthesized templates vs their 2 nearest other bees:
+0.379.
+Top 10 closest distinct bee pairs by edge-NCC (confusion risk):
+  Basic        <-> Looker       0.720
+  Riley        <-> Demon        0.577
+  Rascal       <-> Buoyant      0.536
+  Honey        <-> Tabby        0.492
+  Honey        <-> Photon       0.466
+  Diamond      <-> Gummy        0.458
+  Basic        <-> Bumble       0.451
+  Demon        <-> Fuzzy        0.450
+  Baby         <-> Shy          0.441
+  Bubble       <-> Riley        0.440
