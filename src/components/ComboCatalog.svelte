@@ -551,7 +551,7 @@
         )}
         <article
           id="combo-card-{c.code}"
-          class="paper-card relative flex min-w-0 scroll-mt-[90px] flex-col gap-2.5 p-3 data-[highlight=true]:-rotate-[0.6deg] data-[highlight=true]:outline-3 data-[highlight=true]:outline-marker-pink data-[target=true]:outline-2 data-[target=true]:outline-green-700"
+          class="paper-card relative flex min-w-0 scroll-mt-[90px] flex-col gap-2.5 p-3 [content-visibility:auto] [contain-intrinsic-size:auto_250px] data-[highlight=true]:-rotate-[0.6deg] data-[highlight=true]:outline-3 data-[highlight=true]:outline-marker-pink data-[target=true]:outline-2 data-[target=true]:outline-green-700"
           data-highlight={highlight === c.code}
           data-target={inTarget}
         >
