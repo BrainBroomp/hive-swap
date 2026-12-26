@@ -257,13 +257,23 @@
       </div>
       <div
         class="flex min-w-[86px] rotate-1 flex-col items-center justify-center rounded-[8px] border-2 border-gold-deep/70 bg-panel-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
+        title={tr(
+          `Готово из ваших пчёл: ${readyCount}; ещё ${upgradeableCount} с угощениями (подарок/мутация на существующих пчёлах)`,
+          `Ready from your bees: ${readyCount}; +${upgradeableCount} with treats (gift/mutation on existing bees)`,
+        )}
       >
         <b
           class="font-mono text-[20px] font-semibold tabular-nums text-gold"
-          >{reachableCount}</b
+          >{readyCount}</b
         >
         <span class="max-w-32 text-center text-[11px] leading-[1.25] text-muted"
           >{t("catalog.buildableFromYourBees")}</span
+        >
+        <span class="text-center text-[10px] leading-[1.2] text-muted"
+          >{tr(
+            "+" + upgradeableCount + " с угощениями",
+            "+" + upgradeableCount + " with treats",
+          )}</span
         >
       </div>
       <div
@@ -414,15 +424,18 @@
             onclick={() => (onlyBuildable = !onlyBuildable)}
             title={hasCurrent
               ? tr(
-                  "Показать комбо, для которых в текущем хайве есть все нужные виды пчёл (подарочность и мутации применяются к существующим пчёлам)",
-                  "Show combos whose required bee species are all in the current hive (gifted status and mutations are applied to existing bees)",
+                  "Показать готовые комбо и комбо, которые требуют только подарочность/мутацию на уже имеющихся пчёлах (новых пчёл не нужно)",
+                  "Show ready combos and combos needing only gifted status/mutations on existing bees (no new bees needed)",
                 )
               : tr(
                   "Сначала заполните текущий хайв",
                   "Fill the current hive first",
                 )}
           >
-            ✓ {t("catalog.buildableFromMyBees")}
+            {onlyBuildable ? "✓ " : ""}{tr(
+              "Из моих пчёл (+ угощения)",
+              "From my bees (+ treats)",
+            )}
           </button>
           {#if anyFilter}
             <button type="button" class={chipCls} onclick={resetFilters}
@@ -454,20 +467,20 @@
       </svg>
       <span class="flex-1">
         {#if i18n.lang === "ru"}
-          Показаны комбо, которые можно собрать <b class="text-gold-soft"
+          Показаны готовые комбо и комбо с угощениями <b class="text-gold-soft"
             >из пчёл текущего хайва</b
           >
           — подарочность и мутации применяются к уже имеющимся пчёлам, новых пчёл добавлять не нужно.
           Готово <b class="text-gold-soft tabular-nums">{readyCount}</b>,
-          усиление <b class="text-gold-soft tabular-nums">{upgradeableCount}</b>
+          с угощениями <b class="text-gold-soft tabular-nums">{upgradeableCount}</b>
           из {COMBOS.length}.
         {:else}
-          Showing combos you can build <b class="text-gold-soft"
+          Showing ready combos and combos reachable with treats <b class="text-gold-soft"
             >from your current hive’s bees</b
           >
           — gifted status and mutations are applied to your existing bees, no new bees needed.
           Ready <b class="text-gold-soft tabular-nums">{readyCount}</b>,
-          upgradeable <b class="text-gold-soft tabular-nums">{upgradeableCount}</b>
+          with treats <b class="text-gold-soft tabular-nums">{upgradeableCount}</b>
           of {COMBOS.length} available.
         {/if}
       </span>
@@ -492,8 +505,10 @@
       >
     {:else}
       <span>
-        · {tr("доступно из ваших пчёл", "buildable from your bees")}:
-        <b class="text-gold-soft tabular-nums">{reachableCount}</b>
+        · {tr("готово", "ready")}:
+        <b class="text-gold-soft tabular-nums">{readyCount}</b>
+        · {tr("с угощениями", "with treats")}:
+        <b class="text-gold-soft tabular-nums">{upgradeableCount}</b>
         {tr(
           "(для хайва на " + size + " слотов)",
           "(for a " + size + "-slot hive)",
@@ -548,6 +563,9 @@
         )}
         {const plan = $derived(
           av.status === "ready" ? null : buildComboPlan(c, current, size),
+        )}
+        {const obtainCount = $derived(
+          plan ? plan.steps.filter((s) => s.action === "obtain").length : 0,
         )}
         <article
           id="combo-card-{c.code}"
@@ -725,10 +743,26 @@
                 <summary
                   class="cursor-pointer text-[11.5px] leading-[1.3] font-bold text-gold"
                 >
-                  {tr(
-                    "Шаги (" + plan.steps.length + "): что сделать с пчёлами",
-                    "Steps (" + plan.steps.length + "): what to do with your bees",
-                  )}
+                  {#if av.status === "needs-bees"}
+                    {obtainCount > 0 && plan.steps.length > obtainCount
+                      ? tr(
+                          "Шаги (" +
+                            plan.steps.length +
+                            "): нужны новые пчёлы и улучшения",
+                          "Steps (" +
+                            plan.steps.length +
+                            "): needs new bees and upgrades",
+                        )
+                      : tr(
+                          "Шаги (" + plan.steps.length + "): нужны новые пчёлы",
+                          "Steps (" + plan.steps.length + "): needs new bees",
+                        )}
+                  {:else}
+                    {tr(
+                      "Шаги (" + plan.steps.length + "): из ваших пчёл",
+                      "Steps (" + plan.steps.length + "): from your bees",
+                    )}
+                  {/if}
                 </summary>
                 <ol class="mt-1.5 list-none pl-0 text-[11.5px] leading-[1.45]">
                   {#each plan.steps as step (step.order)}
@@ -736,6 +770,9 @@
                       <b class="tabular-nums text-gold">{step.order}.</b>
                       {#if step.action === "obtain"}
                         {tr("Достать", "Obtain")}
+                        <span class="text-muted"
+                          >({tr("нет в хайве", "not in hive")})</span
+                        >
                       {:else if step.action === "gift"}
                         {tr("Одарить ★", "Gift ★")}
                       {:else if step.action === "apply-mutation"}

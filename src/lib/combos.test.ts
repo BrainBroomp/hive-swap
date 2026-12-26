@@ -827,6 +827,22 @@ describe('combos', () => {
             JSON.stringify(agg(obtains)) === JSON.stringify(agg(av.missing)),
             `${name}/${combo.code}: obtain steps ${JSON.stringify(agg(obtains))} != missing ${JSON.stringify(agg(av.missing))}`,
           );
+          // Need-chip highlighting uses key bee|gifted; it must match obtain steps.
+          const chipKey = (bee: string, gifted: boolean) => `${bee}|${gifted ? 1 : 0}`;
+          const chipMissing = new Map<string, number>();
+          for (const m of av.missing) {
+            const k = chipKey(m.bee, !!m.gifted);
+            chipMissing.set(k, (chipMissing.get(k) ?? 0) + m.count);
+          }
+          const chipObtain = new Map<string, number>();
+          for (const s of obtains) {
+            const k = chipKey(s.bee, !!combo.slots[s.slotIdx].gifted);
+            chipObtain.set(k, (chipObtain.get(k) ?? 0) + 1);
+          }
+          check(
+            JSON.stringify([...chipMissing].sort()) === JSON.stringify([...chipObtain].sort()),
+            `${name}/${combo.code}: chip missing ${JSON.stringify([...chipMissing])} != obtain ${JSON.stringify([...chipObtain])}`,
+          );
         }
       }
       check(countBuildableCombos(cells, size) === ready, `${name}: countBuildableCombos mismatch`);

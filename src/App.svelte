@@ -490,7 +490,9 @@
   function applyCombo(code: string): void {
     const combo = COMBOS.find((c) => c.code === code);
     if (!combo) return;
-    const stepCount = buildComboPlan(combo, target, size).steps.length;
+    const currentPlan = buildComboPlan(combo, current, size);
+    const obtainSteps = currentPlan.steps.filter((s) => s.action === "obtain");
+    const stepCount = currentPlan.steps.length;
     const res = applyComboToCells(target, combo, size);
     if (!res) {
       pushToast(
@@ -533,6 +535,15 @@
           `mutations overwritten: ${res.destroyedMutations}`,
         ),
       );
+    if (obtainSteps.length) {
+      const counts = new Map<string, number>();
+      for (const s of obtainSteps)
+        counts.set(s.bee, (counts.get(s.bee) ?? 0) + 1);
+      const list = [...counts]
+        .map(([bee, n]) => `${n}× ${beeName(bee, i18n.lang)}`)
+        .join(", ");
+      bits.push(tr(`достать: ${list}`, `obtain: ${list}`));
+    }
     if (stepCount > 0)
       bits.push(
         tr(
@@ -558,12 +569,17 @@
           `into empty slots: ${res.emptyFilled}`,
         ),
       );
-    const lostBees = res.overwritten > 0;
+    const lostBees = res.overwritten > 0 || obtainSteps.length > 0;
     let extra = "";
     if (!res.active) {
       extra = tr(
         " — фигуру перекрывает более крупное активное комбо, попробуйте сдвинуть её вручную",
         " — a larger active combo overlaps the shape, try moving it by hand",
+      );
+    } else if (obtainSteps.length > 0) {
+      extra = tr(
+        " — в цели появятся пчёлы, которых нет в текущем хайве; достаньте их перед свапами",
+        " — the target adds bees you do not have in your current hive; obtain them before swapping",
       );
     } else if (lostBees) {
       extra = tr(
