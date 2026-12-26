@@ -567,6 +567,129 @@ export function applyComboToCells(cells: Cell[], combo: Combo, size: number, pre
   };
 }
 
+export type ComboStepAction = 'obtain' | 'gift' | 'apply-mutation' | 'reroll-mutation' | 'swap';
+
+export interface ComboPlanStep {
+  /** 1-based contiguous step number. */
+  order: number;
+  action: ComboStepAction;
+  /** 0-based index into combo.slots. */
+  slotIdx: number;
+  bee: string;
+  /** Current mutation group of the source bee (null if none / obtain). */
+  from: string | null;
+  /** Target mutation group (combo.mutation ?? null). */
+  to: string | null;
+  /** 0-based hive cell index of the bee to work on (null for obtain). */
+  sourceCellIdx: number | null;
+  /** Treat needed for this step, or null. */
+  treat: string | null;
+  note?: string;
+}
+
+export interface ComboPlan {
+  steps: ComboPlanStep[];
+  /** Injective slot -> 0-based hive cell index assignment (null for obtain). */
+  assignment: (number | null)[];
+}
+
+export const GIFT_TREAT = 'Star Treat';
+export const MUTATION_TREAT = 'Bitterberries (Until Mutation)';
+
+const ACTION_ORDER: Record<ComboStepAction, number> = {
+  obtain: 0,
+  gift: 1,
+  'apply-mutation': 2,
+  'reroll-mutation': 2,
+  swap: 3,
+};
+
+/**
+ * Sequential step-by-step plan to complete a combo from the bees in the hive.
+ * Steps are ordered obtain < gift < apply/reroll mutation < swap, numbered
+ * 1..N contiguously, and skip already satisfied slots. Duplicate slots always
+ * receive distinct source cells. When placement is supplied, swap steps move
+ * the assigned bees from their source cells into the shape.
+ */
+export function buildComboPlan(
+  combo: Combo,
+  cells: Cell[],
+  size: number,
+  placement?: ComboPlacement,
+): ComboPlan {
+  const av = comboAvailability(combo, cells, size);
+  const needMut = combo.mutation ?? null;
+  const steps: Omit<ComboPlanStep, 'order'>[] = [];
+  for (let i = 0; i < combo.slots.length; i++) {
+    const slot = combo.slots[i];
+    const src = av.assignment[i];
+    const cell = src !== null ? cells[src] : null;
+    if (src === null || !cell) {
+      const req = [slot.gifted ? 'gifted' : '', needMut ? `mutation: ${needMut}` : '']
+        .filter(Boolean)
+        .join(', ');
+      steps.push({
+        action: 'obtain',
+        slotIdx: i,
+        bee: slot.bee,
+        from: null,
+        to: needMut,
+        sourceCellIdx: null,
+        treat: null,
+        note: req ? `Obtain ${slot.bee} (${req})` : `Obtain ${slot.bee}`,
+      });
+      continue;
+    }
+    if (slot.gifted && !cell.gifted) {
+      steps.push({
+        action: 'gift',
+        slotIdx: i,
+        bee: slot.bee,
+        from: cell.mutation ?? null,
+        to: needMut,
+        sourceCellIdx: src,
+        treat: GIFT_TREAT,
+      });
+    }
+    if (needMut && cell.mutation !== needMut) {
+      const reroll = !!cell.mutation;
+      steps.push({
+        action: reroll ? 'reroll-mutation' : 'apply-mutation',
+        slotIdx: i,
+        bee: slot.bee,
+        from: cell.mutation ?? null,
+        to: needMut,
+        sourceCellIdx: src,
+        treat: MUTATION_TREAT,
+        ...(reroll
+          ? {
+              note: 'Different mutation group: Bitterberries reroll it; Neonberry has a 1% chance to change it first',
+            }
+          : {}),
+      });
+    }
+    if (placement && placement.cells[i] !== src) {
+      steps.push({
+        action: 'swap',
+        slotIdx: i,
+        bee: slot.bee,
+        from: cell.mutation ?? null,
+        to: needMut,
+        sourceCellIdx: src,
+        treat: null,
+        note: `Move from slot ${src + 1} to slot ${placement.cells[i] + 1}`,
+      });
+    }
+  }
+  steps.sort(
+    (a, b) => ACTION_ORDER[a.action] - ACTION_ORDER[b.action] || a.slotIdx - b.slotIdx,
+  );
+  return {
+    steps: steps.map((s, idx) => ({ ...s, order: idx + 1 })),
+    assignment: av.assignment,
+  };
+}
+
 export function comboNeedsLabel(need: ComboNeed): string {
   const bee = BEE_BY_ID[need.bee];
   const name = bee ? bee.ru : need.bee;

@@ -3,7 +3,10 @@ import { BEES, MUTATION_GROUPS } from '../data/bees';
 import {
   BUILT_COMBOS,
   COMBOS,
+  GIFT_TREAT,
+  MUTATION_TREAT,
   applyComboToCells,
+  buildComboPlan,
   comboAvailability,
   comboFitsSize,
   countBuildableCombos,
@@ -557,5 +560,140 @@ describe('combos', () => {
       }
     }
     expectNoFailures();
+  });
+
+  // 11) Sequential step plans for mutation / gift / obtain / reroll / swap.
+  it('plans 3 Bitterberry steps for plain HC369 bees', () => {
+    const combo = COMBOS.find((c) => c.code === 'HC369')!;
+    const cells = emptyCells();
+    ['Fuzzy', 'Rage', 'Lion'].forEach((bee, i) => {
+      cells[i] = { bee, gifted: false, mutation: null };
+    });
+    const plan = buildComboPlan(combo, cells, 50);
+    expect(plan.steps.length).toBe(3);
+    expect(plan.steps.map((s) => s.order)).toEqual([1, 2, 3]);
+    for (const s of plan.steps) {
+      expect(s.action).toBe('apply-mutation');
+      expect(s.from).toBeNull();
+      expect(s.to).toBe('Attack');
+      expect(s.treat).toBe(MUTATION_TREAT);
+      expect(s.sourceCellIdx).not.toBeNull();
+    }
+    expect(new Set(plan.assignment).size).toBe(3);
+  });
+
+  it('plans 3 Star Treat steps for plain HC312 bees', () => {
+    const combo = COMBOS.find((c) => c.code === 'HC312')!;
+    const cells = emptyCells();
+    ['Stubborn', 'Exhausted', 'Tabby'].forEach((bee, i) => {
+      cells[i] = { bee, gifted: false, mutation: null };
+    });
+    const plan = buildComboPlan(combo, cells, 50);
+    expect(plan.steps.length).toBe(3);
+    for (const s of plan.steps) {
+      expect(s.action).toBe('gift');
+      expect(s.treat).toBe(GIFT_TREAT);
+      expect(s.to).toBeNull();
+    }
+  });
+
+  it('skips satisfied slots and keeps 1-based contiguous step order', () => {
+    const combo = COMBOS.find((c) => c.code === 'HC369')!;
+    const cells = emptyCells();
+    cells[0] = { bee: 'Fuzzy', gifted: false, mutation: 'Attack' };
+    cells[1] = { bee: 'Rage', gifted: false, mutation: null };
+    cells[2] = { bee: 'Lion', gifted: false, mutation: 'Attack' };
+    const plan = buildComboPlan(combo, cells, 50);
+    expect(plan.steps.length).toBe(1);
+    expect(plan.steps[0]).toMatchObject({
+      order: 1,
+      action: 'apply-mutation',
+      bee: 'Rage',
+      slotIdx: 1,
+      sourceCellIdx: 1,
+      treat: MUTATION_TREAT,
+    });
+  });
+
+  it('uses distinct sources for duplicate slots and emits obtain steps for absent species', () => {
+    const combo = COMBOS.find((c) => c.code === 'HC471')!;
+    const cells = emptyCells();
+    cells[0] = { bee: 'Tadpole', gifted: false, mutation: 'Gather Amount' };
+    cells[1] = { bee: 'Bomber', gifted: false, mutation: 'Gather Amount' };
+    const plan = buildComboPlan(combo, cells, 50);
+    const assigned = plan.assignment.filter((c) => c !== null);
+    expect(new Set(assigned).size).toBe(assigned.length);
+    expect(assigned).toEqual([0, 1]);
+    const obtains = plan.steps.filter((s) => s.action === 'obtain');
+    expect(obtains.length).toBe(2);
+    expect(obtains.every((s) => s.bee === 'Tadpole' && s.sourceCellIdx === null && s.to === 'Gather Amount')).toBe(true);
+    expect(plan.steps.map((s) => s.order)).toEqual([1, 2]);
+  });
+
+  it('distinguishes reroll-mutation from apply-mutation and notes Neonberry', () => {
+    const combo = COMBOS.find((c) => c.code === 'HC369')!;
+    const cells = emptyCells();
+    cells[0] = { bee: 'Fuzzy', gifted: false, mutation: 'Convert Rate' };
+    cells[1] = { bee: 'Rage', gifted: false, mutation: null };
+    cells[2] = { bee: 'Lion', gifted: false, mutation: 'Attack' };
+    const plan = buildComboPlan(combo, cells, 50);
+    expect(plan.steps.length).toBe(2);
+    const reroll = plan.steps.find((s) => s.bee === 'Fuzzy')!;
+    expect(reroll.action).toBe('reroll-mutation');
+    expect(reroll.from).toBe('Convert Rate');
+    expect(reroll.to).toBe('Attack');
+    expect(reroll.treat).toBe(MUTATION_TREAT);
+    expect(reroll.note).toContain('Neonberry');
+    const apply = plan.steps.find((s) => s.bee === 'Rage')!;
+    expect(apply.action).toBe('apply-mutation');
+    expect(apply.from).toBeNull();
+    expect(apply.note).toBeUndefined();
+  });
+
+  it('lets a gifted bee satisfy a non-gifted slot without gifting it', () => {
+    const combo: Combo = {
+      ...COMBOS.find((c) => c.code === 'HC369')!,
+      slots: [
+        { col: 1, row: 1, bee: 'Fuzzy', gifted: true },
+        { col: 2, row: 1, bee: 'Rage' },
+        { col: 2, row: 2, bee: 'Lion' },
+      ],
+    };
+    const cells = emptyCells();
+    cells[0] = { bee: 'Fuzzy', gifted: true, mutation: 'Attack' };
+    cells[1] = { bee: 'Rage', gifted: false, mutation: 'Attack' };
+    cells[2] = { bee: 'Lion', gifted: false, mutation: 'Attack' };
+    expect(buildComboPlan(combo, cells, 50).steps.length).toBe(0);
+
+    // Gifted superset on a non-gifted slot: no gift step needed.
+    const plain: Combo = { ...combo, slots: combo.slots.map((s) => ({ ...s, gifted: undefined })) };
+    expect(buildComboPlan(plain, cells, 50).steps.length).toBe(0);
+  });
+
+  it('orders obtain < gift < mutation < swap regardless of slot order', () => {
+    const combo: Combo = {
+      ...COMBOS.find((c) => c.code === 'HC369')!,
+      slots: [
+        { col: 1, row: 1, bee: 'Fuzzy', gifted: true },
+        { col: 2, row: 1, bee: 'Rage' },
+        { col: 2, row: 2, bee: 'Lion' },
+      ],
+    };
+    const cells = emptyCells();
+    cells[0] = { bee: 'Fuzzy', gifted: false, mutation: null };
+    cells[1] = { bee: 'Rage', gifted: false, mutation: null };
+    // Lion absent → obtain; Fuzzy needs gift + mutation; Rage needs mutation.
+    const placement = { col: 1, row: 1, cells: [10, 11, 12] };
+    const plan = buildComboPlan(combo, cells, 50, placement);
+    expect(plan.steps.map((s) => s.action)).toEqual([
+      'obtain',
+      'gift',
+      'apply-mutation',
+      'apply-mutation',
+      'swap',
+      'swap',
+    ]);
+    expect(plan.steps.map((s) => s.order)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(plan.steps.filter((s) => s.action === 'swap').every((s) => s.treat === null)).toBe(true);
   });
 });
