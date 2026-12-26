@@ -241,7 +241,7 @@
 
 <div
   bind:this={wrapEl}
-  class="relative w-full overflow-hidden rounded-card border border-line bg-bg-2 px-0.5 pt-2 pb-1"
+  class="relative w-full overflow-hidden rounded-card px-0.5 pt-3 pb-2"
   style="height: {baseH * fit.scale}px"
 >
   <div
@@ -266,11 +266,9 @@
         data-idx={s.idx}
         data-key={cellKey(s.cell)}
         draggable={interactive && !s.isEmpty}
-        class="hex-clip group absolute {interactive ? 'cursor-pointer' : 'cursor-default'} transition-[filter,opacity] duration-150
-          [background:linear-gradient(150deg,var(--color-frame-a),var(--color-frame-b)_42%,var(--color-frame-c))]
+        class="hex-clip group absolute bg-paper-2 {interactive ? 'cursor-pointer hover:animate-sticker-wiggle' : 'cursor-default'} transition-[filter,opacity] duration-150
           {interactive ? 'hover:brightness-110' : ''}
-          focus-visible:outline-none focus-visible:z-[9] focus-visible:[filter:drop-shadow(0_0_8px_var(--color-gold))]
-          {s.isEmpty ? '[background:linear-gradient(150deg,var(--color-frame-empty-a),var(--color-frame-empty-b)_48%,var(--color-frame-empty-c))]' : ''}
+          focus-visible:outline-none focus-visible:z-[9] focus-visible:[filter:drop-shadow(0_0_8px_var(--color-marker-pink))]
           {s.cell?.gifted ? 'shadow-hex-gifted' : ''}
           {s.hintRole ? 'animate-hint-pulse z-[11]' : ''}
           {s.isHl ? 'animate-hl-pulse z-[7]' : ''}
@@ -282,6 +280,7 @@
         style:width="{BASE_CELL_W}px"
         style:height="{BASE_CELL_H}px"
         style:--hc={s.hintRole === 'b' ? 'var(--color-hint-b)' : 'var(--color-hint-a)'}
+        style:rotate="{((s.idx * 37) % 5) - 2}deg"
         onclick={(e) => { if (interactive) onCellClick?.(s.idx, e); }}
         oncontextmenu={(e) => { if (interactive) onCellContextMenu?.(s.idx, e); }}
         onfocus={() => { focusIdx = s.idx; onCellFocus?.(s.idx); }}
@@ -303,29 +302,35 @@
         }}
       >
         <span
-          class="hex-clip absolute flex items-center justify-center overflow-hidden
-            {s.combo && !s.hintRole && !s.isSelected && !s.isHl ? 'inset-[5.5px]' : 'inset-[4.5px]'}
+          aria-hidden="true"
+          class="hex-clip absolute inset-[3px] {s.isEmpty
+            ? '[background:linear-gradient(150deg,var(--color-frame-empty-a),var(--color-frame-empty-b)_48%,var(--color-frame-empty-c))]'
+            : '[background:linear-gradient(150deg,var(--color-frame-a),var(--color-frame-b)_42%,var(--color-frame-c))]'}"
+        ></span>
+        <span
+          class="hex-clip absolute flex items-center justify-center overflow-hidden transition-transform duration-150 group-hover:scale-[1.03]
+            {s.combo && !s.hintRole && !s.isSelected && !s.isHl ? 'inset-[8.5px]' : 'inset-[7.5px]'}
             {s.hintRole
-              ? '[box-shadow:inset_0_0_0_3.5px_var(--hc),inset_0_0_0_6.5px_var(--color-bg),inset_0_0_22px_var(--hc)]'
+              ? '[box-shadow:inset_0_0_0_3.5px_var(--hc),inset_0_0_0_6.5px_var(--color-paper-2),inset_0_0_22px_var(--hc)]'
               : s.isSelected
-                ? '[box-shadow:inset_0_0_0_2.5px_var(--color-text),inset_0_0_18px_color-mix(in_srgb,var(--color-text)_24%,transparent)]'
+                ? '[box-shadow:inset_0_0_0_2.5px_var(--color-paper-ink),inset_0_0_18px_color-mix(in_srgb,var(--color-paper-ink)_24%,transparent)]'
                 : s.isHl
-                  ? '[box-shadow:inset_0_0_0_2.5px_var(--color-text),inset_0_0_20px_color-mix(in_srgb,var(--color-text)_28%,transparent)]'
+                  ? '[box-shadow:inset_0_0_0_2.5px_var(--color-paper-ink),inset_0_0_20px_color-mix(in_srgb,var(--color-paper-ink)_28%,transparent)]'
                   : s.combo
-                    ? '[box-shadow:inset_0_0_0_1px_var(--color-line-2),inset_0_0_16px_color-mix(in_srgb,var(--color-text)_14%,transparent)]'
+                    ? '[box-shadow:inset_0_0_0_1px_rgba(51,36,26,0.35),inset_0_0_16px_color-mix(in_srgb,var(--color-paper-ink)_14%,transparent)]'
                     : s.cell?.gifted
                       ? '[box-shadow:inset_0_0_0_2px_var(--color-gold),inset_0_0_16px_color-mix(in_srgb,var(--color-gold)_28%,transparent)]'
                       : ''}
             group-focus-visible:[box-shadow:inset_0_0_0_2.5px_var(--color-gold),inset_0_0_18px_color-mix(in_srgb,var(--color-gold)_30%,transparent)]
             {s.dimNonHint ? '[filter:saturate(.6)_brightness(.8)]' : ''}
             {s.isEmpty
-              ? '[background:repeating-linear-gradient(135deg,color-mix(in_srgb,var(--color-gold)_7%,transparent)_0_6px,transparent_6px_12px),var(--color-bg-2)]'
+              ? '[background:repeating-linear-gradient(135deg,#e9dfc2_0_6px,#ded0a8_6px_12px)]'
               : ''}"
           style:background={s.isEmpty ? undefined : cellBackground(s.cell!.bee)}
         >
           {#if showNumbers}
             <span
-              class="pointer-events-none absolute left-[13%] top-[12%] z-[3] rounded-[5px] bg-ink/70 px-1 text-[11px] font-extrabold leading-[15px] tabular-nums text-text-bright"
+              class="pointer-events-none absolute left-[12%] top-[11%] z-[3] -rotate-2 rounded-[5px] border border-paper-ink/25 bg-paper-2/95 px-1 text-[11px] font-extrabold leading-[15px] tabular-nums text-paper-ink shadow-[0_1px_2px_rgba(43,29,18,0.35)]"
             >
               {s.idx + 1}
             </span>
@@ -337,16 +342,6 @@
               draggable="false"
               class="pointer-events-none h-[76%] w-[70%] select-none object-contain"
             />
-            {#if s.cell.gifted}
-              <svg
-                class="pointer-events-none absolute right-[12%] top-[8%] size-[17px] text-gold"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
-              </svg>
-            {/if}
             {#if s.mut}
               <span
                 class="pointer-events-none absolute bottom-[13%] left-[12%] z-[3] rounded-[4px] px-1 py-px text-[8.5px] font-extrabold leading-[1.15] tabular-nums text-ink"
@@ -369,13 +364,26 @@
           {/if}
           {#if s.hintRole}
             <span
-              class="pointer-events-none absolute right-[9%] bottom-[11%] z-[4] grid size-[23px] place-items-center rounded-full border-2 border-[var(--color-bg)] text-[12.5px] font-black leading-none tabular-nums text-ink {s.hintRole === 'a' ? 'bg-hint-a' : 'bg-hint-b'}"
+              class="pointer-events-none absolute right-[8%] bottom-[10%] z-[4] grid size-[25px] -rotate-[8deg] place-items-center rounded-[58%_42%_55%_45%/48%_56%_44%_52%] border-2 border-paper-2 font-hand text-[18px] font-bold leading-none text-white shadow-[0_1px_3px_rgba(43,29,18,0.4)] {s.hintRole === 'a' ? 'bg-hint-a' : 'bg-hint-b'}"
               title={s.hintRole === 'a'
                 ? tr('Слот A — меняется местами с B', 'Slot A — swaps with B')
                 : tr('Слот B — меняется местами с A', 'Slot B — swaps with A')}
             >{s.hintRole.toUpperCase()}</span>
           {/if}
         </span>
+        {#if s.cell?.gifted}
+          <svg
+            class="pointer-events-none absolute right-[9%] top-[9%] z-[5] size-[23px] animate-star-sway text-gold drop-shadow-[0_1px_1px_rgba(43,29,18,0.45)]"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            stroke="var(--color-paper-2)"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
+          </svg>
+        {/if}
       </button>
     {/each}
 
