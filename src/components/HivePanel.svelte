@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { ActiveCombo } from '../lib/combos';
-  import { countBees } from '../lib/hive';
   import type { Cell } from '../lib/hive';
   import { PLURAL_FORMS, formatCount, i18n, t, tr } from '../lib/i18n.svelte';
   import type { HiveId, SwapHint } from '../lib/uiTypes';
@@ -19,7 +18,9 @@
     canCopyFromCurrent: boolean;
     hint?: SwapHint | null;
     boardMaxScale?: number;
+    /** @deprecated Dead prop; F21 removes this from App.svelte and HivePanel. */
     possibleCombosCount?: number;
+    /** @deprecated Dead prop; F21 removes this from App.svelte and HivePanel. */
     onShowPossibleCombos?: () => void;
     onUndo: () => void;
     onClearAll: () => void;
@@ -45,7 +46,7 @@
     cells,
     size,
     activeCombos,
-    selectedIdx = $bindable(null),
+    selectedIdx = null,
     canUndo,
     canCopyFromCurrent,
     hint = null,
@@ -66,23 +67,33 @@
     onOpenCombo,
   }: Props = $props();
 
-  const filled = $derived(countBees(cells, size));
-  const giftedCount = $derived.by(() => {
-    let n = 0;
-    for (let i = 0; i < size; i++) if (cells[i]?.gifted) n++;
-    return n;
+  const counts = $derived.by(() => {
+    let filled = 0;
+    let gifted = 0;
+    for (let i = 0; i < size; i++) {
+      const c = cells[i];
+      if (c) {
+        filled++;
+        if (c.gifted) gifted++;
+      }
+    }
+    return { filled, gifted };
   });
-  const allGifted = $derived(filled > 0 && giftedCount === filled);
+  const allGifted = $derived(counts.filled > 0 && counts.gifted === counts.filled);
   let hoverCombo = $state<string | null>(null);
+  // A combo that disappears (undo/edit) must not keep dimming the whole board.
+  const emphasizeCombo = $derived(
+    activeCombos.some((c) => c.code === hoverCombo) ? hoverCombo : null,
+  );
 
   const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8';
   const btnGold =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-gold bg-gold px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-[120ms] hover:bg-gold-2 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-gold bg-gold px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-[120ms] hover:bg-gold-2 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8';
   const btnNatro =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:[@media(pointer:fine)]:min-h-8';
   const iconBtn =
-    'grid place-items-center size-11 md:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-35';
+    'grid place-items-center size-11 md:[@media(pointer:fine)]:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-35';
 </script>
 
 <section
@@ -90,9 +101,6 @@
   id="{id}-hive-card"
   aria-label={title}
 >
-  
-  
-
   <header class="flex flex-col gap-1.5">
     <div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
       <span class="eyebrow">{eyebrow}</span>
@@ -100,11 +108,11 @@
       <div class="flex flex-wrap items-center gap-x-[7px] gap-y-0.5 font-mono text-[11px] tabular-nums text-faint">
         <span>{formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang])}</span>
         <span class="opacity-50">·</span>
-        <span>{formatCount(i18n.lang, filled, PLURAL_FORMS.bees[i18n.lang])}</span>
-        {#if giftedCount > 0}
+        <span>{formatCount(i18n.lang, counts.filled, PLURAL_FORMS.bees[i18n.lang])}</span>
+        {#if counts.gifted > 0}
           <span class="opacity-50">·</span>
           <span class="font-extrabold text-gold">
-            {formatCount(i18n.lang, giftedCount, PLURAL_FORMS.gifted[i18n.lang])}
+            {formatCount(i18n.lang, counts.gifted, PLURAL_FORMS.gifted[i18n.lang])}
           </span>
         {/if}
         {#if allGifted}
@@ -148,7 +156,7 @@
         type="button"
         class="{allGifted ? btnGold : btn} {allGifted ? 'border-gold/60' : ''}"
         onclick={onGiftAll}
-        disabled={filled === 0}
+        disabled={counts.filled === 0}
         aria-pressed={allGifted}
         title={allGifted
           ? tr('Все пчёлы подарочные — нажмите, чтобы снять отметку', 'All bees are gifted — press to remove the mark')
@@ -207,9 +215,9 @@
       {cells}
       {size}
       combos={activeCombos}
-      emphasizeCombo={hoverCombo}
+      {emphasizeCombo}
       interactive
-      bind:selected={selectedIdx}
+      selected={selectedIdx}
       maxScale={boardMaxScale}
       {hint}
       {onCellClick}
@@ -233,7 +241,7 @@
       {#each activeCombos as c (c.code)}
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 px-0.5 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:text-gold-soft min-h-11 md:min-h-6"
+          class="inline-flex items-center gap-1.5 px-0.5 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:text-gold-soft min-h-11 md:[@media(pointer:fine)]:min-h-6"
           onmouseenter={() => (hoverCombo = c.code)}
           onmouseleave={() => (hoverCombo = null)}
           onfocus={() => (hoverCombo = c.code)}

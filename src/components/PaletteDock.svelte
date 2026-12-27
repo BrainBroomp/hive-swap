@@ -19,7 +19,6 @@
     onSelectedCellChange: (updater: (c: Cell) => Cell) => void;
     onClearSelected: () => void;
     onDeselect: () => void;
-    onPaletteDragStart?: (e: DragEvent, bee: string) => void;
   }
 
   let {
@@ -33,13 +32,12 @@
     onSelectedCellChange,
     onClearSelected,
     onDeselect,
-    onPaletteDragStart,
   }: Props = $props();
 
   let query = $state('');
   let rarity = $state<Rarity | 'all'>('all');
 
-  const rarityFilters: { value: Rarity | 'all'; label: string }[] = [
+  const rarityFilters = $derived<{ value: Rarity | 'all'; label: string }[]>([
     { value: 'all', label: t('label.all') },
     { value: 'Common', label: t('rarityFilter.common') },
     { value: 'Rare', label: t('rarityFilter.rare') },
@@ -47,7 +45,7 @@
     { value: 'Legendary', label: t('rarityFilter.legendary') },
     { value: 'Mythic', label: t('rarityFilter.mythic') },
     { value: 'Event', label: t('rarityFilter.event') },
-  ];
+  ]);
 
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -62,26 +60,21 @@
   const selMut = $derived(selectedCell?.mutation ? MUTATION_COLORS[selectedCell.mutation] : undefined);
 
   const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold data-[active=true]:text-gold-ink disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold data-[active=true]:text-gold-ink disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8';
   const chipBtn =
     'inline-flex items-center rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft [@media(pointer:coarse)]:min-h-11';
   const selectCls =
-    'min-h-11 min-w-0 flex-1 cursor-pointer rounded-md border border-line-2 bg-bg px-2 py-1.5 text-[12px] font-semibold text-text outline-none transition-colors duration-[120ms] focus:border-gold md:min-h-8 [&>option]:bg-panel-2';
+    'min-h-11 min-w-0 flex-1 cursor-pointer rounded-md border border-line-2 bg-bg px-2 py-1.5 text-[12px] font-semibold text-text outline-none transition-colors duration-[120ms] focus:border-gold md:[@media(pointer:fine)]:min-h-8 [&>option]:bg-panel-2';
   const toolBtn =
-    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[5px] px-1 py-1.5 text-[12px] font-semibold whitespace-nowrap text-muted transition-colors duration-[120ms] hover:text-text data-[active=true]:bg-gold data-[active=true]:text-gold-ink md:min-h-9';
+    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[5px] px-1 py-1.5 text-[12px] font-semibold whitespace-nowrap text-muted transition-colors duration-[120ms] hover:text-text data-[active=true]:bg-gold data-[active=true]:text-gold-ink md:[@media(pointer:fine)]:min-h-9';
 
+  // Single tool owner: App switches to 'brush' from the brush intent (b.bee).
   function pickBee(id: string) {
     onBrushChange({ ...brush, bee: id });
-    onToolChange('brush');
   }
 
   function handlePaletteDragStart(e: DragEvent, bee: string) {
-    if (onPaletteDragStart) {
-      onPaletteDragStart(e, bee);
-      return;
-    }
     e.dataTransfer?.setData(DRAG_BEE_MIME, bee);
-    e.dataTransfer?.setData('text/plain', bee);
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
   }
 </script>
@@ -184,7 +177,7 @@
   <div class="relative">
     <svg class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
     <input
-      class="min-h-11 w-full rounded-md border border-line-2 bg-bg py-2 pr-2.5 pl-8 text-[13px] text-text placeholder:text-faint transition-colors duration-[120ms] outline-none hover:border-line-strong focus:border-gold md:min-h-9"
+      class="min-h-11 w-full rounded-md border border-line-2 bg-bg py-2 pr-2.5 pl-8 text-[13px] text-text placeholder:text-faint transition-colors duration-[120ms] outline-none hover:border-line-strong focus:border-gold md:[@media(pointer:fine)]:min-h-9"
       type="search"
       placeholder={t('tool.searchBeePlaceholder')}
       bind:value={query}
@@ -220,7 +213,7 @@
         {/if}
         <button
           type="button"
-          class="ml-auto grid size-11 flex-none place-items-center rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text md:size-8"
+          class="ml-auto grid size-11 flex-none place-items-center rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text md:[@media(pointer:fine)]:size-8"
           onclick={onDeselect}
           title={tr('Снять выделение', 'Deselect')}
           aria-label={tr('Снять выделение', 'Deselect')}
@@ -269,22 +262,22 @@
     <div
       class="grid grid-cols-3 gap-2 md:grid-cols-2"
       role="group"
-      aria-label={t('tool.searchBee')}
+      aria-label={t('tool.hiveEditor')}
     >
-      {#each filtered.map((b) => ({ b, active: brush.bee === b.id, name: beeName(b.id, i18n.lang) })) as item (item.b.id)}
+      {#each filtered as b (b.id)}
         <button
           type="button"
           class="relative flex min-h-11 min-w-0 flex-col items-center gap-0.5 rounded-md border border-line bg-panel-2 px-1 pt-2 pb-1.5 text-muted transition-[color,border-color,background-color] duration-[120ms] hover:border-line-strong hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold/10 data-[active=true]:text-text"
-          data-active={item.active}
-          aria-pressed={item.active}
-          onclick={() => pickBee(item.b.id)}
+          data-active={brush.bee === b.id}
+          aria-pressed={brush.bee === b.id}
+          onclick={() => pickBee(b.id)}
           draggable="true"
-          ondragstart={(e) => handlePaletteDragStart(e, item.b.id)}
-          title="{item.name} ({item.b.id}) · {rarityLabel(item.b.rarity, i18n.lang)} · {item.b.giftedDesc}"
+          ondragstart={(e) => handlePaletteDragStart(e, b.id)}
+          title="{beeName(b.id, i18n.lang)} ({b.id}) · {rarityLabel(b.rarity, i18n.lang)} · {b.giftedDesc}"
         >
-          <img src={BEE_ICON[item.b.id]} alt={item.name} draggable="false" class="bee-tile pointer-events-none size-[34px] rounded-md p-0.5 object-contain" />
-          <span class="w-full min-w-0 truncate text-[11px] font-semibold leading-[1.2]">{item.name}</span>
-          <span class="font-mono text-[8.5px] tracking-[0.1em] text-faint uppercase">{rarityLabel(item.b.rarity, i18n.lang)}</span>
+          <img src={BEE_ICON[b.id]} alt={beeName(b.id, i18n.lang)} draggable="false" class="bee-tile pointer-events-none size-[34px] rounded-md p-0.5 object-contain" />
+          <span class="w-full min-w-0 truncate text-[11px] font-semibold leading-[1.2]">{beeName(b.id, i18n.lang)}</span>
+          <span class="font-mono text-[8.5px] tracking-[0.1em] text-faint uppercase">{rarityLabel(b.rarity, i18n.lang)}</span>
         </button>
       {/each}
     </div>
