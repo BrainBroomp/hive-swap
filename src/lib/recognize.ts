@@ -4,6 +4,7 @@ import {
   COLOR_MID,
   COLOR_OK,
   autoDetectGridCore,
+  autoDetectGridWithDiagnosticsCore,
   buildTemplatesFromPatches,
   clampGrid,
   colorCheckBucket,
@@ -145,7 +146,12 @@ export function colorCheckForBee(
 
 /** Finds the main honeycomb in a full screenshot. */
 export function autoDetectGrid(img: HTMLImageElement, rows: number): GridParams {
-  return autoDetectGridCore(rgbaFromImage(img), rows);
+  return autoDetectGridCore(rgbaFromImage(img), rows, gameTemplates);
+}
+
+/** Auto grid detection with confidence / fallback diagnostics (additive API). */
+export function autoDetectGridWithDiagnostics(img: HTMLImageElement, rows: number) {
+  return autoDetectGridWithDiagnosticsCore(rgbaFromImage(img), rows, gameTemplates);
 }
 
 /**

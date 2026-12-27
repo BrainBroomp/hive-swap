@@ -1540,8 +1540,8 @@ export function defaultGrid(width: number, height: number, rows: number): GridPa
   return { cx, cy, cw, ch };
 }
 
-export function clampGrid(g: GridParams, width: number, height: number): GridParams {
-  const cw = Math.max(width * 0.02, Math.min(width * 0.12, g.cw));
+export function clampGrid(g: GridParams, width: number, height: number, maxCwFrac = 0.12): GridParams {
+  const cw = Math.max(width * 0.02, Math.min(width * maxCwFrac, g.cw));
   const ch = Math.max(height * 0.03, Math.min(height * 0.2, g.ch));
   const cx = Math.max(-width * 0.2, Math.min(width * 1.2, g.cx));
   const cy = Math.max(-height * 0.2, Math.min(height * 1.2, g.cy));
@@ -1747,10 +1747,28 @@ export function refineGridByIconsCore(img: RgbaImage, rows: number, init: GridPa
  * matches a 5 x rows hive. Returns a grid fitted to its bounding box and then
  * snapped to the icon centres of the cells.
  */
-export function autoDetectGridCore(img: RgbaImage, rows: number): GridParams {
+export interface GridDetectionDiagnostics {
+  grid: GridParams;
+  rows: number;
+  /** Best candidate's mean relative top1-top2 cheap margin. */
+  meanMargin: number;
+  /** Best candidate's mean winner colour similarity. */
+  meanColorSim: number;
+  /** Recognition score used to rank hypotheses (includes row prior / penalties). */
+  score: number;
+  /** True when the best candidate was rejected in favour of defaultGrid. */
+  fellBack: boolean;
+  lowConfidence: boolean;
+}
+
+/** Gold-CC shape hypotheses for one row count, ordered by shape score. */
+function goldCcGridCandidatesCore(
+  img: RgbaImage,
+  rows: number,
+): { rough: GridParams; shapeScore: number }[] {
   const W = img.width;
   const H = img.height;
-  if (!W || !H) return defaultGrid(1000, 600, rows);
+  if (!W || !H) return [];
   const sw = 240;
   const sh = Math.max(1, Math.round((H / W) * sw));
   const small = downscaleRgba(img, sw, sh);
@@ -1833,7 +1851,7 @@ export function autoDetectGridCore(img: RgbaImage, rows: number): GridParams {
   }
   const targetAspect = 5.767 / (rows + 0.5);
   const minArea = sw * sh * 0.015;
-  const candidates: { c: (typeof comps)[number]; score: number }[] = [];
+  const shapeCands: { c: (typeof comps)[number]; score: number }[] = [];
   for (const c of comps) {
     if (c.area < minArea) continue;
     const w = c.x1 - c.x0 + 1;
@@ -1844,19 +1862,14 @@ export function autoDetectGridCore(img: RgbaImage, rows: number): GridParams {
     if (ratio < 0.62 || ratio > 1.55) continue;
     let score = c.area * Math.exp(-Math.abs(Math.log(ratio)) * 1.2);
     if (touchesSide) score *= 0.25;
-    candidates.push({ c, score });
+    shapeCands.push({ c, score });
   }
-  candidates.sort((a, b) => b.score - a.score);
-  if (!candidates.length) return refineGridByIconsCore(img, rows, defaultGrid(W, H, rows));
+  shapeCands.sort((a, b) => b.score - a.score);
 
   const sx = W / sw;
   const sy = H / sh;
-  // Multi-hypothesis-lite: refine up to the top 3 CCs and pick the grid with
-  // the most inlier icon observations (tie-break by CC shape score).
-  let bestGrid: GridParams | null = null;
-  let bestInliers = -1;
-  let bestScore = -Infinity;
-  for (const cand of candidates.slice(0, 3)) {
+  const out: { rough: GridParams; shapeScore: number }[] = [];
+  for (const cand of shapeCands.slice(0, 3)) {
     const c = cand.c;
     const wC = c.x1 - c.x0 + 1;
     const hC = c.y1 - c.y0 + 1;
@@ -1881,10 +1894,8 @@ export function autoDetectGridCore(img: RgbaImage, rows: number): GridParams {
     const bx1 = (tx1 + 1) * sx;
     const by0 = ty0 * sy;
     const by1 = (ty1 + 1) * sy;
-    const bw = bx1 - bx0;
-    const bh = by1 - by0;
-    const chH = bh / (rows + 0.5);
-    const cwW = bw / 5.3333;
+    const chH = (by1 - by0) / (rows + 0.5);
+    const cwW = (bx1 - bx0) / 5.3333;
     let ch = chH;
     let cw = cwW;
     // If one dimension looks implausible, derive both from the other one.
@@ -1892,21 +1903,125 @@ export function autoDetectGridCore(img: RgbaImage, rows: number): GridParams {
       ch = (chH + cwW / 1.0814) / 2;
       cw = ch * 1.0814;
     }
-    const rough: GridParams = {
-      cx: bx0 + 0.667 * cw,
-      cy: by0 + ch,
-      cw,
-      ch,
-    };
+    out.push({ rough: { cx: bx0 + 0.667 * cw, cy: by0 + ch, cw, ch }, shapeScore: cand.score });
+  }
+  return out;
+}
+
+/** Cheap recognition score of a candidate grid (every 2nd cell, no shift search):
+ *  mean patch score plus scale-normalized top1-top2 margin. */
+function scoreGridCheap(
+  img: RgbaImage,
+  g: GridParams,
+  rows: number,
+  templates: GameTemplate[],
+): { score: number; meanMargin: number; meanColorSim: number } {
+  let scoreSum = 0;
+  let marginSum = 0;
+  let n = 0;
+  for (let i = 0; i < rows * 5; i += 2) {
+    const { x, y } = cellCenter(i, rows, g);
+    const r = recognizePatchCore(img, x, y, g.ch, templates);
+    const s1 = r.top[0]?.score ?? 0;
+    const s2 = r.top[1]?.score ?? 0;
+    scoreSum += r.score;
+    marginSum += (s1 - s2) / Math.max(0.4, s1);
+    n++;
+  }
+  const meanScore = scoreSum / (n || 1);
+  const meanMargin = marginSum / (n || 1);
+  // Row prior: 10-row (50-cell) hives dominate; penalise CC scale variants
+  // so oversized/undersized cells cannot win on raw score alone.
+  const rowPrior = rows === 10 || rows === 9 ? 0.1 : 0;
+  return { score: meanScore + 0.5 * meanMargin + rowPrior, meanMargin, meanColorSim: meanScore };
+}
+
+/** Minimum mean relative cheap margin for a confident auto grid. */
+const AUTO_MIN_MARGIN = 0.035;
+
+/** Recognition-scored grid hypotheses with icon-centroid shift refinement. */
+export function autoDetectGridWithDiagnosticsCore(
+  img: RgbaImage,
+  rows: number,
+  templates?: GameTemplate[],
+): GridDetectionDiagnostics {
+  const W = img.width;
+  const H = img.height;
+  if (!W || !H) {
+    return { grid: defaultGrid(1000, 600, rows), rows, meanMargin: 0, meanColorSim: 0, score: -1, fellBack: true, lowConfidence: true };
+  }
+  const roughs = goldCcGridCandidatesCore(img, rows);
+  if (!templates || !roughs.length) {
+    return { grid: autoDetectGridCore(img, rows), rows, meanMargin: 0, meanColorSim: 0, score: 0, fellBack: false, lowConfidence: false };
+  }
+  // Scale variants around the top CC hypotheses plus the default grid.
+  const hypotheses: { g: GridParams; penalty: number }[] = [{ g: defaultGrid(W, H, rows), penalty: 0.25 }];
+  for (const { rough } of roughs.slice(0, 2)) {
+    const base = refineGridByIconsWithCountCore(img, rows, rough).grid;
+    for (const scale of [0.5, 1, 2]) {
+      hypotheses.push({
+        g: clampGrid({ cx: base.cx, cy: base.cy, cw: base.cw * scale, ch: base.ch * scale }, W, H, 0.25),
+        penalty: 0.25 * Math.abs(Math.log(scale)),
+      });
+    }
+  }
+  const scored = hypotheses.map(({ g, penalty }) => {
+    const s = scoreGridCheap(img, g, rows, templates);
+    return { g, penalty, ...s, score: s.score - penalty };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  // Shift refinement: icon-centroid least squares on the top 2 hypotheses.
+  let best = scored[0];
+  for (const cand of scored.slice(0, 2)) {
+    const { grid } = refineGridByIconsWithCountCore(img, rows, cand.g);
+    const s = scoreGridCheap(img, grid, rows, templates);
+    const combined = s.score - cand.penalty;
+    if (combined > best.score) best = { g: grid, penalty: cand.penalty, ...s, score: combined };
+  }
+  const d = defaultGrid(W, H, rows);
+  const nearDefault = Math.abs(best.g.cx - d.cx) < 2 && Math.abs(best.g.cy - d.cy) < 2 &&
+    Math.abs(best.g.cw - d.cw) < 2 && Math.abs(best.g.ch - d.ch) < 2;
+  const lowConfidence = best.meanMargin < AUTO_MIN_MARGIN;
+  const fellBack = lowConfidence && !nearDefault;
+  return {
+    grid: fellBack ? d : best.g,
+    rows,
+    meanMargin: best.meanMargin,
+    meanColorSim: best.meanColorSim,
+    score: best.score,
+    fellBack,
+    lowConfidence,
+  };
+}
+
+/**
+ * Finds the main honeycomb in a full screenshot by locating gold pixels,
+ * dilating them into one connected region and choosing the region whose shape
+ * matches a 5 x rows hive. Returns a grid fitted to its bounding box and then
+ * snapped to the icon centres of the cells. When templates are supplied,
+ * hypotheses are ranked by cheap recognition score instead of inlier count.
+ */
+export function autoDetectGridCore(img: RgbaImage, rows: number, templates?: GameTemplate[]): GridParams {
+  if (templates) return autoDetectGridWithDiagnosticsCore(img, rows, templates).grid;
+  const W = img.width;
+  const H = img.height;
+  if (!W || !H) return defaultGrid(1000, 600, rows);
+  const roughs = goldCcGridCandidatesCore(img, rows);
+  if (!roughs.length) return refineGridByIconsCore(img, rows, defaultGrid(W, H, rows));
+  let bestGrid: GridParams | null = null;
+  let bestInliers = -1;
+  let bestScore = -Infinity;
+  for (const { rough, shapeScore } of roughs) {
     const { grid, inliers } = refineGridByIconsWithCountCore(img, rows, rough);
-    if (inliers > bestInliers || (inliers === bestInliers && cand.score > bestScore)) {
+    if (inliers > bestInliers || (inliers === bestInliers && shapeScore > bestScore)) {
       bestGrid = grid;
       bestInliers = inliers;
-      bestScore = cand.score;
+      bestScore = shapeScore;
     }
   }
   return bestGrid!;
 }
+
 
 export function summarizeRecognition(
   recs: (CellRecognition | null)[],

@@ -36,6 +36,7 @@ const FIX = '/tmp/opencode/corpus-fixtures';
 const OUT_JSON = ROOT + 'docs/corpus/decision-logs.json';
 const OUT_MD = ROOT + 'docs/corpus/decision-logs.md';
 const ROWS_TO_TRY = [10, 9, 8, 7, 6, 5];
+const AUTO_MODE = process.argv.includes('--auto');
 
 const PY_FIXTURES = `
 import glob, json, os, sys
@@ -123,6 +124,9 @@ interface ImageLog {
   rows: number;
   grid: C.GridParams;
   gridSource: 'auto' | 'manual' | 'fallback';
+  gridMatch: boolean | null;
+  autoMeanMargin: number | null;
+  autoFellBack: boolean | null;
   gridCandidates: GridCandidate[];
   cells: CellLog[];
   labeled: number;
@@ -259,11 +263,21 @@ async function main(): Promise<void> {
     const img: C.RgbaImage = { width: m.width, height: m.height, data };
     const manual = L.grid?.[m.image];
     const rowOverride = L.rows?.[m.image];
-    const candidates = ROWS_TO_TRY.map((rows) => evalCandidate(img, C.autoDetectGridCore(img, rows), rows));
+    const candidates = AUTO_MODE ? [] : ROWS_TO_TRY.map((rows) => evalCandidate(img, C.autoDetectGridCore(img, rows), rows));
     let rows: number;
     let grid: C.GridParams;
     let gridSource: 'auto' | 'manual' | 'fallback';
-    if (manual) {
+    let autoMeanMargin: number | null = null;
+    let autoFellBack: number | null = null;
+    if (AUTO_MODE) {
+      const dets = ROWS_TO_TRY.map((r) => C.autoDetectGridWithDiagnosticsCore(img, r, templates));
+      const best = dets.sort((a, b) => b.score - a.score)[0];
+      rows = best.rows;
+      grid = best.grid;
+      gridSource = best.fellBack ? 'fallback' : 'auto';
+      autoMeanMargin = best.meanMargin;
+      autoFellBack = best.fellBack ? 1 : 0;
+    } else if (manual) {
       grid = C.clampGrid(manual, m.width, m.height);
       rows = rowOverride ?? 10;
       gridSource = 'manual';
@@ -282,6 +296,11 @@ async function main(): Promise<void> {
     }
     const trace: C.CellStageTrace[] = [];
     const finalRecs = C.recognizeCellsCore(img, grid, rows * 5, templates, trace);
+    const gridMatch = manual
+      ? rows === (rowOverride ?? 10) &&
+        Math.hypot(grid.cx - manual.cx, grid.cy - manual.cy) < 0.25 * manual.ch &&
+        Math.abs(grid.cw - manual.cw) < 0.25 * manual.cw
+      : null;
     const imageLabels = L.labels?.[m.image] ?? {};
     const cells: CellLog[] = [];
     let labeled = 0, top1Correct = 0, okNum = 0, okDen = 0;
@@ -342,7 +361,7 @@ async function main(): Promise<void> {
     imageLogs.push({
       image: m.image, width: m.width, height: m.height,
       shotType: L.shotTypes?.[m.image] ?? 'unknown',
-      rows, grid, gridSource, gridCandidates: candidates, cells,
+      rows, grid, gridSource, gridMatch, autoMeanMargin, autoFellBack, gridCandidates: candidates, cells,
       labeled, top1Correct, okPrecisionNum: okNum, okPrecisionDen: okDen,
     });
   }
@@ -387,6 +406,8 @@ async function main(): Promise<void> {
     gridAuto: imageLogs.filter((i) => i.gridSource === 'auto').length,
     gridManual: imageLogs.filter((i) => i.gridSource === 'manual').length,
     gridFallback: imageLogs.filter((i) => i.gridSource === 'fallback').length,
+    gridMatch: imageLogs.filter((i) => i.gridMatch === true).length,
+    gridMatchDen: imageLogs.filter((i) => i.gridMatch !== null).length,
     hiveWideFlips: allCells.filter((c) => c.hiveWideFlip).length,
     patchTop1,
     patchTop1Accuracy: patchLabeled.length ? patchTop1 / patchLabeled.length : 0,
@@ -485,6 +506,7 @@ async function main(): Promise<void> {
   await Bun.write(OUT_MD, lines.join('\n'));
   console.log('cheapRankRecall:', JSON.stringify(rankStats));
   console.log('stageFlips:', JSON.stringify(stageFlips));
+  console.log(`gridMatch=${stats.gridMatch}/${stats.gridMatchDen}`);
   console.log(`images=${stats.images} labeled=${stats.labeledCells} top1=${totalCorrect}/${totalLabeled} (${fmt(100 * stats.top1Accuracy, 1)}%) okPrec=${okNumAll}/${okDenAll} grid(auto/manual/fallback)=${stats.gridAuto}/${stats.gridManual}/${stats.gridFallback} flips=${stats.hiveWideFlips} patchTop1=${patchTop1}/${patchLabeled.length} patchOkPrec=${patchOkNum}/${patchOkDen}`);
   console.log('top confusions:', stats.confusions.slice(0, 10).map((c) => `${c.pair} x${c.count}`).join(', '));
 }

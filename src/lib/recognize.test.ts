@@ -14,6 +14,7 @@ import {
   EMPTY_EDGE_MAX,
   GIFTED_MIN_CH,
   autoDetectGridCore,
+  autoDetectGridWithDiagnosticsCore,
   downscaleRgba,
   buildTemplatesFromPatches,
   clampGrid,
@@ -442,6 +443,52 @@ describe('recognizeCore fixtures', () => {
     expect(def.ch).toBeGreaterThan(0);
     expect(isGold(200, 160, 40)).toBe(true);
     expect(isGold(30, 30, 30)).toBe(false);
+  });
+
+  test('autoDetectGridWithDiagnosticsCore scores recognition hypotheses and refines', () => {
+    const W = 600;
+    const H = 600;
+    const data = new Uint8ClampedArray(W * H * 4);
+    // Gold background (hive frame) with dark gaps so gold CCs form one blob.
+    for (let i = 0; i < W * H; i++) {
+      data[i * 4] = 200;
+      data[i * 4 + 1] = 160;
+      data[i * 4 + 2] = 40;
+      data[i * 4 + 3] = 255;
+    }
+    const trueGrid: GridParams = { cx: 130, cy: 100, cw: 40, ch: 37 };
+    const rows = 10;
+    for (let i = 0; i < rows * 5; i++) {
+      const { x, y } = cellCenter(i, rows, trueGrid);
+      const rgba = patches[i % patches.length].rgba;
+      const half = 16;
+      for (let py = -half; py < half; py++) {
+        for (let px = -half; px < half; px++) {
+          const dx = Math.round(x + px);
+          const dy = Math.round(y + py);
+          if (dx < 0 || dy < 0 || dx >= W || dy >= H) continue;
+          const so = ((py + half) * 32 + (px + half)) * 4;
+          const do_ = (dy * W + dx) * 4;
+          data[do_] = rgba[so];
+          data[do_ + 1] = rgba[so + 1];
+          data[do_ + 2] = rgba[so + 2];
+          data[do_ + 3] = 255;
+        }
+      }
+    }
+    const img: RgbaImage = { width: W, height: H, data };
+    const diag = autoDetectGridWithDiagnosticsCore(img, rows, templates);
+    for (const v of [diag.grid.cx, diag.grid.cy, diag.grid.cw, diag.grid.ch, diag.meanMargin, diag.meanColorSim]) {
+      expect(Number.isFinite(v)).toBe(true);
+    }
+    expect(diag.rows).toBe(rows);
+    expect(diag.grid.cw / diag.grid.ch).toBeGreaterThan(0.85);
+    expect(diag.grid.cw / diag.grid.ch).toBeLessThan(1.3);
+    expect(autoDetectGridCore(img, rows, templates).cw).toBe(diag.grid.cw);
+    const empty = autoDetectGridWithDiagnosticsCore({ width: 0, height: 0, data: new Uint8ClampedArray(0) }, rows, templates);
+    expect(empty.fellBack).toBe(true);
+    expect(empty.lowConfidence).toBe(true);
+    expect(empty.grid.cw).toBe(defaultGrid(1000, 600, rows).cw);
   });
 
   test('summarizeRecognition counts ok/check/none and empty separately', () => {
