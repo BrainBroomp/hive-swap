@@ -3,12 +3,15 @@ import {
   createApp,
   hiveColor,
   type App,
+  type AppOptions,
   type CellData,
   type PublicHive,
 } from "./server.ts";
 
 const BASE = "http://localhost";
 const IP = "203.0.113.7";
+const PROXY = { requestIP: () => ({ address: "127.0.0.1" }) };
+const ADMIN = "0123456789abcdef0123456789abcdef01234567"; // >= 32 chars
 
 let app: App;
 let ipCounter = 0;
@@ -16,6 +19,10 @@ let ipCounter = 0;
 function nextIp(): string {
   ipCounter += 1;
   return `198.51.100.${(ipCounter % 250) + 1}`;
+}
+
+function makeApp(options: AppOptions = {}): App {
+  return createApp(":memory:", { trustedProxyHops: 1, ...options });
 }
 
 function cells(
@@ -33,26 +40,25 @@ function hiveInput(
   return { name: "Test hive", size: 25, cells: cells("Basic"), ...overrides };
 }
 
-function req(path: string, init: RequestInit = {}, ip = IP): Promise<Response> {
-  return app.fetch(
-    new Request(BASE + path, {
-      ...init,
-      headers: {
-        "x-forwarded-for": ip,
-        ...(init.headers as Record<string, string> | undefined),
-      },
-    }),
-  );
+function req(
+  path: string,
+  init: RequestInit = {},
+  ip: string | null = IP,
+  server = PROXY,
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (ip !== null) headers.set("x-forwarded-for", ip);
+  return app.fetch(new Request(BASE + path, { ...init, headers }), server);
 }
 
-function get(path: string, ip = IP): Promise<Response> {
+function get(path: string, ip: string | null = IP): Promise<Response> {
   return req(path, { method: "GET" }, ip);
 }
 
 function post(
   path: string,
   body: unknown,
-  ip = IP,
+  ip: string | null = IP,
   headers: Record<string, string> = {},
 ): Promise<Response> {
   return req(
@@ -69,8 +75,9 @@ function post(
 function del(
   path: string,
   headers: Record<string, string> = {},
+  ip: string | null = IP,
 ): Promise<Response> {
-  return req(path, { method: "DELETE", headers });
+  return req(path, { method: "DELETE", headers }, ip);
 }
 
 async function publish(
@@ -84,37 +91,48 @@ async function publish(
 
 const ids = (hives: PublicHive[]) => hives.map((h) => h.id).sort();
 
-const savedEnv = {
-  ADMIN_TOKEN: process.env.ADMIN_TOKEN,
-  ALLOWED_ORIGIN: process.env.ALLOWED_ORIGIN,
-};
+const envKeys = [
+  "ADMIN_TOKEN",
+  "ALLOWED_ORIGIN",
+  "NODE_ENV",
+  "BUN_ENV",
+  "TRUSTED_PROXY_HOPS",
+  "PUBLISH_RATE_LIMIT_MAX",
+  "VOTE_RATE_LIMIT_MAX",
+  "GET_RATE_LIMIT_MAX",
+  "DELETE_RATE_LIMIT_MAX",
+  "PUBLISH_QUOTA_PER_DAY",
+  "MAX_HIVES",
+] as const;
+const savedEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
 
 beforeEach(() => {
-  delete process.env.ADMIN_TOKEN;
-  delete process.env.ALLOWED_ORIGIN;
-  app = createApp(":memory:");
+  for (const k of envKeys) delete process.env[k];
+  app = makeApp();
 });
 
 afterEach(() => {
   app.db.close();
-  for (const [key, value] of Object.entries(savedEnv)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+  for (const k of envKeys) {
+    const value = savedEnv[k];
+    if (value === undefined) delete process.env[k];
+    else process.env[k] = value;
   }
 });
 
 describe("health, routing, CORS", () => {
-  test("GET /health returns ok:true with default CORS", async () => {
+  test("GET /health returns ok:true with security headers and fail-closed CORS", async () => {
     const res = await get("/health");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
-    expect(res.headers.get("access-control-allow-origin")).toBe("*");
-    expect(res.headers.get("access-control-allow-methods")).toBe(
-      "GET, POST, DELETE, OPTIONS",
-    );
-    expect(res.headers.get("access-control-allow-headers")).toBe(
-      "Content-Type, X-Admin-Token",
-    );
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    expect(res.headers.get("vary")).toBe("Origin");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("cross-origin-resource-policy")).toBe("same-origin");
+    expect(res.headers.get("permissions-policy")).toContain("camera=()");
   });
 
   test("unknown route and wrong methods return JSON errors", async () => {
@@ -127,27 +145,45 @@ describe("health, routing, CORS", () => {
     expect((await get("/hives/abc/vote")).status).toBe(405);
   });
 
-  test("OPTIONS preflight honours ALLOWED_ORIGIN", async () => {
+  test("OPTIONS preflight honours ALLOWED_ORIGIN and excludes X-Admin-Token", async () => {
     process.env.ALLOWED_ORIGIN = "https://example.github.io";
-    const res = await req("/hives", { method: "OPTIONS" });
+    const res = await req("/hives", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://example.github.io",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "content-type, x-voter-token",
+      },
+    });
     expect(res.status).toBe(204);
     expect(res.headers.get("access-control-allow-origin")).toBe(
       "https://example.github.io",
     );
-    expect(res.headers.get("access-control-allow-methods")).toContain("DELETE");
-    expect(res.headers.get("access-control-allow-headers")).toContain(
+    expect(res.headers.get("access-control-allow-methods")).toBe(
+      "GET, POST, OPTIONS",
+    );
+    expect(res.headers.get("access-control-allow-headers")).toBe(
+      "Content-Type, X-Voter-Token",
+    );
+    expect(res.headers.get("access-control-allow-headers")).not.toContain(
       "X-Admin-Token",
     );
+    expect(res.headers.get("vary")).toBe("Origin");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     const getRes = await get("/hives");
-    expect(getRes.headers.get("access-control-allow-origin")).toBe(
+    expect(getRes.headers.get("access-control-allow-origin")).toBeNull();
+    const originRes = await req("/hives", {
+      headers: { origin: "https://example.github.io" },
+    });
+    expect(originRes.headers.get("access-control-allow-origin")).toBe(
       "https://example.github.io",
     );
   });
 
   test("unexpected internal error returns JSON 500", async () => {
-    const tmp = createApp(":memory:");
+    const tmp = createApp(":memory:", { trustedProxyHops: 1 });
     tmp.db.close();
-    const res = await tmp.fetch(new Request(BASE + "/hives"));
+    const res = await tmp.fetch(new Request(BASE + "/hives"), PROXY);
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "Internal server error" });
   });
@@ -173,12 +209,12 @@ describe("POST /hives and GET /hives", () => {
 
     const res = await get("/hives");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ hives: [created] });
+    expect(await res.json()).toEqual({ hives: [{ ...created, yourVote: 0 }] });
   });
 
-  test("normalizes gifted/mutation and persists targetCells", async () => {
+  test("normalizes mutation and persists targetCells; gifted is strict boolean", async () => {
     const target = [
-      { bee: "Rad", gifted: 1, mutation: "Attack" },
+      { bee: "Rad", gifted: true, mutation: "Attack" },
       ...cells("Basic", 24),
     ];
     const created = await publish({
@@ -201,6 +237,17 @@ describe("POST /hives and GET /hives", () => {
       gifted: true,
       mutation: "Attack",
     });
+    for (const bad of ["false", 1, [], {}]) {
+      const res = await post(
+        "/hives",
+        hiveInput({
+          cells: [{ bee: "Basic", gifted: bad }, ...cells("Basic", 24)],
+        }),
+        nextIp(),
+      );
+      expect(res.status, JSON.stringify(bad)).toBe(400);
+      expect((await res.json()).error).toContain("gifted must be a boolean");
+    }
   });
 
   test("null empty slots round-trip in cells and targetCells", async () => {
@@ -263,6 +310,7 @@ describe("POST /hives and GET /hives", () => {
       ],
       ["cell empty object", hiveInput({ cells: [{}, ...cells("Basic", 24)] })],
       ["unknown bee", hiveInput({ cells: cells("NotABee") })],
+      ["prototype bee", hiveInput({ cells: cells("constructor") })],
       ["empty bee", hiveInput({ cells: cells("") })],
       ["long bee", hiveInput({ cells: cells("x".repeat(41)) })],
       [
@@ -279,6 +327,12 @@ describe("POST /hives and GET /hives", () => {
         hiveInput({ targetCells: cells("Basic", 30) }),
       ],
       ["targetCells unknown bee", hiveInput({ targetCells: cells("NoBee") })],
+      [
+        "gifted string coercion",
+        hiveInput({
+          cells: [{ bee: "Basic", gifted: "false" }, ...cells("Basic", 24)],
+        }),
+      ],
     ];
     for (const [label, body] of cases) {
       const res = await post("/hives", body, nextIp());
@@ -328,6 +382,33 @@ describe("POST /hives and GET /hives", () => {
       nextIp(),
     );
     expect(streamed.status).toBe(413);
+  });
+
+  test("slow body is aborted with 408", async () => {
+    const slow = makeApp({ bodyTimeoutMs: 30 });
+    try {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{"));
+        },
+      });
+      const res = await slow.fetch(
+        new Request(BASE + "/hives", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-forwarded-for": IP,
+          },
+          body: stream,
+          duplex: "half",
+        } as RequestInit),
+        PROXY,
+      );
+      expect(res.status).toBe(408);
+      expect((await res.json()).error).toContain("timeout");
+    } finally {
+      slow.db.close();
+    }
   });
 });
 
@@ -444,10 +525,15 @@ describe("filters, sort, paging", () => {
     for (const q of [
       "sort=bad",
       "color=chartreuse",
+      "color=constructor",
+      "color=__proto__",
+      "color=toString",
       "minLikes=-1",
       "offset=-1",
       "limit=abc",
+      "limit=999999999999999999999",
       "size=abc",
+      "size=" + Array(7).fill("25").join("&size="),
     ]) {
       const res = await get("/hives?" + q);
       expect(res.status, q).toBe(400);
@@ -474,6 +560,43 @@ describe("filters, sort, paging", () => {
     expect(ids((await (await get("/hives?q=Attack")).json()).hives)).toEqual(
       [],
     );
+  });
+
+  test("SQL paging pushes ORDER BY / LIMIT / OFFSET into SQL", async () => {
+    const created: PublicHive[] = [];
+    for (let i = 0; i < 12; i++)
+      created.push(await publish({ name: "Hive " + i }));
+    const page1 = (await (await get("/hives?sort=new&limit=5&offset=0")).json())
+      .hives as PublicHive[];
+    const page2 = (await (await get("/hives?sort=new&limit=5&offset=5")).json())
+      .hives as PublicHive[];
+    const page3 = (
+      await (await get("/hives?sort=new&limit=5&offset=10")).json()
+    ).hives as PublicHive[];
+    expect(page1.map((h) => h.id)).toEqual(
+      created
+        .slice(-5)
+        .reverse()
+        .map((h) => h.id),
+    );
+    expect(page2.map((h) => h.id)).toEqual(
+      created
+        .slice(-10, -5)
+        .reverse()
+        .map((h) => h.id),
+    );
+    expect(page3.map((h) => h.id)).toEqual(
+      created
+        .slice(0, 2)
+        .reverse()
+        .map((h) => h.id),
+    );
+    const plan = app.db
+      .query(
+        "EXPLAIN QUERY PLAN SELECT * FROM hives ORDER BY (likes - dislikes) DESC, created_at DESC, id DESC LIMIT 5 OFFSET 0",
+      )
+      .all() as Array<{ detail: string }>;
+    expect(plan.some((row) => row.detail.includes("idx_hives_top"))).toBe(true);
   });
 
   test("hiveColor canonical client rule (tolerance = max(2, floor(size * 0.15)))", () => {
@@ -592,25 +715,75 @@ describe("POST /hives/:id/vote", () => {
       { vote: 1 },
       { token: "t", vote: 2 },
       { token: "t", vote: "1" },
+      { token: "x".repeat(257), vote: 1 },
     ]) {
       expect(
         (await post(`/hives/${hive.id}/vote`, body, nextIp())).status,
       ).toBe(400);
     }
   });
+
+  test("concurrent votes on the same hive/token never drift counters", async () => {
+    const hive = await publish();
+    const url = `/hives/${hive.id}/vote`;
+    const ip = nextIp();
+    const results = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        post(url, { token: "same-token", vote: i % 2 === 0 ? 1 : -1 }, ip),
+      ),
+    );
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    const listed = (await (await get("/hives")).json()).hives[0] as PublicHive;
+    const voteRows = app.db
+      .query("SELECT vote FROM votes WHERE hive_id = ?")
+      .all(hive.id) as Array<{ vote: number }>;
+    expect(voteRows.length).toBe(1);
+    expect(listed.likes + listed.dislikes).toBe(1);
+    expect(listed.likes).toBe(voteRows[0]!.vote === 1 ? 1 : 0);
+    expect(listed.dislikes).toBe(voteRows[0]!.vote === -1 ? 1 : 0);
+  });
+
+  test("delimiter collision between token and IP is avoided", async () => {
+    const hive = await publish();
+    const url = `/hives/${hive.id}/vote`;
+    await post(url, { token: "a|1.2.3.4", vote: 1 }, "5.6.7.8");
+    const res = await post(url, { token: "a", vote: -1 }, "1.2.3.4|5.6.7.8");
+    expect((await res.json()).yourVote).toBe(-1);
+    const listed = (await (await get("/hives")).json()).hives[0] as PublicHive;
+    expect([listed.likes, listed.dislikes]).toEqual([1, 1]);
+  });
 });
 
 describe("DELETE /hives/:id and rate limit", () => {
-  test("admin token required; unset ADMIN_TOKEN disables deletion", async () => {
+  test("admin token required; weak/unset ADMIN_TOKEN disables deletion", async () => {
     const hive = await publish();
-    expect((await del(`/hives/${hive.id}`)).status).toBe(403);
-    process.env.ADMIN_TOKEN = "s3cret";
-    expect((await del(`/hives/${hive.id}`)).status).toBe(403);
+    expect((await del(`/hives/${hive.id}`, {}, nextIp())).status).toBe(403);
+    process.env.ADMIN_TOKEN = "s3cret"; // < 32 chars
     expect(
-      (await del(`/hives/${hive.id}`, { "x-admin-token": "wrong" })).status,
+      (await del(`/hives/${hive.id}`, { "x-admin-token": "s3cret" }, nextIp()))
+        .status,
+    ).toBe(403);
+    process.env.ADMIN_TOKEN = ADMIN;
+    expect((await del(`/hives/${hive.id}`, {}, nextIp())).status).toBe(403);
+    expect(
+      (await del(`/hives/${hive.id}`, { "x-admin-token": "wrong" }, nextIp()))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await del(
+          `/hives/${hive.id}`,
+          { "x-admin-token": ADMIN.slice(0, -1) },
+          nextIp(),
+        )
+      ).status,
     ).toBe(403);
     await post(`/hives/${hive.id}/vote`, { token: "t", vote: 1 }, nextIp());
-    const ok = await del(`/hives/${hive.id}`, { "x-admin-token": "s3cret" });
+    const ok = await del(
+      `/hives/${hive.id}`,
+      { "x-admin-token": ADMIN },
+      nextIp(),
+    );
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ ok: true });
     expect((await (await get("/hives")).json()).hives).toEqual([]);
@@ -619,45 +792,502 @@ describe("DELETE /hives/:id and rate limit", () => {
         .n,
     ).toBe(0);
     expect(
-      (await del(`/hives/${hive.id}`, { "x-admin-token": "s3cret" })).status,
+      (await del(`/hives/${hive.id}`, { "x-admin-token": ADMIN }, nextIp()))
+        .status,
     ).toBe(404);
   });
 
-  test("POST rate limit is per IP and returns 429", async () => {
-    const limited = createApp(":memory:", {
-      rateLimitMax: 2,
-      rateLimitWindowMs: 60_000,
+  test("POST rate limit is per IP and returns 429 with Retry-After", async () => {
+    const limited = makeApp({ rateLimitMax: 2, rateLimitWindowMs: 60_000 });
+    try {
+      const call = (ip: string) =>
+        limited.fetch(
+          new Request(BASE + "/hives", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-forwarded-for": ip,
+            },
+            body: JSON.stringify(hiveInput()),
+          }),
+          PROXY,
+        );
+      expect((await call("192.0.2.55")).status).toBe(200);
+      expect((await call("192.0.2.55")).status).toBe(200);
+      const blocked = await call("192.0.2.55");
+      expect(blocked.status).toBe(429);
+      expect((await blocked.json()).error).toContain("Rate limit");
+      expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+      expect((await call("192.0.2.56")).status).toBe(200);
+    } finally {
+      limited.db.close();
+    }
+  });
+
+  test("publish, vote, GET and DELETE use separate buckets", async () => {
+    const limited = makeApp({
+      publishRateLimitMax: 1,
+      voteRateLimitMax: 2,
+      getRateLimitMax: 2,
+      deleteRateLimitMax: 1,
     });
     try {
+      const ip = "192.0.2.77";
+      const call = (path: string, init: RequestInit = {}) =>
+        limited.fetch(
+          new Request(BASE + path, {
+            ...init,
+            headers: {
+              "x-forwarded-for": ip,
+              ...(init.headers as Record<string, string>),
+            },
+          }),
+          PROXY,
+        );
+      const created = await call("/hives", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(hiveInput()),
+      });
+      expect(created.status).toBe(200);
+      const hive = (await created.json()).hive as PublicHive;
+      expect(
+        (
+          await call("/hives", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(hiveInput()),
+          })
+        ).status,
+      ).toBe(429);
+      // Vote bucket is independent
+      expect(
+        (
+          await call(`/hives/${hive.id}/vote`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ token: "t", vote: 1 }),
+          })
+        ).status,
+      ).toBe(200);
+      // GET bucket is independent
+      expect((await call("/hives")).status).toBe(200);
+      expect((await call("/hives")).status).toBe(200);
+      const getBlocked = await call("/hives");
+      expect(getBlocked.status).toBe(429);
+      expect(Number(getBlocked.headers.get("retry-after"))).toBeGreaterThan(0);
+      // DELETE bucket throttles admin brute force
+      process.env.ADMIN_TOKEN = ADMIN;
+      expect(
+        (
+          await call(`/hives/${hive.id}`, {
+            method: "DELETE",
+            headers: { "x-admin-token": "wrong" },
+          })
+        ).status,
+      ).toBe(403);
+      const delBlocked = await call(`/hives/${hive.id}`, {
+        method: "DELETE",
+        headers: { "x-admin-token": ADMIN },
+      });
+      expect(delBlocked.status).toBe(429);
+      expect(Number(delBlocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    } finally {
+      limited.db.close();
+    }
+  });
+
+  test("rate limiter evicts stale buckets and enforces hard cap", async () => {
+    const limited = makeApp({ rateLimitMax: 1, maxRateBuckets: 3 });
+    try {
+      const call = (ip: string) =>
+        limited.fetch(
+          new Request(BASE + "/hives", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-forwarded-for": ip,
+            },
+            body: JSON.stringify(hiveInput()),
+          }),
+          PROXY,
+        );
+      for (let i = 1; i <= 20; i++) {
+        expect((await call(`192.0.2.${i}`)).status).toBe(200);
+      }
+      // First IP was evicted from the bounded map, so it can publish again.
+      expect((await call("192.0.2.1")).status).toBe(200);
+    } finally {
+      limited.db.close();
+    }
+  });
+
+  test("publish quota and catalog cap return 429 with Retry-After", async () => {
+    const limited = makeApp({ publishQuotaPerDay: 2, maxHives: 3 });
+    try {
+      const ip = "192.0.2.99";
       const call = () =>
         limited.fetch(
           new Request(BASE + "/hives", {
             method: "POST",
             headers: {
               "content-type": "application/json",
-              "x-forwarded-for": "192.0.2.55",
+              "x-forwarded-for": ip,
             },
             body: JSON.stringify(hiveInput()),
           }),
+          PROXY,
         );
       expect((await call()).status).toBe(200);
       expect((await call()).status).toBe(200);
-      const blocked = await call();
-      expect(blocked.status).toBe(429);
-      expect((await blocked.json()).error).toContain("Rate limit");
-      const otherIp = await limited.fetch(
-        new Request(BASE + "/hives", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-forwarded-for": "192.0.2.56",
-          },
-          body: JSON.stringify(hiveInput()),
-        }),
-      );
-      expect(otherIp.status).toBe(200);
+      const quota = await call();
+      expect(quota.status).toBe(429);
+      expect((await quota.json()).error).toContain("quota");
+      expect(Number(quota.headers.get("retry-after"))).toBeGreaterThan(0);
+      // Other IP can publish until catalog cap
+      const other = () =>
+        limited.fetch(
+          new Request(BASE + "/hives", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-forwarded-for": "192.0.2.100",
+            },
+            body: JSON.stringify(hiveInput()),
+          }),
+          PROXY,
+        );
+      expect((await other()).status).toBe(200);
+      const full = await other();
+      expect(full.status).toBe(429);
+      expect((await full.json()).error).toContain("full");
     } finally {
       limited.db.close();
+    }
+  });
+});
+
+describe("QR-38: yourVote on GET /hives", () => {
+  test("returns 0 without token and per-voter vote with X-Voter-Token", async () => {
+    const hive = await publish();
+    const url = `/hives/${hive.id}/vote`;
+    await post(url, { token: "alice", vote: 1 }, IP);
+    await post(url, { token: "bob", vote: -1 }, IP);
+
+    const anon = (await (await get("/hives")).json()).hives as PublicHive[];
+    expect(anon[0]!.yourVote).toBe(0);
+    const withAlice = await req("/hives", {
+      headers: { "x-voter-token": "alice" },
+    });
+    expect((await withAlice.json()).hives[0].yourVote).toBe(1);
+    const withBob = await req("/hives", {
+      headers: { "x-voter-token": "bob" },
+    });
+    expect((await withBob.json()).hives[0].yourVote).toBe(-1);
+    const withCarol = await req("/hives", {
+      headers: { "x-voter-token": "carol" },
+    });
+    expect((await withCarol.json()).hives[0].yourVote).toBe(0);
+  });
+
+  test("invalid X-Voter-Token returns 400 with {error}", async () => {
+    for (const token of ["", "x".repeat(257)]) {
+      const res = await req("/hives", { headers: { "x-voter-token": token } });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain("token");
+    }
+  });
+});
+
+describe("QR-49: security negatives", () => {
+  test("XFF spoofing cannot bypass rate limit or voter identity", async () => {
+    const limited = makeApp({ rateLimitMax: 1, trustedProxyHops: 1 });
+    try {
+      const call = (xff: string) =>
+        limited.fetch(
+          new Request(BASE + "/hives", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-forwarded-for": xff,
+            },
+            body: JSON.stringify(hiveInput()),
+          }),
+          PROXY,
+        );
+      expect((await call("203.0.113.1")).status).toBe(200);
+      // Spoofed leftmost entry is ignored: rightmost trusted hop is 203.0.113.1.
+      expect((await call("1.2.3.4, 203.0.113.1")).status).toBe(429);
+      expect((await call("5.6.7.8, 203.0.113.1")).status).toBe(429);
+      // Garbage XFF fails closed to peer (127.0.0.1), a separate bucket.
+      expect((await call("not-an-ip")).status).toBe(200);
+    } finally {
+      limited.db.close();
+    }
+  });
+
+  test("trustedProxyHops=0 ignores XFF; missing XFF falls back to peer", async () => {
+    const noProxy = makeApp({ rateLimitMax: 1, trustedProxyHops: 0 });
+    try {
+      const call = (xff?: string) =>
+        noProxy.fetch(
+          new Request(BASE + "/hives", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              ...(xff ? { "x-forwarded-for": xff } : {}),
+            },
+            body: JSON.stringify(hiveInput()),
+          }),
+          PROXY,
+        );
+      expect((await call("203.0.113.1")).status).toBe(200);
+      expect((await call("203.0.113.2")).status).toBe(429);
+      expect((await call()).status).toBe(429);
+    } finally {
+      noProxy.db.close();
+    }
+    const withProxy = makeApp({ trustedProxyHops: 1 });
+    try {
+      const created = await withProxy.fetch(
+        new Request(BASE + "/hives", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(hiveInput()),
+        }),
+        PROXY,
+      );
+      expect(created.status).toBe(200);
+      const hive = (await created.json()).hive as PublicHive;
+      const vote = await withProxy.fetch(
+        new Request(BASE + `/hives/${hive.id}/vote`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token: "t", vote: 1 }),
+        }),
+        PROXY,
+      );
+      expect(vote.status).toBe(200);
+      const listed = await withProxy.fetch(new Request(BASE + "/hives"), PROXY);
+      expect((await listed.json()).hives[0].yourVote).toBe(0);
+      const withToken = await withProxy.fetch(
+        new Request(BASE + "/hives", { headers: { "x-voter-token": "t" } }),
+        PROXY,
+      );
+      expect((await withToken.json()).hives[0].yourVote).toBe(1);
+    } finally {
+      withProxy.db.close();
+    }
+  });
+
+  test("multi-hop XFF trust strips spoofed prefix", async () => {
+    const multi = makeApp({ trustedProxyHops: 2, rateLimitMax: 1 });
+    try {
+      const call = (xff: string) =>
+        multi.fetch(
+          new Request(BASE + "/hives", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-forwarded-for": xff,
+            },
+            body: JSON.stringify(hiveInput()),
+          }),
+          PROXY,
+        );
+      expect((await call("203.0.113.7, 198.51.100.2")).status).toBe(200);
+      expect((await call("1.2.3.4, 203.0.113.7, 198.51.100.2")).status).toBe(
+        429,
+      );
+      expect((await call("203.0.113.7")).status).toBe(200); // too few hops -> peer
+    } finally {
+      multi.db.close();
+    }
+  });
+
+  test("CORS fails closed in production; wildcard is dev-only", async () => {
+    process.env.NODE_ENV = "production";
+    process.env.ALLOWED_ORIGIN = "*";
+    const res = await get("/health");
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    const preflight = await req("/hives", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://evil.example",
+        "access-control-request-method": "POST",
+      },
+    });
+    expect(preflight.status).toBe(403);
+    expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
+
+    process.env.ALLOWED_ORIGIN = "https://good.example, https://also.example";
+    const allowed = await req("/hives", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://good.example",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "content-type, x-voter-token",
+      },
+    });
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get("access-control-allow-origin")).toBe(
+      "https://good.example",
+    );
+    const badOrigin = await req("/hives", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://evil.example",
+        "access-control-request-method": "POST",
+      },
+    });
+    expect(badOrigin.status).toBe(403);
+    const badMethod = await req("/hives", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://good.example",
+        "access-control-request-method": "DELETE",
+      },
+    });
+    expect(badMethod.status).toBe(403);
+    const badHeader = await req("/hives", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://good.example",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "x-admin-token",
+      },
+    });
+    expect(badHeader.status).toBe(403);
+
+    delete process.env.NODE_ENV;
+    process.env.ALLOWED_ORIGIN = "*";
+    const dev = await get("/health");
+    expect(dev.headers.get("access-control-allow-origin")).toBe("*");
+    expect(dev.headers.get("access-control-allow-headers")).not.toContain(
+      "X-Admin-Token",
+    );
+  });
+
+  test("SQLi payloads and LIKE wildcards are inert", async () => {
+    const hive = await publish({ name: "Safe hive" });
+    const payloads = [
+      "' OR 1=1 --",
+      "%25",
+      "_",
+      "\\",
+      "25); DROP TABLE hives; --",
+    ];
+    for (const q of payloads) {
+      const res = await get("/hives?q=" + encodeURIComponent(q));
+      expect(res.status, q).toBe(200);
+      expect((await res.json()).hives).toEqual([]);
+    }
+    const badSize = await get(
+      "/hives?size=" + encodeURIComponent("25); DROP TABLE hives; --"),
+    );
+    expect(badSize.status).toBe(400);
+    expect(
+      (await (await get("/hives")).json()).hives.map((h: PublicHive) => h.id),
+    ).toEqual([hive.id]);
+  });
+
+  test("malformed percent-encoding returns 400, not 500", async () => {
+    const hive = await publish();
+    const badVote = await post(
+      `/hives/%E0%A4%A/vote`,
+      { token: "t", vote: 1 },
+      nextIp(),
+    );
+    expect(badVote.status).toBe(400);
+    expect((await badVote.json()).error).toBe("Invalid URL encoding");
+    process.env.ADMIN_TOKEN = ADMIN;
+    const badDelete = await del(
+      `/hives/%E0%A4%A`,
+      { "x-admin-token": ADMIN },
+      nextIp(),
+    );
+    expect(badDelete.status).toBe(400);
+    expect((await badDelete.json()).error).toBe("Invalid URL encoding");
+    expect((await (await get("/hives")).json()).hives[0].id).toBe(hive.id);
+  });
+
+  test("canonical color is derived from cells, not client stats", async () => {
+    const red = await publish({
+      cells: cells("Spicy", 25),
+      stats: { redCount: 0, blueCount: 25 },
+    });
+    expect(
+      (await (await get("/hives?color=red")).json()).hives.map(
+        (h: PublicHive) => h.id,
+      ),
+    ).toEqual([red.id]);
+    expect((await (await get("/hives?color=blue")).json()).hives).toEqual([]);
+    const stored = app.db
+      .query("SELECT color FROM hives WHERE id = ?")
+      .get(red.id) as { color: string };
+    expect(stored.color).toBe("red");
+  });
+
+  test("pre-existing DB without color column is migrated safely", async () => {
+    const path = `/tmp/opencode/hives-migration-${crypto.randomUUID()}.db`;
+    const legacy = new (await import("bun:sqlite")).Database(path);
+    try {
+      legacy.exec(`
+        CREATE TABLE hives (
+          id TEXT PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+          author TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL,
+          cells_json TEXT NOT NULL, target_json TEXT,
+          likes INTEGER NOT NULL DEFAULT 0, dislikes INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
+      `);
+      legacy
+        .query(
+          "INSERT INTO hives (id, name, size, cells_json, created_at) VALUES (?, ?, ?, ?, ?)",
+        )
+        .run(
+          "legacy-1",
+          "Legacy red",
+          25,
+          JSON.stringify(cells("Spicy", 25)),
+          "2026-01-01T00:00:00.000Z",
+        );
+      legacy.close();
+      const migrated = createApp(path, { trustedProxyHops: 1 });
+      try {
+        expect(
+          (
+            await (
+              await migrated.fetch(
+                new Request(BASE + "/hives?color=red"),
+                PROXY,
+              )
+            ).json()
+          ).hives.length,
+        ).toBe(1);
+        expect(
+          (
+            await (
+              await migrated.fetch(
+                new Request(BASE + "/hives?color=blue"),
+                PROXY,
+              )
+            ).json()
+          ).hives,
+        ).toEqual([]);
+      } finally {
+        migrated.db.close();
+      }
+    } finally {
+      await Bun.file(path)
+        .unlink()
+        .catch(() => {});
+      await Bun.file(path + "-wal")
+        .unlink()
+        .catch(() => {});
+      await Bun.file(path + "-shm")
+        .unlink()
+        .catch(() => {});
     }
   });
 });
