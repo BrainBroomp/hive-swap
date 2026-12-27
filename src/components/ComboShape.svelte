@@ -2,8 +2,6 @@
   import type { Combo } from "../lib/combos";
   import { BEE_ICON } from "../lib/beeAssets";
   import { cellBackground } from "../lib/beeVisual";
-  import { beeLabel } from "../lib/i18n/index";
-  import { i18n, t } from "../lib/i18n.svelte";
 
   interface Props {
     combo: Combo;
@@ -20,6 +18,8 @@
   }: Props = $props();
   const uid = $props.id();
 
+  // Geometry constants are shared by every instance; doubled row coordinate
+  // matches combos.ts W(col1, row1).
   const H = 44;
   const Wd = H * 1.442;
   const dx = 0.75 * Wd;
@@ -41,16 +41,39 @@
   };
 
   // SVG paint servers cannot take CSS linear-gradient() strings, so beeVisual's
-  // game-data gradients are converted to <stop> elements.
+  // game-data gradients are converted to <stop> elements once per bee id.
   function parseGradient(css: string): GradientDef {
     const m = /^linear-gradient\(\s*([\d.]+)deg\s*,(.+)\)$/.exec(css.trim());
     if (!m) return DEFAULT_FRAME;
+    const parts = m[2].split(",").map((p) => p.trim());
     const stops: { offset: string; color: string }[] = [];
-    for (const part of m[2].split(",")) {
-      const s = /^(#[0-9a-f]{3,8})\s+([\d.]+)%/i.exec(part.trim());
-      if (s) stops.push({ offset: s[2] + "%", color: s[1] });
+    for (const part of parts) {
+      const s = /^(#[0-9a-f]{3,8})(?:\s+([\d.]+)%)?$/i.exec(part);
+      if (s) stops.push({ offset: s[2] ? s[2] + "%" : "", color: s[1] });
     }
-    return stops.length >= 2 ? { angle: Number(m[1]), stops } : DEFAULT_FRAME;
+    if (stops.length < 2) return DEFAULT_FRAME;
+    // Offset-less gradients (beeVisual's unknown-bee honey fallback) get even stops.
+    if (stops.some((s) => !s.offset)) {
+      const step = 100 / (stops.length - 1);
+      return {
+        angle: Number(m[1]),
+        stops: stops.map((s, i) => ({
+          offset: (s.offset ? parseFloat(s.offset) : i * step) + "%",
+          color: s.color,
+        })),
+      };
+    }
+    return { angle: Number(m[1]), stops };
+  }
+
+  const gradientByBee = new Map<string, GradientDef>();
+  function beeGradient(beeId: string): GradientDef {
+    let grad = gradientByBee.get(beeId);
+    if (!grad) {
+      grad = parseGradient(cellBackground(beeId));
+      gradientByBee.set(beeId, grad);
+    }
+    return grad;
   }
 
   function gradientCoords(angle: number) {
@@ -59,39 +82,6 @@
     const dy2 = -Math.cos(rad) / 2;
     return { x1: 0.5 - dx2, y1: 0.5 - dy2, x2: 0.5 + dx2, y2: 0.5 + dy2 };
   }
-
-  const frameGrad = $derived<GradientDef>(
-    frame === "var(--color-frame-a)"
-      ? DEFAULT_FRAME
-      : {
-          angle: 150,
-          stops: [
-            { offset: "0%", color: frame },
-            { offset: "42%", color: "var(--color-frame-b)" },
-            { offset: "100%", color: "var(--color-frame-c)" },
-          ],
-        },
-  );
-
-  const points = $derived(
-    combo.slots.map((slot) => ({
-      x: (slot.col - 1) * dx,
-      y: W(slot.col, slot.row) * (H / 2),
-      slot,
-      bg: parseGradient(cellBackground(slot.bee)),
-    })),
-  );
-
-  const bounds = $derived.by(() => {
-    const minX = Math.min(...points.map((p) => p.x));
-    const minY = Math.min(...points.map((p) => p.y));
-    const maxX = Math.max(...points.map((p) => p.x)) + Wd;
-    const maxY = Math.max(...points.map((p) => p.y)) + H;
-    const rawW = maxX - minX;
-    const rawH = maxY - minY;
-    const k = Math.min(maxW / rawW, maxH / rawH, 1.35);
-    return { minX, minY, rawW, rawH, k };
-  });
 
   function hexPoints(inset: number): string {
     const w = Wd - inset * 2;
@@ -116,6 +106,39 @@
   const iconH = H * 0.76;
   const iconX = (Wd - iconW) / 2;
   const iconY = (H - iconH) / 2;
+
+  const frameGrad = $derived<GradientDef>(
+    frame === "var(--color-frame-a)"
+      ? DEFAULT_FRAME
+      : {
+          angle: 150,
+          stops: [
+            { offset: "0%", color: frame },
+            { offset: "42%", color: "var(--color-frame-b)" },
+            { offset: "100%", color: "var(--color-frame-c)" },
+          ],
+        },
+  );
+
+  const points = $derived(
+    combo.slots.map((slot) => ({
+      x: (slot.col - 1) * dx,
+      y: W(slot.col, slot.row) * (H / 2),
+      slot,
+      bg: beeGradient(slot.bee),
+    })),
+  );
+
+  const bounds = $derived.by(() => {
+    const minX = Math.min(...points.map((p) => p.x));
+    const minY = Math.min(...points.map((p) => p.y));
+    const maxX = Math.max(...points.map((p) => p.x)) + Wd;
+    const maxY = Math.max(...points.map((p) => p.y)) + H;
+    const rawW = maxX - minX;
+    const rawH = maxY - minY;
+    const k = Math.min(maxW / rawW, maxH / rawH, 1.35);
+    return { minX, minY, rawW, rawH, k };
+  });
 </script>
 
 <svg
@@ -145,14 +168,9 @@
 
   {#each points as p, i}
     <g transform="translate({p.x.toFixed(2)},{p.y.toFixed(2)})">
-      <title
-        >{beeLabel(p.slot.bee, i18n.lang)}{p.slot.gifted
-          ? " · " + t("label.gifted") + " ★"
-          : ""}</title
-      >
       <polygon points={outerHex} fill="url(#frame-{uid})" />
       <polygon points={innerHex} fill="url(#bg-{uid}-{i})" />
-      {#if BEE_ICON[p.slot.bee]}
+      {#if Object.hasOwn(BEE_ICON, p.slot.bee)}
         <image
           href={BEE_ICON[p.slot.bee]}
           x={iconX}
