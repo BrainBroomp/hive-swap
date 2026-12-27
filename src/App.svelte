@@ -390,7 +390,13 @@
     setSelected(null);
     tool = "brush";
     switchTab("planner");
-    pushToast(tr("Предложенный хайв загружен", "Loaded suggested hive"), "ok");
+    pushToast(
+      tr(
+        `«${h.name}» загружен в ${mode === "current" ? "текущий" : "целевой"} хайв (${h.size} слотов)`,
+        `Loaded "${h.name}" into your ${mode === "current" ? "current" : "target"} hive (${h.size} slots)`,
+      ),
+      "ok",
+    );
   }
 
   function copyCurrentToTarget(): void {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { BEES, MUTATION_GROUPS } from '../data/bees';
   import { findActiveCombos } from '../lib/combos';
   import { beeName, i18n, tr } from '../lib/i18n.svelte';
@@ -119,6 +120,27 @@
       .slice(0, 3)
       .map(([name, n]) => beeName(name, i18n.lang) + ' ×' + n);
   }
+
+  function useAsLabel(h: PublicHive, mode: 'current' | 'target'): string {
+    return mode === 'current'
+      ? tr(`Использовать «${h.name}» как текущий хайв`, `Use "${h.name}" as current hive`)
+      : tr(`Использовать «${h.name}» как целевой хайв`, `Use "${h.name}" as target hive`);
+  }
+
+  // Brief pressed flash before App switches tabs, so the click visibly registers.
+  let pickedKey = $state<string | null>(null);
+  let pickTimer: ReturnType<typeof setTimeout> | undefined;
+  function pick(h: PublicHive, mode: 'current' | 'target'): void {
+    if (pickedKey) return;
+    pickedKey = h.id + ':' + mode;
+    pickTimer = setTimeout(() => {
+      if (mode === 'current') onUseAsCurrent(h);
+      else onUseAsTarget(h);
+    }, 450);
+  }
+  onDestroy(() => {
+    if (pickTimer) clearTimeout(pickTimer);
+  });
 
   function formatDate(iso: string): string {
     return new Date(iso).toLocaleDateString(i18n.lang === 'ru' ? 'ru-RU' : 'en-US');
@@ -309,11 +331,29 @@
           </div>
 
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" class={btnPaper} onclick={() => onUseAsCurrent(h)}>
-              {tr('В текущий', 'Use as current')}
+            <button
+              type="button"
+              class={btnPaper + (pickedKey === h.id + ':current' ? ' !border-gold-deep !bg-gold !text-gold-ink' : '')}
+              disabled={pickedKey !== null && pickedKey.startsWith(h.id + ':')}
+              aria-label={useAsLabel(h, 'current')}
+              title={useAsLabel(h, 'current')}
+              onclick={() => pick(h, 'current')}
+            >
+              {pickedKey === h.id + ':current'
+                ? tr('Загружено ✓', 'Loaded ✓')
+                : tr('В текущий', 'Use as current')}
             </button>
-            <button type="button" class={btnPaper} onclick={() => onUseAsTarget(h)}>
-              {tr('В цель', 'Use as target')}
+            <button
+              type="button"
+              class={btnPaper + (pickedKey === h.id + ':target' ? ' !border-gold-deep !bg-gold !text-gold-ink' : '')}
+              disabled={pickedKey !== null && pickedKey.startsWith(h.id + ':')}
+              aria-label={useAsLabel(h, 'target')}
+              title={useAsLabel(h, 'target')}
+              onclick={() => pick(h, 'target')}
+            >
+              {pickedKey === h.id + ':target'
+                ? tr('Загружено ✓', 'Loaded ✓')
+                : tr('В цель', 'Use as target')}
             </button>
           </div>
         </article>
