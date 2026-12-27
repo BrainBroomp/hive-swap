@@ -24,6 +24,7 @@ import {
   type HiveFilter,
   type KVStorage,
   type PublicHive,
+  type Vote,
 } from "./publicHives";
 import { deriveHiveColor } from "./supabaseHives";
 import { hiveColor } from "../../server/server";
@@ -1056,5 +1057,68 @@ describe("HttpHiveApi", () => {
     (globalThis as { fetch?: unknown }).fetch = () =>
       Promise.resolve(ok({ likes: "x", dislikes: 0, yourVote: 1 }));
     await expect(api.vote("r1", 1)).rejects.toThrow("Invalid vote response");
+  });
+
+  test("sends X-Voter-Token on list and hydrates yourVote after simulated reload", async () => {
+    const store = kv();
+    (globalThis as { localStorage?: KVStorage }).localStorage = store;
+    const token = getVoterToken();
+    const base = { ...remote, likes: 10, dislikes: 2, yourVote: 0 as Vote };
+    const votes = new Map<string, Vote>(); // keyed by X-Voter-Token, like server
+    const seenHeaders: (string | null)[] = [];
+    (globalThis as { fetch?: unknown }).fetch = (
+      url: string,
+      init?: RequestInit,
+    ) => {
+      const headers = new Headers(init?.headers);
+      const voter = headers.get("X-Voter-Token");
+      seenHeaders.push(voter);
+      if (String(url).endsWith("/vote")) {
+        const body = JSON.parse(String(init?.body)) as {
+          token: string;
+          vote: Vote;
+        };
+        if (body.token !== voter)
+          return Promise.resolve(new Response("", { status: 400 }));
+        if (body.vote === 0) votes.delete(voter!);
+        else votes.set(voter!, body.vote);
+        const v = votes.get(voter!) ?? 0;
+        return Promise.resolve(
+          ok({
+            likes: base.likes + (v === 1 ? 1 : 0),
+            dislikes: base.dislikes + (v === -1 ? 1 : 0),
+            yourVote: v,
+          }),
+        );
+      }
+      return Promise.resolve(
+        ok({ hives: [{ ...base, yourVote: votes.get(voter ?? "") ?? 0 }] }),
+      );
+    };
+
+    const first = new HttpHiveApi("https://api.example", token);
+    expect((await first.list(F))[0].yourVote).toBe(0);
+    expect(await first.vote("r1", 1)).toEqual({
+      likes: 11,
+      dislikes: 2,
+      yourVote: 1,
+    });
+
+    // Simulated reload: fresh adapter with empty in-memory cache, same stored token.
+    const reloaded = new HttpHiveApi("https://api.example", getVoterToken());
+    expect(reloaded.getYourVotes()).toEqual({});
+    const listed = await reloaded.list(F);
+    expect(listed[0].yourVote).toBe(1);
+    expect(reloaded.getYourVotes()).toEqual({ r1: 1 });
+    // Retraction uses the hydrated state and the same token.
+    expect(await reloaded.vote("r1", listed[0].yourVote === 1 ? 0 : 1)).toEqual(
+      {
+        likes: 10,
+        dislikes: 2,
+        yourVote: 0,
+      },
+    );
+    expect(seenHeaders.every((h) => h === token)).toBe(true);
+    expect(seenHeaders.length).toBe(4);
   });
 });

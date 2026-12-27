@@ -867,9 +867,15 @@ export class HttpHiveApi implements HiveApi {
   ): Promise<T> {
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const headers = new Headers(init?.headers);
+    headers.set("X-Voter-Token", this.token);
     let res: Response;
     try {
-      res = await fetch(this.baseUrl + path, { ...init, signal: combined });
+      res = await fetch(this.baseUrl + path, {
+        ...init,
+        headers,
+        signal: combined,
+      });
     } catch (err) {
       if (signal?.aborted) throw err;
       if (err instanceof DOMException && err.name === "TimeoutError") {
