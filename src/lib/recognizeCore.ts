@@ -237,11 +237,11 @@ export function descriptorFromRgba(patch32: Uint8ClampedArray | Uint8Array): Pat
 
       const edge = (x < 4 || x >= N - 4) && y >= 8 && y <= 26;
       if (edge) {
-        const w = 0.05 + v * v;
-        boxR += r * w;
-        boxG += g * w;
-        boxB += b * w;
-        boxW += w;
+        const bw = 0.05 + v * v;
+        boxR += r * bw;
+        boxG += g * bw;
+        boxB += b * bw;
+        boxW += bw;
       }
     }
   }
@@ -395,6 +395,83 @@ export function samplePatch(
 
 export function buildTemplatesFromPatches(patches: TemplatePatch[]): GameTemplate[] {
   return patches.map((p) => ({ bee: p.bee, src: p.src, rgba: p.rgba, ...descriptorFromRgba(p.rgba) }));
+}
+
+/** Robust box colour: trimmed median of left/right strips, excluding near-white
+ *  digit pixels and gold hex-border pixels. */
+export function robustBoxFromRgba(patch32: Uint8ClampedArray | Uint8Array): [number, number, number] {
+  const rs: number[] = [];
+  const gs: number[] = [];
+  const bs: number[] = [];
+  for (let y = 8; y <= 26; y++) {
+    for (const x of [0, 1, 2, 3, N - 4, N - 3, N - 2, N - 1]) {
+      const o = (y * N + x) * 4;
+      const r = patch32[o], g = patch32[o + 1], b = patch32[o + 2];
+      if (isGold(r, g, b)) continue;
+      const max = Math.max(r, g, b);
+      const s = max > 0 ? (max - Math.min(r, g, b)) / max : 0;
+      if (max / 255 > 0.92 && s < 0.15) continue;
+      rs.push(r / 255); gs.push(g / 255); bs.push(b / 255);
+    }
+  }
+  if (!rs.length) return [0.5, 0.5, 0.5];
+  const trimmedMedian = (vals: number[]): number => {
+    vals.sort((a, b) => a - b);
+    const lo = Math.floor(vals.length * 0.1);
+    const hi = Math.ceil(vals.length * 0.9);
+    return vals[Math.floor((lo + hi) / 2)];
+  };
+  return [trimmedMedian(rs), trimmedMedian(gs), trimmedMedian(bs)];
+}
+
+export interface CheapBeeScores {
+  /** Inner-histogram-only score per bee (0..1). */
+  inner: Float64Array;
+  /** Robust-box-only similarity per bee (0..1). */
+  box: Float64Array;
+  /** Robust box colour of the centre crop (0..1 RGB). */
+  robustBox: [number, number, number];
+}
+
+/** Per-bee cheap scores used by the pruning pre-filter; exported for diagnostics. */
+export function cheapBeeScores(
+  img: RgbaImage,
+  cx: number,
+  cy: number,
+  ch: number,
+  templates: GameTemplate[],
+): CheapBeeScores {
+  const center = descriptorFromRgba(samplePatch(img, cx, cy, ch, 0, 0));
+  const robustBox = robustBoxFromRgba(samplePatch(img, cx, cy, ch, 0, 0));
+  const inner = new Float64Array(BEE_IDS.length);
+  const box = new Float64Array(BEE_IDS.length);
+  for (const tpl of templates) {
+    const bi = BEE_INDEX.get(tpl.bee);
+    if (bi === undefined) continue;
+    const ih = innerHistIntersection(center.innerHist, tpl.innerHist);
+    const bd = Math.hypot(robustBox[0] - tpl.box[0], robustBox[1] - tpl.box[1], robustBox[2] - tpl.box[2]);
+    const bs = Math.max(0, 1 - bd * 1.35);
+    if (ih > inner[bi]) inner[bi] = ih;
+    if (bs > box[bi]) box[bi] = bs;
+  }
+  return { inner, box, robustBox };
+}
+
+/** 1-based cheap rank of a label bee by inner, robust box and union ranking. */
+export function cheapRankOfLabel(
+  c: CheapBeeScores,
+  bee: string,
+): { inner: number; box: number; union: number } {
+  const rank = (arr: Float64Array): number => {
+    const target = arr[BEE_INDEX.get(bee) ?? -1] ?? -1;
+    let r = 1;
+    for (let b = 0; b < arr.length; b++) if (arr[b] > target) r++;
+    return r;
+  };
+  const inner = rank(c.inner);
+  const box = rank(c.box);
+  const union = Math.min(inner, box);
+  return { inner, box, union };
 }
 
 // --------------------------------------------------------------- scoring
@@ -591,28 +668,29 @@ export function recognizePatchCore(
   const center = descriptorFromRgba(centerRgba);
   const empty = isPatchEmpty(emptyMetricsFromRgba(centerRgba, center));
 
-  // Per-bee cheap pre-filter: max over that bee's templates of a weighted
-  // box-colour + inner-histogram score from the centre crop. Synthesized
-  // templates downweight the box term (0.3 box / 0.7 inner histogram) because
-  // their box colour is a cluster estimate rather than the bee's measured box;
-  // real templates keep 0.5 / 0.5. Keep the cheap score for ALL 46 bees so
-  // hive-wide inference has a full score matrix; only the top PRUNE_TOP_K
-  // BEES get the expensive shift search, and all templates of those bees are
-  // fully scored (per-bee rather than per-template pruning avoids letting a
-  // multi-template bee such as Vector crowd out other bees).
-  const cheap = new Float64Array(BEE_IDS.length);
-  for (const tpl of templates) {
-    const box = boxColorSimilarity(center, tpl);
-    const inner = innerHistIntersection(center.innerHist, tpl.innerHist);
-    const c = isSynthTemplate(tpl) ? 0.7 * inner + 0.3 * box : 0.5 * (box + inner);
-    const bi = BEE_INDEX.get(tpl.bee);
-    if (bi !== undefined && c > cheap[bi]) cheap[bi] = c;
+  // Skin-robust pruning: robust box colour (trimmed median excluding digits
+  // and gold borders) + union ranking of top-16 inner-histogram bees and
+  // top-8 robust-box bees. Under gold-bevel / combo skins where no template
+  // box matches (max boxSim < 0.5), fall back to inner-only ranking.
+  const { inner, box } = cheapBeeScores(img, cx, cy, ch, templates);
+  const order = (arr: Float64Array): number[] =>
+    Array.from({ length: BEE_IDS.length }, (_, b) => b).sort((a, b) => arr[b] - arr[a]);
+  const maxBox = Math.max(...box);
+  const keptBees = new Set<number>();
+  if (maxBox < 0.35) {
+    // Gold-bevel / combo skin: no template box matches, rank by inner colours.
+    for (const b of order(inner).slice(0, PRUNE_TOP_K)) keptBees.add(b);
+  } else {
+    const cheap = new Float64Array(BEE_IDS.length);
+    for (const tpl of templates) {
+      const bs = boxColorSimilarity(center, tpl);
+      const ih = innerHistIntersection(center.innerHist, tpl.innerHist);
+      const c = isSynthTemplate(tpl) ? 0.7 * ih + 0.3 * bs : 0.5 * (bs + ih);
+      const bi = BEE_INDEX.get(tpl.bee);
+      if (bi !== undefined && c > cheap[bi]) cheap[bi] = c;
+    }
+    for (const b of order(cheap).slice(0, PRUNE_TOP_K)) keptBees.add(b);
   }
-  const keptBees = new Set(
-    Array.from({ length: BEE_IDS.length }, (_, b) => b)
-      .sort((a, b) => cheap[b] - cheap[a])
-      .slice(0, PRUNE_TOP_K),
-  );
   const ranked = templates.filter((tpl) => keptBees.has(BEE_INDEX.get(tpl.bee) ?? -1));
 
   const scores = new Float64Array(BEE_IDS.length);

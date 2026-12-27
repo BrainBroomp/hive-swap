@@ -100,6 +100,7 @@ interface CellLog {
   label: string | null;
   labelSource: string | null;
   labelConfidence: string | null;
+  cheapRank: { inner: number; box: number; union: number } | null;
   correct: boolean | null;
   why: string | null;
 }
@@ -306,6 +307,8 @@ async function main(): Promise<void> {
         const key = lab.bee + '→' + (r.bee ?? (r.status === 'empty' ? 'empty' : 'none'));
         if (!correct) confusions.set(key, (confusions.get(key) ?? 0) + 1);
       }
+      const cheap = C.cheapBeeScores(img, x, y, grid.ch, templates);
+      const cheapRank = lab ? C.cheapRankOfLabel(cheap, lab.bee) : null;
       const emFlip = (p.bee ?? null) !== (r.bee ?? null);
       const why = lab && !correct ? errorWhy(img, x, y, grid.ch, r.bee, lab.bee, r) : null;
       const cell: CellLog = {
@@ -328,6 +331,7 @@ async function main(): Promise<void> {
         label: lab?.bee ?? null,
         labelSource: lab?.source ?? null,
         labelConfidence: lab?.confidence ?? null,
+        cheapRank,
         correct,
         why,
       };
@@ -351,6 +355,14 @@ async function main(): Promise<void> {
   const patchTop1 = patchLabeled.filter((c) => c.patchOnly.bee === c.label).length;
   const patchOkDen = allCells.filter((c) => c.label && c.patchOnly.status === 'ok').length;
   const patchOkNum = allCells.filter((c) => c.label && c.patchOnly.status === 'ok' && c.patchOnly.bee === c.label).length;
+  const rankStats = { inner: 0, box: 0, union: 0, n: 0, innerTop24: 0, boxTop8: 0, unionTop24: 0 };
+  for (const c of allCells) {
+    if (!c.cheapRank) continue;
+    rankStats.n++;
+    if (c.cheapRank.inner <= 24) rankStats.innerTop24++;
+    if (c.cheapRank.box <= 8) rankStats.boxTop8++;
+    if (c.cheapRank.union <= 24) rankStats.unionTop24++;
+  }
   const stageFlips = { masked: 0, em: 0, cluster: 0, frozen: 0 };
   for (const t of allTraces) {
     if (t.frozen) stageFlips.frozen++;
@@ -382,6 +394,7 @@ async function main(): Promise<void> {
     patchOkNum,
     patchOkPrecision: patchOkDen ? patchOkNum / patchOkDen : 0,
     stageFlips,
+    cheapRankRecall: rankStats,
     byShotType: Object.fromEntries([...byType].map(([k, v]) => [k, {
       labeled: v.labeled, top1Correct: v.correct,
       top1Accuracy: v.labeled ? v.correct / v.labeled : 0,
@@ -470,6 +483,7 @@ async function main(): Promise<void> {
   lines.push('and taxonomy entry in `docs/corpus/failure-analysis.md`.');
   lines.push('');
   await Bun.write(OUT_MD, lines.join('\n'));
+  console.log('cheapRankRecall:', JSON.stringify(rankStats));
   console.log('stageFlips:', JSON.stringify(stageFlips));
   console.log(`images=${stats.images} labeled=${stats.labeledCells} top1=${totalCorrect}/${totalLabeled} (${fmt(100 * stats.top1Accuracy, 1)}%) okPrec=${okNumAll}/${okDenAll} grid(auto/manual/fallback)=${stats.gridAuto}/${stats.gridManual}/${stats.gridFallback} flips=${stats.hiveWideFlips} patchTop1=${patchTop1}/${patchLabeled.length} patchOkPrec=${patchOkNum}/${patchOkDen}`);
   console.log('top confusions:', stats.confusions.slice(0, 10).map((c) => `${c.pair} x${c.count}`).join(', '));
