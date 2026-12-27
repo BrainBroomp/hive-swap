@@ -127,16 +127,17 @@ describe('config and adapter selection', () => {
     expect(getSupabaseHiveApi()).toBeNull();
     expect(getSupabaseAuth()).toBeNull();
     expect(getHiveApi()).toBe(getLocalHiveApi());
-    (globalThis as { window?: unknown }).window = { __HIVESWAP_SUPABASE_URL__: CONFIG.url };
+    Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { __HIVESWAP_SUPABASE_URL__: CONFIG.url } });
     expect(getSupabaseConfig()).toBeNull();
     expect(getHiveApi()).toBe(getLocalHiveApi());
   });
 
   test('both config values present -> Supabase adapter; HTTP fallback unchanged', () => {
-    (globalThis as { window?: unknown }).window = {
-      __HIVESWAP_SUPABASE_URL__: CONFIG.url,
-      __HIVESWAP_SUPABASE_ANON_KEY__: CONFIG.anonKey,
-    };
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: { __HIVESWAP_SUPABASE_URL__: CONFIG.url, __HIVESWAP_SUPABASE_ANON_KEY__: CONFIG.anonKey },
+    });
     expect(getSupabaseConfig()).toEqual(CONFIG);
     expect(getHiveApi()).toBeInstanceOf(SupabaseHiveApi);
     expect(getSupabaseAuth()).toBeInstanceOf(SupabaseAuth);
