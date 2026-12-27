@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __HIVESWAP_SUPABASE_URL__: JSON.stringify(env.VITE_HIVESWAP_SUPABASE_URL ?? ''),
       __HIVESWAP_SUPABASE_ANON_KEY__: JSON.stringify(env.VITE_HIVESWAP_SUPABASE_ANON_KEY ?? ''),
+      __HIVESWAP_GOOGLE_CLIENT_ID__: JSON.stringify(env.VITE_HIVESWAP_GOOGLE_CLIENT_ID ?? ''),
     },
     build: {
       target: 'es2022',

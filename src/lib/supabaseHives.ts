@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 // Injected by vite.config.ts define; undefined in unit tests / dev without env.
 declare const __HIVESWAP_SUPABASE_URL__: string;
 declare const __HIVESWAP_SUPABASE_ANON_KEY__: string;
+declare const __HIVESWAP_GOOGLE_CLIENT_ID__: string;
 import { HIVE_SIZES, cellsForSize, type Cell } from './hive';
 import {
   applyHiveFilter,
@@ -42,7 +43,10 @@ export interface AuthUserSession {
 
 export interface SupabaseAuthApi {
   getSession(): Promise<AuthUserSession | null>;
+  /** Redirect flow via Supabase / GoTrue (works without a Google Client ID). */
   signInWithGoogle(redirectTo?: string): Promise<void>;
+  /** Branded Google Identity Services chooser, with redirect fallback. */
+  signInWithGoogleGis(redirectTo?: string, timeoutMs?: number): Promise<void>;
   signOut(): Promise<void>;
   onChange(cb: (session: AuthUserSession | null) => void): () => void;
 }
@@ -109,6 +113,10 @@ export interface SupabaseLike {
       provider: 'google';
       options: { redirectTo: string };
     }): Promise<QueryResponse<{ url: string | null }>>;
+    signInWithIdToken(options: {
+      provider: 'google';
+      token: string;
+    }): Promise<QueryResponse<{ session: RawAuthSession | null }>>;
     signOut(): Promise<{ error: ErrorLike | null }>;
     onAuthStateChange(
       callback: (event: string, session: RawAuthSession | null) => void,
@@ -140,6 +148,81 @@ function mapSession(raw: RawAuthSession | null | undefined): AuthUserSession | n
   return { user: { id: raw.user.id, email: raw.user.email }, accessToken: raw.access_token };
 }
 
+// Google Identity Services (GIS) is loaded lazily on the first GIS sign-in attempt
+// so the static single-file bundle pays zero bytes for it. CSP note for F29: when a
+// CSP is added, allow script-src/frame-src/connect-src https://accounts.google.com
+// (plus https://*.googleusercontent.com for One Tap iframes) for GIS to work.
+const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
+const GIS_PROMPT_TIMEOUT_MS = 8000;
+
+interface GisCredentialResponse { credential: string }
+interface GisAccountsId {
+  initialize(config: { client_id: string; callback: (response: GisCredentialResponse) => void }): void;
+  prompt(options?: { context?: 'signin' | 'signup' | 'use'; itp_support?: boolean }): void;
+  disableAutoSelect(): void;
+}
+interface GisWindow { accounts?: { id?: GisAccountsId } }
+
+let gisLoad: Promise<void> | null = null;
+let gisReady: { clientId: string; id: GisAccountsId } | null = null;
+let gisCredentialHandler: ((token: string) => void) | null = null;
+
+function gisGlobal(): GisAccountsId | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as GisWindow).accounts?.id;
+}
+
+function loadGisScript(): Promise<void> {
+  const existing = gisGlobal();
+  if (existing && typeof existing.initialize === 'function') return Promise.resolve();
+  if (typeof document === 'undefined') return Promise.reject(new Error('GIS requires a DOM'));
+  if (gisLoad) return gisLoad;
+  gisLoad = new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = GIS_SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      gisLoad = null;
+      reject(new Error('Failed to load Google Identity Services'));
+    };
+    document.head.appendChild(script);
+  });
+  return gisLoad;
+}
+
+async function initializeGis(clientId: string): Promise<GisAccountsId> {
+  await loadGisScript();
+  const id = gisGlobal();
+  if (!id || typeof id.initialize !== 'function' || typeof id.prompt !== 'function') {
+    throw new Error('Google Identity Services unavailable');
+  }
+  if (!gisReady || gisReady.clientId !== clientId || gisReady.id !== id) {
+    id.initialize({
+      client_id: clientId,
+      callback: (response) => {
+        const handler = gisCredentialHandler;
+        gisCredentialHandler = null;
+        if (response?.credential) handler?.(response.credential);
+      },
+    });
+    gisReady = { clientId, id };
+  }
+  return id;
+}
+
+/** Build-time define + runtime window override for the non-secret Google Web Client ID. */
+export function getGoogleClientId(): string {
+  const w = typeof window !== 'undefined'
+    ? (window as unknown as Record<string, unknown>)
+    : undefined;
+  return (w?.['__HIVESWAP_GOOGLE_CLIENT_ID__'] as string | undefined)
+    ?? (typeof __HIVESWAP_GOOGLE_CLIENT_ID__ !== 'undefined' ? __HIVESWAP_GOOGLE_CLIENT_ID__ : '')
+    ?? import.meta.env?.VITE_HIVESWAP_GOOGLE_CLIENT_ID
+    ?? '';
+}
+
 export class SupabaseAuth implements SupabaseAuthApi {
   constructor(private auth: SupabaseLike['auth']) {}
 
@@ -158,7 +241,53 @@ export class SupabaseAuth implements SupabaseAuthApi {
     if (error) throw toApiError(error, 'Google sign-in failed');
   }
 
+  /**
+   * Branded Google account chooser via GIS One Tap, exchanged for a Supabase session
+   * with signInWithIdToken. Falls back to the redirect flow when no Client ID is
+   * configured or the GIS script cannot load. A skipped/blocked prompt rejects with
+   * a typed SupabaseApiError so the caller can fall back to signInWithGoogle().
+   */
+  async signInWithGoogleGis(redirectTo?: string, timeoutMs = GIS_PROMPT_TIMEOUT_MS): Promise<void> {
+    const clientId = getGoogleClientId();
+    if (!clientId) return this.signInWithGoogle(redirectTo);
+    let id: GisAccountsId;
+    try {
+      id = await initializeGis(clientId);
+    } catch {
+      return this.signInWithGoogle(redirectTo);
+    }
+    const token = await new Promise<string>((resolve, reject) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        gisCredentialHandler = null;
+        reject(new SupabaseApiError('http', 'Google sign-in prompt was not displayed', 408));
+      }, timeoutMs);
+      gisCredentialHandler = (credential) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(credential);
+      };
+      try {
+        id.prompt({ context: 'signin', itp_support: true });
+      } catch (e) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        gisCredentialHandler = null;
+        reject(new SupabaseApiError('http', (e as Error).message || 'Google sign-in prompt failed', 400));
+      }
+    });
+    const { error } = await this.auth.signInWithIdToken({ provider: 'google', token });
+    if (error) throw toApiError(error, 'Google sign-in failed');
+  }
+
   async signOut(): Promise<void> {
+    if (gisReady && typeof window !== 'undefined') {
+      try { gisReady.id.disableAutoSelect(); } catch { /* ignore GIS teardown errors */ }
+    }
     const { error } = await this.auth.signOut();
     if (error) throw toApiError(error, 'Sign out failed');
   }

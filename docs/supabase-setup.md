@@ -16,20 +16,32 @@ required for local development or for the static GitHub Pages build until you pa
 ## 2. Google Cloud: OAuth consent screen + OAuth client
 
 1. Open <https://console.cloud.google.com/apis/credentials> and select/create a project.
-2. **OAuth consent screen**: choose **External**, fill in the app name (e.g. `HiveSwap`), user support
-   email, and developer contact email. Save and continue through the scopes and test users screens.
-   For a personal/demo deployment you can leave the app in **Testing** and add your own Google account
-   as a test user; for public sign-in, click **Publish app** (a Google verification may be required if
-   you request sensitive scopes — the default `openid/email/profile` scopes usually do not need it).
+2. **OAuth consent screen**: choose **External**, set **App name** to exactly `HiveSwap` (this is
+   the name shown in Google's account chooser instead of the Supabase project ref), fill in user
+   support email and developer contact email. Save and continue through the scopes and test users
+   screens. For a personal/demo deployment you can leave the app in **Testing** and add your own
+   Google account as a test user; for the branded chooser to show `HiveSwap` to everyone, click
+   **Publish app** (a Google verification may be required if you request sensitive scopes — the
+   default `openid/email/profile` scopes usually do not need it).
 3. **Credentials → Create credentials → OAuth client ID → Web application**.
-4. Under **Authorized redirect URIs**, add **exactly**:
+4. Under **Authorized JavaScript origins**, add:
+
+   ```
+   https://brainbroomp.github.io
+   http://localhost:5173
+   ```
+
+   These are required for Google Identity Services (GIS) One Tap / popup sign-in on the site domain.
+5. Under **Authorized redirect URIs**, add **exactly**:
 
    ```
    https://umwrqwbqnzlrpwxzuweq.supabase.co/auth/v1/callback
    ```
 
-   (Template: `https://<ref>.supabase.co/auth/v1/callback`, no trailing slash.)
-5. Copy the **Client ID** and **Client secret**.
+   (Template: `https://<ref>.supabase.co/auth/v1/callback`, no trailing slash. Keep this even when
+   GIS is configured — it is used by the redirect fallback path.)
+6. Copy the **Client ID** (non-secret; used by GIS in the browser) and **Client secret** (secret;
+   goes into Supabase only).
 
 ## 3. Supabase: enable the Google provider
 
@@ -97,6 +109,16 @@ If your CLI version lacks `--dry-run`, use `bunx supabase db diff --linked` to p
    from these env vars; `getHiveApi()` selects the Supabase adapter only when **both** are non-empty.
    With neither set (or with only one set), the app falls back to the existing HTTP/local adapters
    unchanged — no cloud project needed.
+
+4. **Branded Google chooser (GIS):** to show `HiveSwap` instead of the Supabase project ref in
+   Google's account chooser, also pass the **non-secret** Google Web **Client ID** from step 2 as
+   `VITE_HIVESWAP_GOOGLE_CLIENT_ID` (`__HIVESWAP_GOOGLE_CLIENT_ID__` define). The GIS script
+   `https://accounts.google.com/gsi/client` is loaded lazily on first sign-in; its ID token is
+   exchanged via `supabase.auth.signInWithIdToken({ provider: 'google', token })`. If the Client ID
+   is absent, GIS fails to load, or the One Tap prompt is blocked, the client falls back to the
+   existing Supabase OAuth redirect path. Set the GitHub repo variable
+   `HIVESWAP_GOOGLE_CLIENT_ID` (and add it to the Build step `env:` in `.github/workflows/deploy.yml`)
+   once the user provides the Client ID; until then the redirect fallback remains active.
 
 4. **GitHub Actions TODO:** the deploy workflow (`.github/workflows/*`) is owned by a separate lane
    and is **not modified here**. After that lane lands, add the two values as repository secrets

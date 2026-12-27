@@ -8,6 +8,7 @@ import {
   createSupabaseHiveApi,
   deriveHiveColor,
   getSupabaseAuth,
+  getGoogleClientId,
   getSupabaseConfig,
   getSupabaseHiveApi,
   type HiveRow,
@@ -30,11 +31,13 @@ function fakeAuth(initial: { access_token: string; user: { id: string; email?: s
   const state = {
     session: initial,
     oauthCalls: [] as unknown[],
+    idTokenCalls: [] as unknown[],
     signOutCalls: 0,
     listener: null as ((event: string, s: { access_token: string; user: { id: string; email?: string } } | null) => void) | null,
     unsubscribed: false,
     getSessionError: null as { message: string; status?: number } | null,
     oauthError: null as { message: string; status?: number } | null,
+    idTokenError: null as { message: string; status?: number } | null,
     signOutError: null as { message: string; status?: number } | null,
   };
   const auth: SupabaseLike['auth'] = {
@@ -42,6 +45,10 @@ function fakeAuth(initial: { access_token: string; user: { id: string; email?: s
     signInWithOAuth: (opts) => {
       state.oauthCalls.push(opts);
       return Promise.resolve({ data: { url: 'https://accounts.google.com/' }, error: state.oauthError });
+    },
+    signInWithIdToken: (opts) => {
+      state.idTokenCalls.push(opts);
+      return Promise.resolve({ data: { session: state.session }, error: state.idTokenError });
     },
     signOut: () => {
       state.signOutCalls++;
@@ -117,8 +124,66 @@ function row(over: Partial<HiveRow> = {}): HiveRow {
 
 const F: HiveFilter = { sort: 'top' };
 
+interface GisMock {
+  initializeCalls: unknown[];
+  promptCalls: unknown[];
+  disableAutoSelectCalls: number;
+  callback: ((r: { credential: string }) => void) | null;
+  id: {
+    initialize: (cfg: { client_id: string; callback: (r: { credential: string }) => void }) => void;
+    prompt: (opts?: unknown) => void;
+    disableAutoSelect: () => void;
+  };
+}
+
+/** Installs a minimal GIS DOM + global; script is injected lazily on first use. */
+function installGis(clientId: string, opts: { credential?: string; silent?: boolean; scriptError?: boolean; preloaded?: boolean } = {}): GisMock {
+  const mock: GisMock = {
+    initializeCalls: [],
+    promptCalls: [],
+    disableAutoSelectCalls: 0,
+    callback: null,
+    id: {
+      initialize: (cfg) => { mock.initializeCalls.push(cfg); mock.callback = cfg.callback; },
+      prompt: (o) => {
+        mock.promptCalls.push(o);
+        if (opts.credential) mock.callback?.({ credential: opts.credential });
+      },
+      disableAutoSelect: () => { mock.disableAutoSelectCalls++; },
+    },
+  };
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    writable: true,
+    value: {
+      __HIVESWAP_GOOGLE_CLIENT_ID__: clientId,
+      location: { href: 'https://brainbroomp.github.io/hive-swap/' },
+      ...(opts.preloaded ? { accounts: { id: mock.id } } : {}),
+    },
+  });
+  const script = { src: '', async: false, defer: false, onload: null as (() => void) | null, onerror: null as (() => void) | null };
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    writable: true,
+    value: {
+      createElement: () => script,
+      head: {
+        appendChild: () => {
+          if (opts.scriptError) script.onerror?.();
+          else {
+            (window as unknown as Record<string, unknown>).accounts = { id: mock.id };
+            script.onload?.();
+          }
+        },
+      },
+    },
+  });
+  return mock;
+}
+
 afterEach(() => {
   delete (globalThis as { window?: unknown }).window;
+  delete (globalThis as { document?: unknown }).document;
 });
 
 describe('config and adapter selection', () => {
@@ -331,5 +396,64 @@ describe('auth methods and helpers', () => {
     expect(deriveHiveColor(stats(10, 3), 50)).toBe('mixed');
     expect(deriveHiveColor(stats(11, 3), 50)).toBe('red');
     expect(deriveHiveColor(stats(3, 11), 50)).toBe('blue');
+  });
+});
+
+describe('Google Identity Services (branded chooser)', () => {
+  const CLIENT_ID = '123456789-abc.apps.googleusercontent.com';
+
+  test('getGoogleClientId reads runtime override and defaults to empty', () => {
+    expect(getGoogleClientId()).toBe('');
+    installGis(CLIENT_ID);
+    expect(getGoogleClientId()).toBe(CLIENT_ID);
+  });
+
+  test('lazy-loads GIS, initializes once, exchanges ID token via signInWithIdToken', async () => {
+    const gis = installGis(CLIENT_ID, { credential: 'id-token-xyz' });
+    const f = fakeAuth();
+    const api = new SupabaseAuth(f.auth);
+    await api.signInWithGoogleGis();
+    expect(gis.initializeCalls.length).toBe(1);
+    expect(gis.initializeCalls[0]).toMatchObject({ client_id: CLIENT_ID });
+    expect(gis.promptCalls).toEqual([{ context: 'signin', itp_support: true }]);
+    expect(f.state.idTokenCalls).toEqual([{ provider: 'google', token: 'id-token-xyz' }]);
+    expect(f.state.oauthCalls).toEqual([]);
+    // Second call reuses the single initialize() registration.
+    await api.signInWithGoogleGis();
+    expect(gis.initializeCalls.length).toBe(1);
+    // Sign out disables GIS One Tap auto-select.
+    await api.signOut();
+    expect(gis.disableAutoSelectCalls).toBe(1);
+  });
+
+  test('no client id -> redirect OAuth fallback', async () => {
+    installGis('', { preloaded: true });
+    const f = fakeAuth();
+    await new SupabaseAuth(f.auth).signInWithGoogleGis('https://brainbroomp.github.io/hive-swap/');
+    expect(f.state.oauthCalls).toEqual([{ provider: 'google', options: { redirectTo: 'https://brainbroomp.github.io/hive-swap/' } }]);
+    expect(f.state.idTokenCalls).toEqual([]);
+  });
+
+  test('GIS script load failure -> redirect OAuth fallback', async () => {
+    installGis(CLIENT_ID, { credential: 'unused', scriptError: true });
+    const f = fakeAuth();
+    await new SupabaseAuth(f.auth).signInWithGoogleGis();
+    expect(f.state.oauthCalls.length).toBe(1);
+    expect(f.state.idTokenCalls).toEqual([]);
+  });
+
+  test('prompt not displayed -> typed SupabaseApiError (caller may fall back)', async () => {
+    installGis(CLIENT_ID, { silent: true, preloaded: true });
+    const f = fakeAuth();
+    await expect(new SupabaseAuth(f.auth).signInWithGoogleGis(undefined, 20))
+      .rejects.toMatchObject({ kind: 'http', status: 408, message: 'Google sign-in prompt was not displayed' });
+    expect(f.state.idTokenCalls).toEqual([]);
+  });
+
+  test('ID token exchange error is typed', async () => {
+    installGis(CLIENT_ID, { credential: 'bad-token', preloaded: true });
+    const f = fakeAuth();
+    f.state.idTokenError = { message: 'Invalid ID token', status: 400 };
+    await expect(new SupabaseAuth(f.auth).signInWithGoogleGis()).rejects.toMatchObject({ kind: 'http', status: 400 });
   });
 });
