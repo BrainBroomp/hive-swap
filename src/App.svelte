@@ -12,7 +12,16 @@
   import type { Cell } from "./lib/hive";
   import { hivesStore } from "./lib/hives.svelte";
   import { cellSlot } from "./lib/hivesReducer";
-  import { beeName, i18n, setLang, t, tr } from "./lib/i18n.svelte";
+  import {
+    beeName,
+    formatCount,
+    i18n,
+    PLURAL_FORMS,
+    setLang,
+    t,
+    type Lang,
+    type PluralForms,
+  } from "./lib/i18n.svelte";
   import { entriesToCells, hiveSizeForTotal } from "./lib/natro";
   import type { NatroEntry } from "./lib/natro";
   import type { PublicHive } from "./lib/publicHives";
@@ -40,6 +49,15 @@
   import PaletteDock from "./components/PaletteDock.svelte";
   import PlanPanel from "./components/PlanPanel.svelte";
   import PublishHiveModal from "./components/PublishHiveModal.svelte";
+
+  const EMPTY_SLOTS: Record<Lang, PluralForms> = {
+    en: { one: 'slot is empty', other: 'slots are empty' },
+    ru: { one: 'слот пуст', few: 'слота пусты', many: 'слотов пусты', other: 'слотов пусты' },
+  };
+  const ROWS: Record<Lang, PluralForms> = {
+    en: { one: 'row', other: 'rows' },
+    ru: { one: 'ряд', few: 'ряда', many: 'рядов', other: 'рядов' },
+  };
 
   type Tab = "planner" | "combos" | "help" | "explore";
   const TABS: readonly Tab[] = ["planner", "combos", "help", "explore"];
@@ -121,7 +139,7 @@
   // ------------------------------------------------------------- navigation
   function tabLabel(tb: Tab): string {
     return tb === "explore"
-      ? tr("Обзор", "Explore")
+      ? t("app.tabExplore")
       : t(`tab.${tb}`);
   }
 
@@ -214,10 +232,7 @@
 
   function copyToast(srcHive: HiveId, bee: string, idx: number): void {
     pushToast(
-      tr(
-        `Скопировано из ${srcHive === "current" ? "текущего" : "целевого"} хайва: ${beeName(bee, i18n.lang)} → слот ${idx + 1}`,
-        `Copied from the ${srcHive === "current" ? "current" : "target"} hive: ${beeName(bee, i18n.lang)} → slot ${idx + 1}`,
-      ),
+      t("app.copiedFromHive", { side: srcHive === "current" ? t("app.hiveCurrentGenitive") : t("app.hiveTargetGenitive"), bee: beeName(bee, i18n.lang), slot: idx + 1 }),
       "info",
     );
   }
@@ -251,10 +266,7 @@
     }
     if (!brush.bee) {
       pushToast(
-        tr(
-          "Сначала выберите пчёлку в палитре внизу — потом кликайте по ячейкам",
-          "Pick a bee in the palette below first, then click the cells",
-        ),
+        t("app.pickBeeFirst"),
         "info",
       );
       if (window.matchMedia("(max-width: 900px)").matches) {
@@ -340,10 +352,7 @@
       }
       if (hidden > 0) {
         pushToast(
-          tr(
-            `Слоты выше ${nextSize}-го скрыты из расчёта (не удалены — вернутся при увеличении хайва)`,
-            `Slots above ${nextSize} are hidden from the calculation (not deleted — they return when you enlarge the hive)`,
-          ),
+          t("app.slotsHiddenAbove", { size: nextSize }),
           "info",
         );
       }
@@ -362,10 +371,7 @@
     selected = null;
     tool = "brush";
     pushToast(
-      tr(
-        `Пример загружен: 50 слотов, ${d.combos.length} комбо в цели. План — в панели «План свапов»`,
-        `Demo loaded: 50 slots, ${d.combos.length} combos in the target. The plan is in the “Swap plan” panel`,
-      ),
+      t("app.demoLoaded", { size: formatCount(i18n.lang, 50, PLURAL_FORMS.slots[i18n.lang]), combos: formatCount(i18n.lang, d.combos.length, PLURAL_FORMS.combos[i18n.lang]) }),
       "ok",
     );
   }
@@ -401,18 +407,12 @@
       tool = "brush";
       switchTab("planner");
       pushToast(
-        tr(
-          `«${h.name}» загружен в ${mode === "current" ? "текущий" : "целевой"} хайв (${h.size} слотов)`,
-          `Loaded "${h.name}" into your ${mode === "current" ? "current" : "target"} hive (${h.size} slots)`,
-        ),
+        t("app.suggestedLoaded", { name: h.name, side: mode === "current" ? t("import.hiveCurrentWord") : t("import.hiveTargetWord"), size: formatCount(i18n.lang, h.size, PLURAL_FORMS.slots[i18n.lang]) }),
         "ok",
       );
     } catch {
       pushToast(
-        tr(
-          `Не удалось загрузить «${h.name}» в ${mode === "current" ? "текущий" : "целевой"} хайв`,
-          `Could not load "${h.name}" into ${mode === "current" ? "current" : "target"} hive`,
-        ),
+        t("app.suggestedLoadFailed", { name: h.name, side: mode === "current" ? t("import.hiveCurrentWord") : t("import.hiveTargetWord") }),
         "error",
       );
     }
@@ -426,10 +426,7 @@
     hivesStore.dispatch({ type: "copyCurrentToTarget" });
     selected = null;
     pushToast(
-      tr(
-        "Целевой хайв = текущий. Теперь переставляйте пчёл или добавляйте комбо из каталога",
-        "Target hive = current hive. Now rearrange bees or add combos from the catalog",
-      ),
+      t("app.targetEqualsCurrent"),
       "ok",
     );
   }
@@ -440,10 +437,7 @@
     if (selected?.hive === hive) selected = null;
     if (had) {
       pushToast(
-        tr(
-          `${hive === "current" ? "Текущий" : "Целевой"} хайв очищен (можно отменить кнопкой ↶)`,
-          `${hive === "current" ? "Current" : "Target"} hive cleared (undo with ↶)`,
-        ),
+        t("app.hiveCleared", { side: hive === "current" ? t("app.hiveCurrentNom") : t("app.hiveTargetNom") }),
         "info",
       );
     }
@@ -466,18 +460,12 @@
     hivesStore.dispatch({ type: "giftAll", hive });
     if (gifted === filled) {
       pushToast(
-        tr(
-          `Подарочность снята со всех пчёл (${filled}) — можно вернуть кнопкой ↶`,
-          `Gifted mark removed from all bees (${filled}) — undo with ↶`,
-        ),
+        t("app.giftedRemoved", { count: formatCount(i18n.lang, filled) }),
         "info",
       );
     } else {
       pushToast(
-        tr(
-          `Все пчёлы в хайве отмечены как подарочные ★ (${filled}) — можно отменить кнопкой ↶`,
-          `All bees in the hive are marked as gifted ★ (${filled}) — undo with ↶`,
-        ),
+        t("app.giftedAllMarked", { count: formatCount(i18n.lang, filled) }),
         "ok",
       );
     }
@@ -488,10 +476,7 @@
     const needed = hiveSizeForTotal(total);
     if (!needed) {
       pushToast(
-        tr(
-          "В списке больше 50 пчёл — хайв вмещает максимум 50",
-          "More than 50 bees in the list — a hive holds at most 50",
-        ),
+        t("app.natroTooManyBees"),
         "warn",
       );
       return;
@@ -504,16 +489,10 @@
     const hiveLabel = hive === "current" ? currentTitle : targetTitle;
     const sizeNote =
       nextSize > size
-        ? tr(
-            ` · размер хайва увеличен до ${nextSize}`,
-            ` · hive size increased to ${nextSize}`,
-          )
+        ? t("app.natroSizeIncreased", { size: formatCount(i18n.lang, nextSize, PLURAL_FORMS.slots[i18n.lang]) })
         : "";
     pushToast(
-      tr(
-        `Natro Macro: ${hiveLabel} заполнен — ${total} пчёл${sizeNote}`,
-        `Natro Macro: ${hiveLabel} filled — ${total} bees${sizeNote}`,
-      ),
+      t("app.natroImported", { hive: hiveLabel, count: formatCount(i18n.lang, total, PLURAL_FORMS.bees[i18n.lang]), sizeNote }),
       "ok",
     );
   }
@@ -527,10 +506,7 @@
     const res = applyComboToCells(target, combo, size);
     if (!res) {
       pushToast(
-        tr(
-          `Комбо «${combo.name}» не помещается в хайв на ${size} слотов`,
-          `Combo “${combo.name}” does not fit a ${size}-slot hive`,
-        ),
+        t("app.comboDoesNotFit", { name: combo.name, size: formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang]) }),
         "warn",
       );
       return;
@@ -539,37 +515,22 @@
     selected = null;
     const bits = [
       res.active
-        ? tr(
-            `Комбо «${combo.name}» в цели`,
-            `Combo “${combo.name}” added to target`,
-          )
-        : tr(
-            `Комбо «${combo.name}» записано в цель, но НЕ активно`,
-            `Combo “${combo.name}” was stamped into target but is NOT active`,
-          ),
+        ? t("app.comboAddedToTarget", { name: combo.name })
+        : t("app.comboStampedInactive", { name: combo.name }),
     ];
     if (res.matched)
-      bits.push(tr(`на месте: ${res.matched}`, `in place: ${res.matched}`));
+      bits.push(t("app.comboInPlace", { count: formatCount(i18n.lang, res.matched) }));
     if (res.giftedAdded)
       bits.push(
-        tr(
-          `одарено (Star Treat): ${res.giftedAdded}`,
-          `gifted (Star Treat): ${res.giftedAdded}`,
-        ),
+        t("app.comboGiftedAdded", { count: formatCount(i18n.lang, res.giftedAdded) }),
       );
     if (res.mutationChanged)
       bits.push(
-        tr(
-          `мутаций применено: ${res.mutationChanged}`,
-          `mutations applied: ${res.mutationChanged}`,
-        ),
+        t("app.comboMutationsApplied", { count: formatCount(i18n.lang, res.mutationChanged) }),
       );
     if (res.destroyedMutations)
       bits.push(
-        tr(
-          `мутаций перезаписано: ${res.destroyedMutations}`,
-          `mutations overwritten: ${res.destroyedMutations}`,
-        ),
+        t("app.comboMutationsOverwritten", { count: formatCount(i18n.lang, res.destroyedMutations) }),
       );
     if (obtainSteps.length) {
       const counts = new Map<string, number>();
@@ -578,52 +539,34 @@
       const list = [...counts]
         .map(([bee, n]) => `${n}× ${beeName(bee, i18n.lang)}`)
         .join(", ");
-      bits.push(tr(`достать: ${list}`, `obtain: ${list}`));
+      bits.push(t("app.comboObtain", { list }));
     }
     if (stepCount > 0)
       bits.push(
-        tr(
-          `шагов из текущего хайва: ${stepCount} (см. карточку комбо)`,
-          `steps from your current hive: ${stepCount} (see the combo card)`,
-        ),
+        t("app.comboStepsFromCurrent", { count: formatCount(i18n.lang, stepCount) }),
       );
     if (res.swapped)
       bits.push(
-        tr(
-          `переставлено из других слотов: ${res.swapped}`,
-          `moved from other slots: ${res.swapped}`,
-        ),
+        t("app.comboMovedFromSlots", { count: formatCount(i18n.lang, res.swapped) }),
       );
     if (res.overwritten)
       bits.push(
-        tr(`перекрыто: ${res.overwritten}`, `overwritten: ${res.overwritten}`),
+        t("app.comboOverwritten", { count: formatCount(i18n.lang, res.overwritten) }),
       );
     if (res.emptyFilled)
       bits.push(
-        tr(
-          `в пустые: ${res.emptyFilled}`,
-          `into empty slots: ${res.emptyFilled}`,
-        ),
+        t("app.comboIntoEmpty", { count: formatCount(i18n.lang, res.emptyFilled) }),
       );
     const lostBees = res.overwritten > 0 || obtainSteps.length > 0;
     let extra = "";
     if (!res.active) {
-      extra = tr(
-        " — фигуру перекрывает более крупное активное комбо: комбо не загорится, пока вы не сдвинете её вручную",
-        " — a larger active combo overlaps the shape: it will not light up until you move it by hand",
-      );
+      extra = t("app.comboOverlapExtra");
     } else if (obtainSteps.length > 0) {
-      extra = tr(
-        " — в цели появятся пчёлы, которых нет в текущем хайве; достаньте их перед свапами",
-        " — the target adds bees you do not have in your current hive; obtain them before swapping",
-      );
+      extra = t("app.comboNewBeesExtra");
     } else if (lostBees) {
-      extra = tr(
-        " — набор пчёл изменился, проверьте план свапов",
-        " — the bee set changed, check the swap plan",
-      );
+      extra = t("app.comboBeeSetChangedExtra");
     } else if (res.swapped > 0 || res.emptyFilled > 0) {
-      extra = tr(" — план свапов обновлён", " — the swap plan was updated");
+      extra = t("app.comboPlanUpdatedExtra");
     }
     pushToast(
       bits.join(" · ") + extra,
@@ -640,14 +583,8 @@
     const slotTitle = hive === "current" ? currentTitle : targetTitle;
     pushToast(
       empty > 0
-        ? tr(
-            `Сохранено в ${hive === "current" ? "текущий хайв" : "целевой хайв"} «${slotTitle}»: ${n} пчёл распознано, ${empty} слотов пусты. Поправьте их в конструкторе.`,
-            `Saved to your ${hive === "current" ? "current" : "target"} hive "${slotTitle}": ${n} bees recognized, ${empty} slots are empty. Fix them in the builder.`,
-          )
-        : tr(
-            `Сохранено в ${hive === "current" ? "текущий хайв" : "целевой хайв"} «${slotTitle}»: ${n} пчёл распознано.`,
-            `Saved to your ${hive === "current" ? "current" : "target"} hive "${slotTitle}": ${n} bees recognized.`,
-          ),
+        ? t("app.importSavedWithEmpty", { side: hive === "current" ? t("import.hiveCurrentWord") : t("import.hiveTargetWord"), title: slotTitle, bees: formatCount(i18n.lang, n, PLURAL_FORMS.bees[i18n.lang]), empty: formatCount(i18n.lang, empty, EMPTY_SLOTS[i18n.lang]) })
+        : t("app.importSaved", { side: hive === "current" ? t("import.hiveCurrentWord") : t("import.hiveTargetWord"), title: slotTitle, bees: formatCount(i18n.lang, n, PLURAL_FORMS.bees[i18n.lang]) }),
       "ok",
     );
   }
@@ -745,7 +682,7 @@
   <a
     href="#main-content"
     class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[4000] focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-gold-ink"
-  >{tr("Перейти к содержимому", "Skip to content")}</a>
+  >{t("app.skipToContent")}</a>
   <header
     class="sticky top-0 z-[300] border-b border-line bg-panel"
   >
@@ -848,10 +785,7 @@
 
       <div
         class="text-muted ml-auto hidden items-center gap-[7px] text-xs whitespace-nowrap xl:flex"
-        title={tr(
-          "Хайвы сохраняются в localStorage вашего браузера. Скриншоты никуда не отправляются.",
-          "Hives are saved in your browser localStorage. Screenshots are never uploaded.",
-        )}
+        title={t("app.localStorageNote")}
       >
         <span
           class="bg-green size-[7px] rounded-full"
@@ -876,23 +810,12 @@
             <h1
               class="mt-1 text-[clamp(24px,3vw,34px)] leading-tight font-semibold text-text max-md:text-[23px] xl:mt-0 xl:text-[20px]"
             >
-              {#if i18n.lang === "ru"}
-                Минимум свапов до <span
-                  class="text-gold"
-                  >нужного хайва</span
-                >
-              {:else}
-                Minimum swaps to <span
-                  class="text-gold"
-                  >your target hive</span
-                >
-              {/if}
+              {t("app.heroLead")}<span class="text-gold"
+                >{t("app.heroTarget")}</span
+              >
             </h1>
             <p class="mt-2 max-w-[690px] text-sm leading-[1.55] text-muted max-md:hidden xl:hidden">
-              {tr(
-                "Слева — ваш хайв, справа — цель. Загрузите скриншоты или соберите вручную: HiveSwap покажет, какие слоты поменять местами, сколько использований Слот-Сваппера нужно и какие Hive Combo загорятся.",
-                "Left is your hive, right is the target. Upload screenshots or build them by hand: HiveSwap shows which slots to swap, how many Slot-Swapper uses you need and which Hive Combos will light up.",
-              )}
+              {t("app.introDescription")}
             </p>
           </div>
 
@@ -919,10 +842,7 @@
                       ? t("app.starterHive")
                       : s === 50
                         ? t("app.maxHive")
-                        : tr(
-                            `Хайв на ${s} слотов (${s / 5} рядов)`,
-                            `Hive with ${s} slots (${s / 5} rows)`,
-                          )}
+                        : t("app.hiveSizeTooltip", { size: formatCount(i18n.lang, s, PLURAL_FORMS.slots[i18n.lang]), rows: formatCount(i18n.lang, s / 5, ROWS[i18n.lang]) })}
                   >
                     {s}
                   </button>
@@ -935,10 +855,7 @@
                 type="button"
                 class={(hasCurrent || hasTarget ? btnPrimary : btnGhost) + btnSm}
                 onclick={loadDemo}
-                title={tr(
-                  "Загрузить готовый пример с комбо в цели",
-                  "Load a ready demo with combos in the target",
-                )}
+                title={t("app.loadDemoTitle")}
               >
                 <svg
                   width="14"
@@ -962,12 +879,9 @@
                 class={btnGhost + btnSm}
                 disabled={!hasCurrent}
                 onclick={() => openModal({ kind: "publish" })}
-                title={tr(
-                  "Опубликовать текущий хайв в обзор",
-                  "Publish the current hive to the gallery",
-                )}
+                title={t("app.publishCurrentTitle")}
               >
-                {tr("Опубликовать хайв", "Publish hive")}
+                {t("app.publishHive")}
               </button>
 
               {#if confirmReset}
@@ -982,14 +896,14 @@
                     class={btnDangerGhost + btnSm}
                     onclick={doReset}
                   >
-                    {tr("Подтвердить", "Confirm")}
+                    {t("app.confirm")}
                   </button>
                   <button
                     type="button"
                     class={btnGhost + btnSm}
                     onclick={cancelReset}
                   >
-                    {tr("Отмена", "Cancel")}
+                    {t("action.cancel")}
                   </button>
                 </div>
               {:else}
@@ -997,7 +911,7 @@
                   type="button"
                   class={btnDangerGhost + btnSm}
                   onclick={armReset}
-                  title={tr("Очистить оба хайва", "Clear both hives")}
+                  title={t("app.clearBothHives")}
                 >
                   {t("app.resetAll")}
                 </button>
@@ -1009,8 +923,8 @@
                   class={iconBtn}
                   disabled={!hivesStore.canUndo}
                   onclick={handleUndo}
-                  title={tr("Отменить (Ctrl+Z)", "Undo (Ctrl+Z)")}
-                  aria-label={tr("Отменить", "Undo")}
+                  title={t("app.undoTitle")}
+                  aria-label={t("hive.undo")}
                 >
                   <svg
                     width="16"
@@ -1033,8 +947,8 @@
                   class={iconBtn}
                   disabled={!hivesStore.canRedo}
                   onclick={handleRedo}
-                  title={tr("Повторить (Ctrl+Shift+Z)", "Redo (Ctrl+Shift+Z)")}
-                  aria-label={tr("Повторить", "Redo")}
+                  title={t("app.redoTitle")}
+                  aria-label={t("app.redo")}
                 >
                   <svg
                     width="16"
@@ -1233,7 +1147,7 @@
     onPublished={(h) => {
       closeModal();
       pushToast(
-        tr("Хайв опубликован: " + h.name, "Hive published: " + h.name),
+        t("app.hivePublished", { name: h.name }),
         "ok",
       );
     }}
@@ -1272,7 +1186,7 @@
           type="button"
           class="text-muted hover:text-text grid size-8 flex-none place-items-center rounded [@media(pointer:coarse)]:size-11"
           onclick={() => dismissToast(tm.id)}
-          aria-label={tr("Закрыть уведомление", "Dismiss notification")}
+          aria-label={t("app.dismissNotification")}
         >
           <svg
             width="12"

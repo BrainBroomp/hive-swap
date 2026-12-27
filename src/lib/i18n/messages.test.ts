@@ -96,7 +96,9 @@ describe('message catalog', () => {
     // QA baseline: 441 bypasses; F16 pinned the ceiling at 441.
     // F33 migrated 174 tr() calls (ImportReview 86, PlanPanel 35, ComboCatalog 53)
     // plus 9 inline lang branches; exact count after F33: 263.
-    // F34-F35 must only decrease it down to 0.
+    // F34 migrated 141 tr() calls (App 48, ExploreGallery 51, NatroModal 42)
+    // plus 3 inline lang branches; exact count after F34: 122.
+    // F35 must only decrease it down to 0.
     const files = [
       ...readdirSync(join(ROOT, 'src/components'))
         .filter((f) => f.endsWith('.svelte'))
@@ -107,7 +109,7 @@ describe('message catalog', () => {
       (sum, f) => sum + (readFileSync(f, 'utf8').match(/\btr\s*\(/g)?.length ?? 0),
       0,
     );
-    expect(count).toBeLessThanOrEqual(263);
+    expect(count).toBeLessThanOrEqual(122);
   });
 });
 

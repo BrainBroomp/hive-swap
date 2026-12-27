@@ -4,7 +4,7 @@
   import type { ActiveCombo } from '../lib/combos';
   import { findActiveCombos } from '../lib/combos';
   import { HIVE_SIZES, type Cell } from '../lib/hive';
-  import { beeName, i18n, t, tr } from '../lib/i18n.svelte';
+  import { beeName, formatCount, i18n, t } from '../lib/i18n.svelte';
   import HiveBoard from './HiveBoard.svelte';
   import {
     HttpHiveApi,
@@ -179,24 +179,21 @@
     };
   }
 
-  const errorTitle = $derived(tr('Не удалось загрузить хайвы', 'Could not load hives'));
-  const retryLabel = $derived(tr('Повторить', 'Retry'));
-  const loadingFlash = $derived(tr('Загрузка…', 'Loading…'));
-  const signInLabel = $derived(tr('Войти через Google', 'Sign in with Google'));
+  const errorTitle = $derived(t('explore.loadFailed'));
+  const retryLabel = $derived(t('explore.retry'));
+  const loadingFlash = $derived(t('explore.loading'));
+  const signInLabel = $derived(t('explore.signInGoogle'));
 
   function errorText(e: LoadErrorState): string {
     if (e.retryAfterMs && retryCountdown > 0)
-      return tr(
-        'Слишком много запросов. Повторите через ' + retryCountdown + ' с',
-        'Too many requests. Retry in ' + retryCountdown + ' s',
-      );
+      return t('explore.tooManyRetryIn', { seconds: formatCount(i18n.lang, retryCountdown) });
     if (e.status === 429)
-      return tr('Слишком много запросов. Повторите позже', 'Too many requests. Please retry later');
+      return t('explore.tooManyLater');
     if (e.authRequired)
-      return tr('Требуется вход через Google', 'Sign in with Google to continue');
+      return t('explore.signInRequired');
     if (e.kind === 'network')
-      return tr('Ошибка сети или таймаут', 'Network or timeout error');
-    return tr('Ошибка загрузки списка', 'Could not load the hive list') +
+      return t('explore.networkError');
+    return t('explore.listLoadFailed') +
       (e.status ? ' (' + e.status + ')' : '');
   }
 
@@ -304,7 +301,7 @@
       reload();
     } catch (e) {
       pushToast(
-        tr('Не удалось сохранить голос', 'Could not save your vote') + ': ' + errorText(normalizeError(e)),
+        t('explore.voteSaveFailed') + ': ' + errorText(normalizeError(e)),
         'error',
       );
     } finally {
@@ -331,8 +328,8 @@
 
   function useAsLabel(h: PublicHive, mode: 'current' | 'target'): string {
     return mode === 'current'
-      ? tr(`Использовать «${h.name}» как текущий хайв`, `Use "${h.name}" as current hive`)
-      : tr(`Использовать «${h.name}» как целевой хайв`, `Use "${h.name}" as target hive`);
+      ? t('explore.useAsCurrentAria', { name: h.name })
+      : t('explore.useAsTargetAria', { name: h.name });
   }
 
   // Brief pressed flash before App switches tabs, so the click visibly registers.
@@ -353,7 +350,7 @@
         if (mode === 'current') onUseAsCurrent(h);
         else onUseAsTarget(h);
       } catch {
-        pushToast(tr('Не удалось загрузить хайв', 'Could not load hive') + ': ' + h.name, 'error');
+        pushToast(t('explore.hiveLoadFailed') + ': ' + h.name, 'error');
       } finally {
         // Always clear on completion/failure so the gallery never stays locked.
         if (pickedKey === key) pickedKey = null;
@@ -381,9 +378,9 @@
   <div class="panel-card relative px-4 pt-5 pb-4">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <div>
-        <div class="eyebrow">{tr('Обзор предложенных хайвов', 'Explore suggested hives')}</div>
+        <div class="eyebrow">{t('explore.eyebrow')}</div>
         <h1 class="text-[26px] leading-tight font-semibold text-text">
-          {tr('Готовые хайвы от сообщества', 'Community hive builds')}
+          {t('explore.title')}
         </h1>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -391,7 +388,7 @@
           {#if authEmail}
             <span class="text-muted text-[12px] font-semibold">{authEmail}</span>
             <button type="button" class={btnPaper} onclick={signOut} disabled={authBusy}>
-              {tr('Выйти', 'Sign out')}
+              {t('explore.signOut')}
             </button>
           {:else}
             <button type="button" class={btnPaper} onclick={signInGoogle} disabled={authBusy}>
@@ -409,8 +406,8 @@
     {/if}
 
     <div class="mt-3 flex flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-2 max-md:items-start max-md:[&>label]:flex-col max-md:[&>label]:items-start max-md:[&_input:not([type='checkbox'])]:w-full max-md:[&_select]:w-full">
-      <div class="flex flex-wrap items-center gap-1 max-md:col-span-2" role="group" aria-label={tr('Размер хайва', 'Hive size')}>
-        <span class="text-muted text-[12px] font-bold">{tr('Размер:', 'Size:')}</span>
+      <div class="flex flex-wrap items-center gap-1 max-md:col-span-2" role="group" aria-label={t('explore.hiveSizeAria')}>
+        <span class="text-muted text-[12px] font-bold">{t('explore.sizeLabel')}</span>
         <button
           type="button"
           class="chip !rounded-md {sizes.length === 0 ? '!border-gold-deep !bg-gold !text-gold-ink' : ''}"
@@ -428,26 +425,26 @@
       </div>
 
       <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
-        {tr('Цвет:', 'Color:')}
-        <select class={inputCls} bind:value={color} aria-label={tr('Цвет хайва', 'Hive color')}>
+        {t('explore.colorLabel')}
+        <select class={inputCls} bind:value={color} aria-label={t('explore.hiveColorAria')}>
           <option value="">{t('label.any')}</option>
-          <option value="red">{tr('Красный', 'Red-heavy')}</option>
-          <option value="blue">{tr('Синий', 'Blue-heavy')}</option>
-          <option value="mixed">{tr('Смешанный', 'Mixed')}</option>
+          <option value="red">{t('explore.colorRed')}</option>
+          <option value="blue">{t('explore.colorBlue')}</option>
+          <option value="mixed">{t('explore.colorMixed')}</option>
           <option value="colorless">{t('color.none')}</option>
         </select>
       </label>
 
       <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
-        {tr('Пчёлка:', 'Bee:')}
+        {t('explore.beeLabel')}
         <input
           class={inputCls + ' w-[120px]'}
           bind:value={beeQuery}
-          placeholder={tr('поиск…', 'search…')}
-          aria-label={tr('Поиск пчёлки', 'Bee search')}
+          placeholder={t('explore.beeSearchPlaceholder')}
+          aria-label={t('explore.beeSearchAria')}
         />
-        <select class={inputCls} bind:value={bee} aria-label={tr('Выбор пчёлки', 'Bee select')}>
-          <option value="">{tr('Любая', 'Any bee')}</option>
+        <select class={inputCls} bind:value={bee} aria-label={t('explore.beeSelectAria')}>
+          <option value="">{t('explore.anyBee')}</option>
           {#each beeOptions as b (b.id)}
             <option value={b.id}>{beeName(b.id, i18n.lang)}</option>
           {/each}
@@ -456,12 +453,12 @@
 
       <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
         <input type="checkbox" class="size-5 flex-none accent-gold" bind:checked={giftedOnly} />
-        {tr('Только подарочные', 'Gifted only')}
+        {t('explore.giftedOnly')}
       </label>
 
       <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
-        {tr('Мутация:', 'Mutation:')}
-        <select class={inputCls} bind:value={mutation} aria-label={tr('Группа мутации', 'Mutation group')}>
+        {t('explore.mutationLabel')}
+        <select class={inputCls} bind:value={mutation} aria-label={t('explore.mutationGroupAria')}>
           <option value="">{t('label.any')}</option>
           {#each MUTATION_GROUPS as m (m.id)}
             <option value={m.id}>{i18n.lang === 'ru' ? m.ru : m.en}</option>
@@ -470,8 +467,8 @@
       </label>
 
       <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
-        {tr('Лайки от:', 'Min likes:')}
-        <select class={inputCls} bind:value={minLikes} aria-label={tr('Минимум лайков', 'Minimum likes')}>
+        {t('explore.minLikesLabel')}
+        <select class={inputCls} bind:value={minLikes} aria-label={t('explore.minLikesAria')}>
           {#each MIN_LIKES as n (n)}
             <option value={n}>{n}</option>
           {/each}
@@ -479,20 +476,20 @@
       </label>
 
       <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
-        {tr('Поиск:', 'Search:')}
+        {t('explore.searchLabel')}
         <input
           class={inputCls + ' w-[150px]'}
           bind:value={q}
-          placeholder={tr('название, автор…', 'name, author…')}
-          aria-label={tr('Поиск по хайвам', 'Search hives')}
+          placeholder={t('explore.searchPlaceholder')}
+          aria-label={t('explore.searchAria')}
         />
       </label>
 
       <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
-        {tr('Сортировка:', 'Sort:')}
-        <select class={inputCls} bind:value={sort} aria-label={tr('Сортировка', 'Sort order')}>
-          <option value="top">{tr('Топ', 'Top')}</option>
-          <option value="new">{tr('Новые', 'New')}</option>
+        {t('explore.sortLabel')}
+        <select class={inputCls} bind:value={sort} aria-label={t('explore.sortAria')}>
+          <option value="top">{t('explore.sortTop')}</option>
+          <option value="new">{t('explore.sortNew')}</option>
         </select>
       </label>
     </div>
@@ -514,19 +511,19 @@
           onclick={reload}
           disabled={retryCountdown > 0}
         >
-          {retryLabel}{retryCountdown > 0 ? ' (' + retryCountdown + ' с)' : ''}
+          {retryLabel}{retryCountdown > 0 ? t('explore.retryCountdown', { seconds: formatCount(i18n.lang, retryCountdown) }) : ''}
         </button>
       </div>
     </div>
   {:else if loading}
     <div class="text-muted text-center text-[14px] font-semibold">
-      {tr('Загрузка хайвов…', 'Loading hives…')}
+      {t('explore.loadingHives')}
     </div>
   {:else if hives.length === 0}
     <div class="panel-card px-5 py-8 text-center">
-      <div class="text-[28px] text-text">{tr('Ничего не найдено', 'No hives found')}</div>
+      <div class="text-[28px] text-text">{t('explore.nothingFound')}</div>
       <p class="text-muted mt-1 text-[13px]">
-        {tr('Попробуйте ослабить фильтры или опубликовать свой хайв.', 'Try relaxing the filters or publish your own hive.')}
+        {t('explore.tryRelaxing')}
       </p>
     </div>
   {:else}
@@ -537,7 +534,7 @@
             <div class="min-w-0">
               <h2 class="text-[16px] font-semibold text-text">{h.name}</h2>
               <div class="text-muted mt-0.5 text-[11.5px] font-semibold">
-                {h.author ?? tr('Аноним', 'Anonymous')} · {formatDate(h.createdAt)}
+                {h.author ?? t('explore.anonymous')} · {formatDate(h.createdAt)}
               </div>
             </div>
             <span class="font-mono text-[11px] font-semibold text-faint tabular-nums">{h.size}</span>
@@ -559,7 +556,7 @@
             <span>★ {h.stats.giftedCount}</span>
             {#if h.stats.mutationGroups.length}
               <span title={h.stats.mutationGroups.join(', ')}>
-                {tr('Мутации:', 'Mut:')} {h.stats.mutationGroups.length}
+                {t('explore.mutationsShort')} {h.stats.mutationGroups.length}
               </span>
             {/if}
             {#each topBees(h) as tb}
@@ -576,19 +573,19 @@
               type="button"
               class={btnPaper + ' tabular-nums ' + (votes[h.id] === 1 ? '!border-gold-deep !bg-gold !text-gold-ink' : '')}
               aria-pressed={votes[h.id] === 1}
-              aria-label={tr('Лайк: ' + h.likes, 'Like: ' + h.likes)}
+              aria-label={t('explore.likeAria', { count: formatCount(i18n.lang, h.likes) })}
               disabled={!!votingIds[h.id]}
               onclick={() => castVote(h, 1)}
-              title={tr('Лайк', 'Like')}
+              title={t('explore.likeTitle')}
             >▲ {h.likes}</button>
             <button
               type="button"
               class={btnPaper + ' tabular-nums ' + (votes[h.id] === -1 ? '!border-gold-deep !bg-gold !text-gold-ink' : '')}
               aria-pressed={votes[h.id] === -1}
-              aria-label={tr('Дизлайк: ' + h.dislikes, 'Dislike: ' + h.dislikes)}
+              aria-label={t('explore.dislikeAria', { count: formatCount(i18n.lang, h.dislikes) })}
               disabled={!!votingIds[h.id]}
               onclick={() => castVote(h, -1)}
-              title={tr('Дизлайк', 'Dislike')}
+              title={t('explore.dislikeTitle')}
             >▼ {h.dislikes}</button>
           </div>
 
@@ -604,7 +601,7 @@
             >
               {pickedKey === h.id + ':current'
                 ? loadingFlash
-                : tr('В текущий', 'Use as current')}
+                : t('explore.useAsCurrent')}
             </button>
             <button
               type="button"
@@ -617,7 +614,7 @@
             >
               {pickedKey === h.id + ':target'
                 ? loadingFlash
-                : tr('В цель', 'Use as target')}
+                : t('explore.useAsTarget')}
             </button>
           </div>
         </article>

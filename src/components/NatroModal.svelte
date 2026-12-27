@@ -10,7 +10,7 @@
   import { BEE_ICON } from "../lib/beeAssets";
   import type { HiveId, ToastKind } from "../lib/uiTypes";
   import { beeName } from "../lib/i18n/index";
-  import { i18n, t, tr } from "../lib/i18n.svelte";
+  import { formatCount, i18n, PLURAL_FORMS, t } from "../lib/i18n.svelte";
   import { pushToast } from "../lib/toasts.svelte";
 
   interface Props {
@@ -91,10 +91,7 @@
   let generation = 0;
 
   const truncationNotice = $derived(
-    tr(
-      "Вставка длиннее 256 КБ — оставлены первые 256 КБ, остаток отброшен до разбора. Уменьшите список, чтобы импортировать его целиком.",
-      "The pasted text is over 256 KB — only the first 256 KB were kept and the rest was dropped before parsing. Shorten the list to import it in full.",
-    ),
+    t("natro.pasteTruncated"),
   );
 
   // Debounce parsing so typing in the textarea does not re-scan on every keystroke.
@@ -223,10 +220,7 @@
     const gen = generation;
     if (file.size > MAX_FILE_BYTES) {
       clearDraft();
-      fileError = tr(
-        "Файл больше 256 КБ — уменьшите список или вставьте текст вручную.",
-        "File is larger than 256 KB — shorten the list or paste the text manually.",
-      );
+      fileError = t("natro.fileTooLarge");
       return;
     }
     fileError = null;
@@ -346,7 +340,7 @@
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     notify(
-      tr("Файл " + exportFileName + " скачан", exportFileName + " downloaded"),
+      t("natro.fileDownloaded", { file: exportFileName }),
       "ok",
     );
   }
@@ -360,46 +354,17 @@
     switch (parsed.error) {
       case "invalid":
         parts.push(
-          tr(
-            "Не удалось разобрать JSON. Скопируйте список из Natro Macro целиком (вместе с фигурными скобками).",
-            "Could not parse the JSON. Copy the whole list from Natro Macro (including the curly braces).",
-          ),
+          t("natro.invalidJson"),
         );
         break;
       case "unknown":
         parts.push(
-          tr(
-            "Неизвестные пчёлы (" +
-              (parsed.unknownTotal ?? 0) +
-              "): " +
-              names +
-              ". Проверьте названия.",
-            "Unknown bees (" +
-              (parsed.unknownTotal ?? 0) +
-              "): " +
-              names +
-              ". Check the names.",
-          ),
+          t("natro.unknownBees", { count: formatCount(i18n.lang, parsed.unknownTotal ?? 0), names }),
         );
         break;
       case "badAmount":
         parts.push(
-          tr(
-            "Непонятное количество у (" +
-              (parsed.badAmountTotal ?? 0) +
-              "): " +
-              names +
-              ". Нужны целые числа от 0 до " +
-              MAX_SIZE +
-              ".",
-            "Bad amount for (" +
-              (parsed.badAmountTotal ?? 0) +
-              "): " +
-              names +
-              ". Counts must be whole numbers from 0 to " +
-              MAX_SIZE +
-              ".",
-          ),
+          t("natro.badAmount", { count: formatCount(i18n.lang, parsed.badAmountTotal ?? 0), names, max: formatCount(i18n.lang, MAX_SIZE) }),
         );
         break;
       case "noneFound":
@@ -409,18 +374,7 @@
     if (!parsed.ok && !parts.length) parts.push(t("natro.parseFailed"));
     if (tooMany) {
       parts.push(
-        tr(
-          "В списке " +
-            parsed.total +
-            " пчёл — хайв вмещает максимум " +
-            MAX_SIZE +
-            ". Уберите лишних из списка.",
-          "The list has " +
-            parsed.total +
-            " bees — a hive holds at most " +
-            MAX_SIZE +
-            ". Remove the extra ones.",
-        ),
+        t("natro.tooManyInList", { bees: formatCount(i18n.lang, parsed.total, PLURAL_FORMS.bees[i18n.lang]), max: formatCount(i18n.lang, MAX_SIZE, PLURAL_FORMS.bees[i18n.lang]) }),
       );
     }
     return parts.length ? parts.join(" ") : null;
@@ -458,15 +412,12 @@
         >
           {tab === "import"
             ? t("natro.titleImport")
-            : tr(
-                "Экспорт хайва в формате Natro",
-                "Export the hive in Natro format",
-              )}
+            : t("natro.exportTitle")}
         </h2>
       </div>
       <div class="flex items-center gap-2">
         <span class="chip !cursor-default tabular-nums"
-          >{tr(currentSize + " слотов", currentSize + " slots")}</span
+          >{t("natro.hiveSlots", { size: formatCount(i18n.lang, currentSize, PLURAL_FORMS.slots[i18n.lang]) })}</span
         >
         <button
           type="button"
@@ -494,13 +445,10 @@
       <div
         class="border-danger/50 bg-panel-2/70 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5"
         role="group"
-        aria-label={tr("Подтверждение закрытия", "Close confirmation")}
+        aria-label={t("natro.closeConfirmAria")}
       >
         <span class="text-[12.5px] font-bold text-danger-soft">
-          {tr(
-            "Неимпортированный список будет потерян. Сбросить и закрыть?",
-            "The unimported list will be lost. Discard it and close?",
-          )}
+          {t("natro.discardWarning")}
         </span>
         <div class="flex flex-wrap items-center gap-1.5">
           <button
@@ -508,14 +456,14 @@
             class={btnGhostSm + " !border-danger/60 !text-danger-soft"}
             onclick={finishClose}
           >
-            {tr("Сбросить и закрыть", "Discard & close")}
+            {t("natro.discardAndClose")}
           </button>
           <button
             type="button"
             class={btnGhostSm}
             onclick={() => (confirmClose = false)}
           >
-            {tr("Оставить список", "Keep editing")}
+            {t("natro.keepEditing")}
           </button>
         </div>
       </div>
@@ -525,10 +473,7 @@
       class="border-line flex flex-wrap gap-1.5 border-b px-4 py-2.5"
       role="tablist"
       tabindex="-1"
-      aria-label={tr(
-        "Natro Macro: импорт и экспорт",
-        "Natro Macro: import and export",
-      )}
+      aria-label={t("natro.tabsAria")}
       onkeydown={onTabKeyDown}
     >
       <button
@@ -585,7 +530,7 @@
         >
           <path d="M12 21V9m0 0-4 4m4-4 4 4M4 7V4h16v3" />
         </svg>
-        {tr("Экспорт в Natro", "Export to Natro")}
+        {t("natro.tabExport")}
         <span
           class="bg-gold text-gold-ink grid min-w-5 place-items-center rounded-full px-[5px] text-[11px] leading-[18px] font-extrabold tabular-nums"
           >{exported.total}</span
@@ -603,39 +548,18 @@
         <div
           class="rounded-control border-gold/40 bg-panel-2/80 text-text border px-[11px] py-[9px] text-[12.5px] leading-[1.5]"
         >
-          {#if i18n.lang === "ru"}
-            В Natro Macro откройте <b class="text-gold"
-              >Hive Tools → Export Hive Bee List (for Hive Builder)</b
-            >, скопируйте JSON и вставьте его сюда. Понимает и простой текст:
-            <code
-              class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
-              >16 Vector</code
-            >,
-            <code
-              class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
-              >Precise x8 gifted</code
-            >,
-            <code
-              class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
-              >Basic: 2</code
-            >.
-          {:else}
-            In Natro Macro open <b class="text-gold"
-              >Hive Tools → Export Hive Bee List (for Hive Builder)</b
-            >, copy the JSON and paste it here. Plain text works too:
-            <code
-              class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
-              >16 Vector</code
-            >,
-            <code
-              class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
-              >Precise x8 gifted</code
-            >,
-            <code
-              class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
-              >Basic: 2</code
-            >.
-          {/if}
+          {t("natro.importHelpLead")}<b class="text-gold"
+            >Hive Tools → Export Hive Bee List (for Hive Builder)</b
+          >{t("natro.importHelpMiddle")}<code
+            class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+            >16 Vector</code
+          >, <code
+            class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+            >Precise x8 gifted</code
+          >, <code
+            class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+            >Basic: 2</code
+          >.
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -679,7 +603,7 @@
             >
               <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3" />
             </svg>
-            {tr("Из файла…", "From file…")}
+            {t("natro.fromFile")}
           </button>
           <button
             type="button"
@@ -691,7 +615,7 @@
               inputTruncated = false;
             }}
           >
-            {tr("Пример", "Example")}
+            {t("natro.example")}
           </button>
           <input
             bind:this={fileRef}
@@ -736,10 +660,7 @@
           <div
             class="rounded-control border-line-2 bg-panel-2 text-muted border border-dashed px-[11px] py-2 text-[12.5px]"
           >
-            {tr(
-              "Вставьте экспорт из Natro Macro или текст вида «16 Vector» — HiveSwap покажет, что распознал, до импорта.",
-              "Paste the Natro Macro export or text like “16 Vector” — HiveSwap previews what it parsed before importing.",
-            )}
+            {t("natro.pasteHint")}
           </div>
         {/if}
 
@@ -757,25 +678,16 @@
             <div class="flex flex-wrap gap-1.5">
               <span
                 class="chip border-green-700/40 bg-green-100 !cursor-default !text-green-900"
-                >✓ {tr(
-                  "Распознано: " + parsed.total + " пчёл",
-                  "Recognized: " + parsed.total + " bees",
-                )}</span
+                >✓ {t("natro.recognized", { count: formatCount(i18n.lang, parsed.total, PLURAL_FORMS.bees[i18n.lang]) })}</span
               >
               {#if parsed.giftedTotal > 0}
                 <span
                   class="chip border-gold-deep/50 bg-gold/25 !cursor-default !text-text"
-                  >★ {tr(
-                    "подарочных: " + parsed.giftedTotal,
-                    "gifted: " + parsed.giftedTotal,
-                  )}</span
+                  >★ {t("natro.giftedCount", { count: formatCount(i18n.lang, parsed.giftedTotal) })}</span
                 >
               {/if}
               <span class="chip !cursor-default tabular-nums"
-                >{tr(
-                  "хайв: " + nextSize + " слотов",
-                  "hive: " + nextSize + " slots",
-                )}</span
+                >{t("natro.hiveSlots", { size: formatCount(i18n.lang, nextSize, PLURAL_FORMS.slots[i18n.lang]) })}</span
               >
               {#if parsed.format}
                 <span class="chip !cursor-default">
@@ -783,7 +695,7 @@
                     ? "Natro Macro JSON"
                     : parsed.format === "json"
                       ? t("natro.json")
-                      : tr("текст", "text")}
+                      : t("natro.formatText")}
                 </span>
               {/if}
             </div>
@@ -812,57 +724,21 @@
             >
               {#if nextSize > currentSize}
                 <p class="font-semibold text-danger-soft">
-                  {tr(
-                    "Хайв будет увеличен с " +
-                      currentSize +
-                      " до " +
-                      nextSize +
-                      " слотов — список не помещается в текущий размер.",
-                    "The hive will grow from " +
-                      currentSize +
-                      " to " +
-                      nextSize +
-                      " slots — the list does not fit the current size.",
-                  )}
+                  {t("natro.hiveWillGrow", { from: formatCount(i18n.lang, currentSize, PLURAL_FORMS.slots[i18n.lang]), to: formatCount(i18n.lang, nextSize, PLURAL_FORMS.slots[i18n.lang]) })}
                 </p>
               {/if}
               {#if parsed.total !== currentSize}
                 <p>
-                  {tr(
-                    "В списке " +
-                      parsed.total +
-                      " пчёл при размере хайва " +
-                      currentSize +
-                      ": импорт заменит содержимое и число слотов.",
-                    "The list has " +
-                      parsed.total +
-                      " bees for a " +
-                      currentSize +
-                      "-slot hive: import replaces the contents and slot count.",
-                  )}
+                  {t("natro.replaceContents", { bees: formatCount(i18n.lang, parsed.total, PLURAL_FORMS.bees[i18n.lang]), size: formatCount(i18n.lang, currentSize, PLURAL_FORMS.slots[i18n.lang]) })}
                 </p>
               {/if}
               {#if nextSize > parsed.total}
                 <p>
-                  {tr(
-                    "Слоты " +
-                      (parsed.total + 1) +
-                      "–" +
-                      nextSize +
-                      " останутся пустыми — их можно заполнить в конструкторе.",
-                    "Slots " +
-                      (parsed.total + 1) +
-                      "–" +
-                      nextSize +
-                      " will stay empty — fill them in the builder.",
-                  )}
+                  {t("natro.emptySlotsRemain", { from: formatCount(i18n.lang, parsed.total + 1), to: formatCount(i18n.lang, nextSize) })}
                 </p>
               {/if}
               <p>
-                {tr(
-                  "Natro Macro экспортирует только количество и подарочность, без позиций слотов. HiveSwap расставит пчёл по порядку списка, начиная со слота 1 (нижний левый); нужный порядок можно навести перетаскиванием или комбо.",
-                  "Natro Macro exports only counts and gifted flags, no slot positions. HiveSwap places the bees in list order starting from slot 1 (bottom-left); rearrange them by dragging or with combos.",
-                )}
+                {t("natro.exportsCountsOnly")}
               </p>
             </div>
           </div>
@@ -887,13 +763,10 @@
             onclick={apply}
             disabled={!canApply || busy}
             title={canApply
-              ? tr("Импортировать (Ctrl+Enter)", "Import (Ctrl+Enter)")
+              ? t("natro.importShortcutTitle")
               : undefined}
           >
-            {tr(
-              "Импортировать в хайв (" + parsed.total + ")",
-              "Import into hive (" + parsed.total + ")",
-            )}
+            {t("natro.importIntoHive", { count: formatCount(i18n.lang, parsed.total) })}
           </button>
         </div>
       </footer>
@@ -907,73 +780,42 @@
         <div
           class="rounded-control border-gold/40 bg-panel-2/80 text-text border px-[11px] py-[9px] text-[12.5px] leading-[1.5]"
         >
-          {#if i18n.lang === "ru"}
-            Это тот же JSON, который копирует кнопка <b class="text-gold"
-              >Hive Tools → Export Hive Bee List (for Hive Builder)</b
-            >
-            в Natro Macro. Вставьте его в команду
-            <code
-              class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
-              >/hive import</code
-            > Hive Builder или сохраните файлом.
-          {:else}
-            This is the same JSON Natro Macro copies with <b
-              class="text-gold"
-              >Hive Tools → Export Hive Bee List (for Hive Builder)</b
-            >. Paste it into Hive Builder’s
-            <code
-              class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
-              >/hive import</code
-            > command or save it as a file.
-          {/if}
+          {t("natro.exportHelpLead")}<b class="text-gold"
+            >Hive Tools → Export Hive Bee List (for Hive Builder)</b
+          >{t("natro.exportHelpMiddle")}<code
+            class="bg-text/85 text-gold-soft rounded px-[5px] py-px font-mono text-[11.5px]"
+            >/hive import</code
+          >{t("natro.exportHelpTail")}
         </div>
 
         {#if exportEmpty}
           <div
             class="rounded-control border-line-2 bg-panel-2 text-muted border border-dashed px-[11px] py-2 text-[12.5px]"
           >
-            {tr(
-              "Хайв пуст — добавьте пчёл, и здесь появится JSON для экспорта в Natro Macro.",
-              "This hive is empty — add some bees and the JSON for Natro Macro will appear here.",
-            )}
+            {t("natro.exportEmpty")}
           </div>
         {:else}
           <div class="flex flex-col gap-2">
             <div class="flex flex-wrap gap-1.5">
               <span
                 class="chip border-green-700/40 bg-green-100 !cursor-default !text-green-900"
-                >✓ {tr(
-                  "пчёл: " + exported.total,
-                  "bees: " + exported.total,
-                )}</span
+                >✓ {t("natro.exportedBees", { count: formatCount(i18n.lang, exported.total) })}</span
               >
               <span
                 class="chip border-gold-deep/50 bg-gold/25 !cursor-default !text-text"
-                >★ {tr(
-                  "подарочных в хайве: " + exported.gifted,
-                  "gifted in hive: " + exported.gifted,
-                )}</span
+                >★ {t("natro.exportedGifted", { count: formatCount(i18n.lang, exported.gifted) })}</span
               >
               {#if exportedGiftedInJson !== exported.gifted}
                 <span
                   class="chip border-danger/60 bg-panel-2/80 !cursor-default !text-danger-soft"
-                  >⚠ {tr(
-                    "в JSON подарочных: " + exportedGiftedInJson,
-                    "gifted in JSON: " + exportedGiftedInJson,
-                  )}</span
+                  >⚠ {t("natro.giftedInJson", { count: formatCount(i18n.lang, exportedGiftedInJson) })}</span
                 >
               {/if}
               <span class="chip !cursor-default tabular-nums"
-                >{tr(
-                  "видов: " + exported.kinds,
-                  "species: " + exported.kinds,
-                )}</span
+                >{t("natro.exportedSpecies", { count: formatCount(i18n.lang, exported.kinds) })}</span
               >
               <span class="chip !cursor-default tabular-nums"
-                >{tr(
-                  "хайв: " + currentSize + " слотов",
-                  "hive: " + currentSize + " slots",
-                )}</span
+                >{t("natro.hiveSlots", { size: formatCount(i18n.lang, currentSize, PLURAL_FORMS.slots[i18n.lang]) })}</span
               >
             </div>
             <div class="flex max-h-[150px] flex-wrap gap-1.5 overflow-y-auto">
@@ -1004,10 +846,7 @@
               spellcheck="false"
               onfocus={(e) => e.currentTarget.select()}
               onclick={(e) => e.currentTarget.select()}
-              aria-label={tr(
-                "JSON хайва в формате Natro Macro",
-                "Hive JSON in Natro Macro format",
-              )}></textarea>
+              aria-label={t("natro.jsonAria")}></textarea>
           </div>
         {/if}
 
@@ -1019,65 +858,22 @@
             role="note"
           >
             <b class="text-text"
-              >{tr(
-                "Экспорт в Natro форматно неполный (по замыслу Natro Macro):",
-                "Natro export is lossy by design of the Natro Macro format:",
-              )}</b
+              >{t("natro.exportLossyLead")}</b
             >
             {" "}
-            {tr(
-              "позиции и порядок слотов, мутации и смешанная подарочность внутри вида не сохраняются. При обратном импорте пчёлы расставляются по видам с слота 1, а виды с обычными и подарочными пчёлами записываются как обычные (gifted:false). Для точной копии хайва используйте импорт скриншота.",
-              "slot positions/order, mutations and mixed gifted counts within a species are not preserved. On re-import, bees are laid out by species from slot 1, and species with both normal and gifted bees are written as normal (gifted:false). Use screenshot import for an exact copy of your hive.",
-            )}
+            {t("natro.exportLossyDetail")}
           </div>
           {#if exported.mixed.length > 0}
             <div
               class="rounded-control border-danger/60 bg-panel-2/80 text-danger-soft border px-[11px] py-2 font-semibold"
               role="alert"
             >
-              ! {tr(
-                "У вида " +
-                  exported.mixed
-                    .map(
-                      (m) =>
-                        beeName(m.bee, i18n.lang) +
-                        " (" +
-                        m.gifted +
-                        " из " +
-                        m.total +
-                        " ★)",
-                    )
-                    .join(", ") +
-                  " есть и обычные, и подарочные пчёлы — Natro хранит один флаг на вид, поэтому " +
-                  exported.mixed.reduce((s, m) => s + m.gifted, 0) +
-                  " подарочных пчёл записаны как обычные (gifted:false).",
-                exported.mixed
-                  .map(
-                    (m) =>
-                      beeName(m.bee, i18n.lang) +
-                      " (" +
-                      m.gifted +
-                      " of " +
-                      m.total +
-                      " ★)",
-                  )
-                  .join(", ") +
-                  " mix normal and gifted bees — Natro keeps one gifted flag per species, so " +
-                  exported.mixed.reduce((s, m) => s + m.gifted, 0) +
-                  " gifted bees are exported as normal (gifted:false).",
-              )}
+              ! {t("natro.mixedGiftedWarning", { species: exported.mixed.map((m) => t("natro.mixedSpeciesItem", { bee: beeName(m.bee, i18n.lang), gifted: formatCount(i18n.lang, m.gifted), total: formatCount(i18n.lang, m.total) })).join(", "), lost: formatCount(i18n.lang, exported.mixed.reduce((s, m) => s + m.gifted, 0)) })}
             </div>
           {/if}
           {#if !exportEmpty && exported.total < currentSize}
             <p>
-              {tr(
-                "Пустые слоты (" +
-                  (currentSize - exported.total) +
-                  ") в экспорт не входят.",
-                "Empty slots (" +
-                  (currentSize - exported.total) +
-                  ") are not exported.",
-              )}
+              {t("natro.emptySlotsNotExported", { count: formatCount(i18n.lang, currentSize - exported.total) })}
             </p>
           {/if}
         </div>
@@ -1087,7 +883,7 @@
         class="border-line-2 flex flex-wrap items-center justify-between gap-2.5 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <span class="text-muted text-[12.5px] font-semibold">
-          {tr("Файл: ", "File: ")}<code
+          {t("natro.filePrefix")}<code
             class="bg-text/85 text-gold-soft rounded px-1.5 py-px font-mono text-[11px]"
             >{exportFileName}</code
           >
@@ -1116,7 +912,7 @@
             >
               <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3" />
             </svg>
-            {tr("Скачать .json", "Download .json")}
+            {t("natro.downloadJson")}
           </button>
           <button
             type="button"
@@ -1138,7 +934,7 @@
                 d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
               />
             </svg>
-            {tr("Скопировать JSON", "Copy JSON")}
+            {t("natro.copyJson")}
           </button>
         </div>
       </footer>
