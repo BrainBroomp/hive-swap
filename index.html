@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#120d1d" />
+    <!-- vite-plugin-singlefile inlines JS/CSS/images/fonts, so 'unsafe-inline' and data: are required. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
     <meta
       name="description"
       content="HiveSwap — swap planner for Bee Swarm Simulator: minimum Slot-Swapper uses for your target hive, 204 Hive Combos, screenshot and Natro Macro import."
