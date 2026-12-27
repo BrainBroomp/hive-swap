@@ -601,15 +601,16 @@
     setSelected(null);
     const n = countBees(cells, size);
     const empty = size - n;
+    const slotTitle = hive === "current" ? currentTitle : targetTitle;
     pushToast(
       empty > 0
         ? tr(
-            `Скриншот применён: ${n} пчёл распознано, ${empty} слотов пусты. Поправьте их в конструкторе.`,
-            `Screenshot applied: ${n} bees recognized, ${empty} slots are empty. Fix them in the builder.`,
+            `Сохранено в ${hive === "current" ? "текущий хайв" : "целевой хайв"} «${slotTitle}»: ${n} пчёл распознано, ${empty} слотов пусты. Поправьте их в конструкторе.`,
+            `Saved to your ${hive === "current" ? "current" : "target"} hive "${slotTitle}": ${n} bees recognized, ${empty} slots are empty. Fix them in the builder.`,
           )
         : tr(
-            `Скриншот применён: ${n} пчёл распознано.`,
-            `Screenshot applied: ${n} bees recognized.`,
+            `Сохранено в ${hive === "current" ? "текущий хайв" : "целевой хайв"} «${slotTitle}»: ${n} пчёл распознано.`,
+            `Saved to your ${hive === "current" ? "current" : "target"} hive "${slotTitle}": ${n} bees recognized.`,
           ),
       "ok",
     );
@@ -1114,6 +1115,7 @@
 
   {#if importHive}
     <ImportModal
+      hiveId={importHive}
       hiveTitle={importHive === "current" ? currentTitle : targetTitle}
       {size}
       onClose={() => (importHive = null)}

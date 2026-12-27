@@ -20,6 +20,8 @@
   import { pushToast } from '../lib/toasts.svelte';
 
   interface Props {
+    /** Hive slot the reviewed cells will be saved into on apply. */
+    hiveId?: 'current' | 'target';
     img: HTMLImageElement;
     imgUrl: string;
     grid: GridParams;
@@ -35,6 +37,7 @@
   }
 
   let {
+    hiveId = 'current',
     img,
     imgUrl,
     grid,
@@ -57,10 +60,11 @@
   }
 
   const btnBase =
-    'inline-flex items-center justify-center gap-1.5 rounded-control border border-line-2 bg-panel-2 px-3.5 py-2 text-[12.5px] font-extrabold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] hover:border-gold/45 hover:bg-panel-3 disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11';
+    'inline-flex items-center justify-center gap-1.5 rounded-control border px-3.5 py-2 text-[12.5px] font-extrabold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11';
   const btnPrimary = btnBase + ' border-gold bg-gold text-gold-ink hover:brightness-105';
-  const btnGhostSm = btnBase + ' px-2.5 py-1.5 rounded-md text-[12px]';
-  const btnPrimarySm = btnPrimary + ' px-2.5 py-1.5 rounded-md text-[12px]';
+  const btnGhostSm =
+    btnBase +
+    ' border-line-2 bg-panel-2 px-2.5 py-1.5 rounded-md text-[12px] hover:border-gold/45 hover:bg-panel-3';
   const inputCls =
     'rounded-control border border-line-2 bg-bg px-2.5 py-1.5 text-[12.5px] text-text placeholder:text-placeholder outline-none focus:border-gold/70 focus:ring-2 focus:ring-gold/20 [@media(pointer:coarse)]:min-h-11';
   const chipCls =
@@ -236,6 +240,14 @@
     paletteSearchEl?.scrollIntoView({ block: 'nearest' });
     paletteSearchEl?.focus();
     paletteSearchEl?.select();
+  }
+  function slotWord(): string {
+    return hiveId === 'target' ? tr('целевой', 'target') : tr('текущий', 'current');
+  }
+  function saveLabelText(): string {
+    return hiveId === 'target'
+      ? tr('Сохранить как целевой хайв и выйти', 'Save as target hive & exit')
+      : tr('Сохранить как текущий хайв и выйти', 'Save as current hive & exit');
   }
   function apply() {
     const out = cloneCells(edited);
@@ -424,10 +436,6 @@
       <button type="button" class={btnGhostSm} onclick={onRerun}>
         ↻ {tr('Распознать заново', 'Re-run recognition')}
       </button>
-      <button type="button" class={btnPrimarySm} onclick={apply} disabled={filledCount === 0}>
-        {tr(`Применить к хайву (${filledCount})`, `Apply to hive (${filledCount})`)}
-      </button>
-      <button type="button" class={btnGhostSm} onclick={onClose}>{t('action.close')}</button>
     </div>
   </div>
 
@@ -638,7 +646,9 @@
           <div class="grid size-9 place-items-center rounded-control border border-green/40 bg-green/10 text-green-soft">✓</div>
           <h3 class="text-[15px] font-semibold text-text">{tr('Все ячейки проверены', 'All cells checked')}</h3>
           <p class="text-[12.5px] leading-[1.5] text-muted">
-            {tr('Если всё верно, нажмите «Применить к хайву». Кликните любую ячейку, чтобы изменить её вручную.', 'If everything looks right, press “Apply to hive”. Click any cell to edit it by hand.')}
+            {i18n.lang === 'ru'
+              ? `Если всё верно, нажмите «${saveLabelText()}» внизу. Кликните любую ячейку, чтобы изменить её вручную.`
+              : `If everything looks right, press “${saveLabelText()}” below. Click any cell to edit it by hand.`}
           </p>
           <button type="button" class={btnGhostSm} onclick={nextProblem}>
             {tr('Найти спорную ячейку', 'Find an uncertain cell')}
@@ -935,5 +945,33 @@
         {/if}
       </div>
     </aside>
+  </div>
+
+  <div
+    class="sticky bottom-0 z-10 -mx-3 border-t border-line bg-panel px-3 py-3 md:-mx-5 md:px-5"
+  >
+    <div class="flex flex-wrap items-center gap-2.5">
+      <p class="min-w-[210px] flex-1 text-[12.5px] leading-snug text-muted">
+        {tr(
+          `Проверка завершена? Это сохранит все ${filledCount} ячейки в ваш ${slotWord()} хайв и закроет импорт.`,
+          `Review done? This saves all ${filledCount} cells into your ${slotWord()} hive and closes the importer.`,
+        )}
+      </p>
+      <button
+        type="button"
+        class={btnGhostSm + ' max-md:order-2 max-md:min-h-11'}
+        onclick={onClose}
+      >
+        {tr('Закрыть без сохранения', 'Close without saving')}
+      </button>
+      <button
+        type="button"
+        class={btnPrimary + ' min-h-11 px-5 py-2.5 text-[14px] max-md:order-1 max-md:w-full'}
+        onclick={apply}
+        disabled={filledCount === 0}
+      >
+        {saveLabelText()} ({filledCount})
+      </button>
+    </div>
   </div>
 </div>

@@ -24,6 +24,8 @@
   interface Props {
     /** Parent may control visibility via mounting or via this prop (defaults to true). */
     open?: boolean;
+    /** Hive slot the import will be saved into on apply ("current" | "target"). */
+    hiveId?: "current" | "target";
     hiveTitle: string;
     size: number;
     onClose: () => void;
@@ -34,6 +36,7 @@
 
   let {
     open = true,
+    hiveId = "current",
     hiveTitle,
     size,
     onClose,
@@ -754,6 +757,7 @@
           />
         {:else if step === "review" && img && imgUrl && grid}
           <ImportReview
+            {hiveId}
             {img}
             {imgUrl}
             {grid}
