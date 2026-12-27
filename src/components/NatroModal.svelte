@@ -36,8 +36,32 @@
   const EXAMPLE =
     '{"type":"natro","basic":{"amount":2,"gifted":true},"bumble":{"amount":1,"gifted":false},"honey":{"amount":1,"gifted":false},"vector":{"amount":16,"gifted":false},"precise":{"amount":8,"gifted":false}}';
   const MAX_FILE_BYTES = 256 * 1024;
+  const MAX_INPUT_BYTES = MAX_FILE_BYTES;
   const uid = $props.id();
   const titleId = "natro-title-" + uid;
+  const importTabId = "natro-tab-import-" + uid;
+  const exportTabId = "natro-tab-export-" + uid;
+  const importPanelId = "natro-panel-import-" + uid;
+  const exportPanelId = "natro-panel-export-" + uid;
+  const openerEl =
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+  const textEncoder = new TextEncoder();
+  const textDecoder = new TextDecoder();
+
+  /** Caps pasted/typed text at MAX_INPUT_BYTES (UTF-8) before parsing. */
+  function capInput(raw: string): { value: string; truncated: boolean } {
+    if (new Blob([raw]).size <= MAX_INPUT_BYTES) {
+      return { value: raw, truncated: false };
+    }
+    const buf = new Uint8Array(MAX_INPUT_BYTES);
+    const { written } = textEncoder.encodeInto(raw, buf);
+    let value = textDecoder.decode(buf.subarray(0, written));
+    // A cut multi-byte character decodes to a trailing replacement character.
+    if (value.endsWith("\uFFFD")) value = value.slice(0, -1);
+    return { value, truncated: true };
+  }
 
   const btnBase =
     "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-45 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
@@ -53,13 +77,25 @@
   let text = $state("");
   let fileName = $state("");
   let fileError = $state<string | null>(null);
+  let inputTruncated = $state(false);
   let busy = $state(false);
+  let clipboardPending = $state(false);
+  let confirmClose = $state(false);
   let parsed = $state<NatroParseResult>(parseNatroBeeList(""));
   let shellEl: HTMLDivElement | undefined = $state();
+  let titleEl: HTMLHeadingElement | undefined = $state();
   let fileRef: HTMLInputElement | undefined = $state();
   let taRef: HTMLTextAreaElement | undefined = $state();
   let importTabEl: HTMLButtonElement | undefined = $state();
   let exportTabEl: HTMLButtonElement | undefined = $state();
+  let generation = 0;
+
+  const truncationNotice = $derived(
+    tr(
+      "Вставка длиннее 256 КБ — оставлены первые 256 КБ, остаток отброшен до разбора. Уменьшите список, чтобы импортировать его целиком.",
+      "The pasted text is over 256 KB — only the first 256 KB were kept and the rest was dropped before parsing. Shorten the list to import it in full.",
+    ),
+  );
 
   // Debounce parsing so typing in the textarea does not re-scan on every keystroke.
   $effect(() => {
@@ -77,11 +113,15 @@
   const nextSize = $derived(
     neededSize ? Math.max(currentSize, neededSize) : null,
   );
+  const dirty = $derived(text.trim().length > 0);
   const canApply = $derived(
     parsed.ok && parsed.total > 0 && !tooMany && nextSize !== null,
   );
 
   const exported = $derived(cellsToNatro(cells, currentSize));
+  const exportedGiftedInJson = $derived(
+    exported.entries.reduce((s, e) => s + (e.gifted ? e.count : 0), 0),
+  );
   const exportEmpty = $derived(exported.total === 0);
   const exportFileName = $derived("hiveswap-" + hiveId + "-hive-natro.json");
 
@@ -90,27 +130,51 @@
     else pushToast(msg, kind === "ok" ? "info" : kind);
   }
 
+  function finishClose() {
+    generation++;
+    if (openerEl && document.contains(openerEl)) openerEl.focus();
+    onClose();
+  }
+
+  function requestClose() {
+    if (dirty && !confirmClose) {
+      confirmClose = true;
+      return;
+    }
+    finishClose();
+  }
+
   function apply() {
+    if (busy || clipboardPending) return;
     const fresh = parseNatroBeeList(text);
     parsed = fresh;
     const freshTooMany = fresh.total > MAX_SIZE;
     const freshSize = fresh.total > 0 ? hiveSizeForTotal(fresh.total) : null;
     if (!fresh.ok || fresh.total === 0 || freshTooMany || !freshSize) return;
+    generation++;
     onApply(fresh.entries);
   }
 
   $effect(() => {
-    const first = shellEl?.querySelector<HTMLElement>(
-      'button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])',
-    );
-    first?.focus();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  });
+
+  $effect(() => {
+    titleEl?.focus();
   });
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === "Escape") {
-      if (busy) return;
       e.preventDefault();
-      onClose();
+      if (confirmClose) {
+        confirmClose = false;
+        return;
+      }
+      requestClose();
     } else if (
       e.key === "Enter" &&
       (e.ctrlKey || e.metaKey) &&
@@ -123,14 +187,15 @@
         ...shellEl.querySelectorAll<HTMLElement>(
           'button:not(:disabled), [href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
         ),
-      ];
+      ].filter((el) => el.offsetParent !== null || el === document.activeElement);
       if (!items.length) return;
       const first = items[0];
       const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !shellEl.contains(active))) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && (active === last || !shellEl.contains(active))) {
         e.preventDefault();
         first.focus();
       }
@@ -147,8 +212,17 @@
     (next === "import" ? importTabEl : exportTabEl)?.focus();
   }
 
+  function clearDraft() {
+    text = "";
+    fileName = "";
+    inputTruncated = false;
+    parsed = parseNatroBeeList("");
+  }
+
   async function readFile(file: File) {
+    const gen = generation;
     if (file.size > MAX_FILE_BYTES) {
+      clearDraft();
       fileError = tr(
         "Файл больше 256 КБ — уменьшите список или вставьте текст вручную.",
         "File is larger than 256 KB — shorten the list or paste the text manually.",
@@ -158,32 +232,79 @@
     fileError = null;
     busy = true;
     try {
-      text = await file.text();
+      const raw = await file.text();
+      if (gen !== generation) return;
+      const capped = capInput(raw);
+      text = capped.value;
+      inputTruncated = capped.truncated;
       fileName = file.name;
+      if (capped.truncated) notify(truncationNotice, "warn");
     } catch {
-      notify(t("natro.readFileFailed"), "warn");
+      if (gen !== generation) return;
+      clearDraft();
+      fileError = t("natro.readFileFailed");
     } finally {
-      busy = false;
+      if (gen === generation) busy = false;
     }
   }
 
+  // Clipboard permission prompts can hang; never lock the modal's cancel path.
   async function pasteFromClipboard() {
-    busy = true;
+    const gen = generation;
+    clipboardPending = true;
     try {
       const clip = await navigator.clipboard.readText();
+      if (gen !== generation) return;
       if (!clip.trim()) {
         notify(t("natro.clipboardEmpty"), "info");
         return;
       }
-      text = clip;
+      const capped = capInput(clip);
+      text = capped.value;
+      inputTruncated = capped.truncated;
       fileName = "";
       fileError = null;
+      if (capped.truncated) notify(truncationNotice, "warn");
     } catch {
+      if (gen !== generation) return;
       notify(t("natro.clipboardBlocked"), "warn");
       taRef?.focus();
     } finally {
-      busy = false;
+      if (gen === generation) clipboardPending = false;
     }
+  }
+
+  function onTextareaPaste(e: ClipboardEvent) {
+    const raw = e.clipboardData?.getData("text");
+    if (raw === undefined) return;
+    e.preventDefault();
+    const ta = e.currentTarget as HTMLTextAreaElement;
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? start;
+    const capped = capInput(raw);
+    const final = capInput(
+      ta.value.slice(0, start) + capped.value + ta.value.slice(end),
+    );
+    text = final.value;
+    inputTruncated = capped.truncated || final.truncated;
+    fileName = "";
+    fileError = null;
+    if (inputTruncated) notify(truncationNotice, "warn");
+    const caret = Math.min(start + capped.value.length, final.value.length);
+    requestAnimationFrame(() => ta.setSelectionRange(caret, caret));
+  }
+
+  function onTextareaInput(e: Event) {
+    const ta = e.currentTarget as HTMLTextAreaElement;
+    const capped = capInput(ta.value);
+    if (capped.truncated || capped.value !== text) {
+      text = capped.value;
+      if (ta.value !== capped.value) ta.value = capped.value;
+      inputTruncated = capped.truncated;
+      if (capped.truncated) notify(truncationNotice, "warn");
+    }
+    fileName = "";
+    fileError = null;
   }
 
   async function copyExport() {
@@ -233,54 +354,76 @@
   const errorText = $derived.by(() => {
     if (fileError) return fileError;
     if (!text.trim()) return null;
-    if (tooMany) {
-      return tr(
-        "В списке " +
-          parsed.total +
-          " пчёл — хайв вмещает максимум " +
-          MAX_SIZE +
-          ". Уберите лишних из списка.",
-        "The list has " +
-          parsed.total +
-          " bees — a hive holds at most " +
-          MAX_SIZE +
-          ". Remove the extra ones.",
-      );
-    }
-    if (parsed.ok) return null;
+    const parts: string[] = [];
+    // `parsed.unknown` already carries a single "+N more" entry when truncated.
+    const names = (parsed.unknown ?? []).join(", ");
     switch (parsed.error) {
       case "invalid":
-        return tr(
-          "Не удалось разобрать JSON. Скопируйте список из Natro Macro целиком (вместе с фигурными скобками).",
-          "Could not parse the JSON. Copy the whole list from Natro Macro (including the curly braces).",
+        parts.push(
+          tr(
+            "Не удалось разобрать JSON. Скопируйте список из Natro Macro целиком (вместе с фигурными скобками).",
+            "Could not parse the JSON. Copy the whole list from Natro Macro (including the curly braces).",
+          ),
         );
+        break;
       case "unknown":
-        return tr(
-          "Неизвестные пчёлы: " +
-            (parsed.unknown ?? []).join(", ") +
-            ". Проверьте названия.",
-          "Unknown bees: " +
-            (parsed.unknown ?? []).join(", ") +
-            ". Check the names.",
+        parts.push(
+          tr(
+            "Неизвестные пчёлы (" +
+              (parsed.unknownTotal ?? 0) +
+              "): " +
+              names +
+              ". Проверьте названия.",
+            "Unknown bees (" +
+              (parsed.unknownTotal ?? 0) +
+              "): " +
+              names +
+              ". Check the names.",
+          ),
         );
+        break;
       case "badAmount":
-        return tr(
-          "Непонятное количество у: " +
-            (parsed.unknown ?? []).join(", ") +
-            ". Нужны целые числа от 0 до " +
-            MAX_SIZE +
-            ".",
-          "Bad amount for: " +
-            (parsed.unknown ?? []).join(", ") +
-            ". Counts must be whole numbers from 0 to " +
-            MAX_SIZE +
-            ".",
+        parts.push(
+          tr(
+            "Непонятное количество у (" +
+              (parsed.badAmountTotal ?? 0) +
+              "): " +
+              names +
+              ". Нужны целые числа от 0 до " +
+              MAX_SIZE +
+              ".",
+            "Bad amount for (" +
+              (parsed.badAmountTotal ?? 0) +
+              "): " +
+              names +
+              ". Counts must be whole numbers from 0 to " +
+              MAX_SIZE +
+              ".",
+          ),
         );
+        break;
       case "noneFound":
-        return t("natro.noBeesFound");
-      default:
-        return t("natro.parseFailed");
+        parts.push(t("natro.noBeesFound"));
+        break;
     }
+    if (!parsed.ok && !parts.length) parts.push(t("natro.parseFailed"));
+    if (tooMany) {
+      parts.push(
+        tr(
+          "В списке " +
+            parsed.total +
+            " пчёл — хайв вмещает максимум " +
+            MAX_SIZE +
+            ". Уберите лишних из списка.",
+          "The list has " +
+            parsed.total +
+            " bees — a hive holds at most " +
+            MAX_SIZE +
+            ". Remove the extra ones.",
+        ),
+      );
+    }
+    return parts.length ? parts.join(" ") : null;
   });
 </script>
 
@@ -290,8 +433,7 @@
   class="bg-black/70 animate-backdrop-in fixed inset-0 z-[1000] flex items-center justify-center p-2 md:p-[18px]"
   role="presentation"
   onmousedown={(e) => {
-    if (busy) return;
-    if (e.target === e.currentTarget) onClose();
+    if (e.target === e.currentTarget) requestClose();
   }}
 >
   <div
@@ -308,7 +450,12 @@
     >
       <div>
         <div class="eyebrow">Natro Macro · {hiveTitle}</div>
-        <h2 id={titleId} class="mt-1 text-[20px] leading-tight font-semibold text-text">
+        <h2
+          bind:this={titleEl}
+          id={titleId}
+          tabindex="-1"
+          class="mt-1 text-[20px] leading-tight font-semibold text-text outline-none"
+        >
           {tab === "import"
             ? t("natro.titleImport")
             : tr(
@@ -324,8 +471,7 @@
         <button
           type="button"
           class="grid size-11 rotate-3 place-items-center rounded-full border-2 border-line bg-gold text-gold-ink transition hover:-rotate-3 hover:brightness-105"
-          onclick={onClose}
-          disabled={busy}
+          onclick={requestClose}
           title={t("action.close")}
           aria-label={t("action.close")}
         >
@@ -344,6 +490,37 @@
       </div>
     </header>
 
+    {#if confirmClose}
+      <div
+        class="border-danger/50 bg-panel-2/70 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5"
+        role="group"
+        aria-label={tr("Подтверждение закрытия", "Close confirmation")}
+      >
+        <span class="text-[12.5px] font-bold text-danger-soft">
+          {tr(
+            "Неимпортированный список будет потерян. Сбросить и закрыть?",
+            "The unimported list will be lost. Discard it and close?",
+          )}
+        </span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            class={btnGhostSm + " !border-danger/60 !text-danger-soft"}
+            onclick={finishClose}
+          >
+            {tr("Сбросить и закрыть", "Discard & close")}
+          </button>
+          <button
+            type="button"
+            class={btnGhostSm}
+            onclick={() => (confirmClose = false)}
+          >
+            {tr("Оставить список", "Keep editing")}
+          </button>
+        </div>
+      </div>
+    {/if}
+
     <div
       class="border-line flex flex-wrap gap-1.5 border-b px-4 py-2.5"
       role="tablist"
@@ -358,9 +535,9 @@
         bind:this={importTabEl}
         type="button"
         role="tab"
-        id="natro-tab-import"
+        id={importTabId}
         aria-selected={tab === "import"}
-        aria-controls="natro-panel-import"
+        aria-controls={importPanelId}
         tabindex={tab === "import" ? 0 : -1}
         class="rounded-control inline-flex items-center gap-1.5 border px-3.5 py-[7px] text-[13px] font-bold transition-colors duration-[120ms] {tab ===
         'import'
@@ -386,9 +563,9 @@
         bind:this={exportTabEl}
         type="button"
         role="tab"
-        id="natro-tab-export"
+        id={exportTabId}
         aria-selected={tab === "export"}
-        aria-controls="natro-panel-export"
+        aria-controls={exportPanelId}
         tabindex={tab === "export" ? 0 : -1}
         class="rounded-control inline-flex items-center gap-1.5 border px-3.5 py-[7px] text-[13px] font-bold transition-colors duration-[120ms] {tab ===
         'export'
@@ -420,8 +597,8 @@
       <div
         class="flex flex-col gap-2.5 overflow-y-auto p-4"
         role="tabpanel"
-        id="natro-panel-import"
-        aria-labelledby="natro-tab-import"
+        id={importPanelId}
+        aria-labelledby={importTabId}
       >
         <div
           class="rounded-control border-gold/40 bg-panel-2/80 text-text border px-[11px] py-[9px] text-[12.5px] leading-[1.5]"
@@ -466,7 +643,7 @@
             type="button"
             class={btnGhostSm}
             onclick={pasteFromClipboard}
-            disabled={busy}
+            disabled={busy || clipboardPending}
           >
             <svg
               class="size-3.5"
@@ -511,6 +688,7 @@
               text = EXAMPLE;
               fileName = "";
               fileError = null;
+              inputTruncated = false;
             }}
           >
             {tr("Пример", "Example")}
@@ -534,13 +712,20 @@
           {/if}
         </div>
 
+        {#if inputTruncated}
+          <div
+            class="rounded-control border-danger/60 bg-panel-2/80 text-danger-soft border px-[11px] py-2 text-[12.5px] font-semibold"
+            role="status"
+          >
+            ⚠ {truncationNotice}
+          </div>
+        {/if}
+
         <textarea
           bind:this={taRef}
           bind:value={text}
-          oninput={() => {
-            fileName = "";
-            fileError = null;
-          }}
+          onpaste={onTextareaPaste}
+          oninput={onTextareaInput}
           class="rounded-control border-line-2 bg-input text-text focus:border-gold min-h-[150px] w-full resize-y border px-3 py-2.5 font-mono text-xs leading-[1.5] outline-none"
           placeholder={EXAMPLE}
           spellcheck="false"
@@ -694,8 +879,7 @@
           <button
             type="button"
             class={btnGhost}
-            onclick={onClose}
-            disabled={busy}>{t("action.cancel")}</button
+            onclick={requestClose}>{t("action.cancel")}</button
           >
           <button
             type="button"
@@ -717,8 +901,8 @@
       <div
         class="flex flex-col gap-2.5 overflow-y-auto p-4"
         role="tabpanel"
-        id="natro-panel-export"
-        aria-labelledby="natro-tab-export"
+        id={exportPanelId}
+        aria-labelledby={exportTabId}
       >
         <div
           class="rounded-control border-gold/40 bg-panel-2/80 text-text border px-[11px] py-[9px] text-[12.5px] leading-[1.5]"
@@ -766,10 +950,19 @@
               <span
                 class="chip border-gold-deep/50 bg-gold/25 !cursor-default !text-text"
                 >★ {tr(
-                  "подарочных: " + exported.gifted,
-                  "gifted: " + exported.gifted,
+                  "подарочных в хайве: " + exported.gifted,
+                  "gifted in hive: " + exported.gifted,
                 )}</span
               >
+              {#if exportedGiftedInJson !== exported.gifted}
+                <span
+                  class="chip border-danger/60 bg-panel-2/80 !cursor-default !text-danger-soft"
+                  >⚠ {tr(
+                    "в JSON подарочных: " + exportedGiftedInJson,
+                    "gifted in JSON: " + exportedGiftedInJson,
+                  )}</span
+                >
+              {/if}
               <span class="chip !cursor-default tabular-nums"
                 >{tr(
                   "видов: " + exported.kinds,
@@ -821,12 +1014,22 @@
         <div
           class="text-muted flex flex-col gap-1.5 text-[12.5px] leading-[1.45]"
         >
-          <p>
+          <div
+            class="rounded-control border-gold-deep/50 bg-panel-2/80 border px-[11px] py-2"
+            role="note"
+          >
+            <b class="text-text"
+              >{tr(
+                "Экспорт в Natro форматно неполный (по замыслу Natro Macro):",
+                "Natro export is lossy by design of the Natro Macro format:",
+              )}</b
+            >
+            {" "}
             {tr(
-              "Natro Macro хранит только количество пчёл и флаг «подарочная»: позиции слотов и мутации в JSON не попадают.",
-              "Natro Macro stores only bee counts and a gifted flag: slot positions and mutations are not part of the JSON.",
+              "позиции и порядок слотов, мутации и смешанная подарочность внутри вида не сохраняются. При обратном импорте пчёлы расставляются по видам с слота 1, а виды с обычными и подарочными пчёлами записываются как обычные (gifted:false). Для точной копии хайва используйте импорт скриншота.",
+              "slot positions/order, mutations and mixed gifted counts within a species are not preserved. On re-import, bees are laid out by species from slot 1, and species with both normal and gifted bees are written as normal (gifted:false). Use screenshot import for an exact copy of your hive.",
             )}
-          </p>
+          </div>
           {#if exported.mixed.length > 0}
             <div
               class="rounded-control border-danger/60 bg-panel-2/80 text-danger-soft border px-[11px] py-2 font-semibold"
@@ -845,7 +1048,9 @@
                         " ★)",
                     )
                     .join(", ") +
-                  " есть и обычные, и подарочные пчёлы — Natro хранит один флаг на вид, поэтому такие виды записаны как обычные (gifted:false).",
+                  " есть и обычные, и подарочные пчёлы — Natro хранит один флаг на вид, поэтому " +
+                  exported.mixed.reduce((s, m) => s + m.gifted, 0) +
+                  " подарочных пчёл записаны как обычные (gifted:false).",
                 exported.mixed
                   .map(
                     (m) =>
@@ -857,7 +1062,9 @@
                       " ★)",
                   )
                   .join(", ") +
-                  " mix normal and gifted bees — Natro keeps one gifted flag per species, so these species are written as normal (gifted:false).",
+                  " mix normal and gifted bees — Natro keeps one gifted flag per species, so " +
+                  exported.mixed.reduce((s, m) => s + m.gifted, 0) +
+                  " gifted bees are exported as normal (gifted:false).",
               )}
             </div>
           {/if}
@@ -889,8 +1096,7 @@
           <button
             type="button"
             class={btnGhost}
-            onclick={onClose}
-            disabled={busy}>{t("action.close")}</button
+            onclick={requestClose}>{t("action.close")}</button
           >
           <button
             type="button"

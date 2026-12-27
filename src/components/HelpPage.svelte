@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { MessageKey } from "../lib/i18n/messages";
   import { t, tr } from "../lib/i18n.svelte";
 
   interface Props {
@@ -14,6 +15,15 @@
     btnBase + " border-gold bg-gold text-gold-ink hover:brightness-105";
   const btnGhost =
     btnBase + " border-line-2 bg-panel-2 text-text hover:border-line-strong";
+
+  // The catalog entry for this key is stale until F35 migrates messages.ts;
+  // override it locally so the help text matches recognize.ts's auto-applied hints.
+  const helpOverrides: Partial<Record<MessageKey, string>> = $derived({
+    "help.giftedDetection": tr(
+      "Распознавание оценивает вероятность подарочности по золотой рамке и даёт подсказку группы мутации. На уверенных ячейках оно автоматически ставит ★ при вероятности ≥ 85% и проставляет подсказанную группу мутации при уверенности ≥ 75%. На шаге проверки всё равно просмотрите ячейки и исправьте подарочность или группу мутации, если распознавание ошиблось.",
+      "Recognition estimates a gifted probability from the gold border and produces a mutation-group hint. On confident cells it auto-applies ★ when probability is ≥ 85% and sets the hinted mutation group when confidence is ≥ 75%. Still review every cell and correct gifted status or mutation group if the guess is wrong.",
+    ),
+  });
 </script>
 
 <div class="flex flex-col gap-3">
@@ -43,7 +53,7 @@
   <div
     class="grid grid-cols-1 gap-3 md:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]"
   >
-    <section class="panel-card relative flex flex-col gap-2 p-4">
+    <section class="panel-card relative flex flex-col gap-2 p-4" aria-labelledby="help-whatSlotSwapper">
       
       <div
         class="grid size-[38px] -rotate-3 place-items-center rounded-control border border-gold-deep/60 bg-panel-2 text-gold"
@@ -61,7 +71,7 @@
           <path d="M7 7h11l-3-3M17 17H6l3 3" />
         </svg>
       </div>
-      <h3 class="text-[15px] font-semibold text-text">{t("help.whatSlotSwapper")}</h3>
+      <h3 id="help-whatSlotSwapper" class="text-[15px] font-semibold text-text">{t("help.whatSlotSwapper")}</h3>
       <p class="text-[13.5px] leading-[1.55] text-muted">
         {tr(
           "Slot-Swapper появился в обновлении 25 декабря 2026 вместе с Hive Combo. Он меняет местами двух пчёл в хайве. Уровень, статы, подарочность, мутации и биквипы сохраняются — свапами нельзя превратить одну пчёлку в другую.",
@@ -76,7 +86,7 @@
       </p>
     </section>
 
-    <section class="panel-card relative flex flex-col gap-2 p-4">
+    <section class="panel-card relative flex flex-col gap-2 p-4" aria-labelledby="help-whyMinimal">
       
       <div
         class="grid size-[38px] -rotate-3 place-items-center rounded-control border border-gold-deep/60 bg-panel-2 text-gold"
@@ -94,7 +104,7 @@
           <path d="M5 19h14M7 16V9m5 7V5m5 11v-5" />
         </svg>
       </div>
-      <h3 class="text-[15px] font-semibold text-text">{t("help.whyMinimal")}</h3>
+      <h3 id="help-whyMinimal" class="text-[15px] font-semibold text-text">{t("help.whyMinimal")}</h3>
       <p class="text-[13.5px] leading-[1.55] text-muted">
         {tr(
           "Каждая перемешанная ячейка — ребро «сейчас пчела A → должна быть B». При равных наборах пчёл рёбра замыкаются в циклы. Цикл из L ячеек чинится за L − 1 обменов.",
@@ -112,7 +122,7 @@
       </p>
     </section>
 
-    <section class="panel-card relative flex flex-col gap-2 p-4">
+    <section class="panel-card relative flex flex-col gap-2 p-4" aria-labelledby="help-comboRules">
       
       <div
         class="grid size-[38px] -rotate-3 place-items-center rounded-control border border-gold-deep/60 bg-panel-2 text-gold"
@@ -129,7 +139,7 @@
           <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" />
         </svg>
       </div>
-      <h3 class="text-[15px] font-semibold text-text">{t("help.comboRules")}</h3>
+      <h3 id="help-comboRules" class="text-[15px] font-semibold text-text">{t("help.comboRules")}</h3>
       <ul
         class="flex list-disc flex-col gap-[5px] pl-[18px] text-[13.5px] leading-[1.55] text-muted marker:text-danger"
       >
@@ -178,9 +188,7 @@
       </ul>
     </section>
 
-    <section
-      class="panel-card relative flex flex-col gap-2 p-4 md:col-span-full"
-    >
+    <section class="panel-card relative flex flex-col gap-2 p-4 md:col-span-full" aria-labelledby="help-screenshotHowTo">
       
       <div
         class="grid size-[38px] -rotate-3 place-items-center rounded-control border border-gold-deep/60 bg-panel-2 text-gold"
@@ -202,8 +210,8 @@
           />
         </svg>
       </div>
-      <h3 class="text-[15px] font-semibold text-text">{t("help.screenshotHowTo")}</h3>
-      <ol class="grid list-none grid-cols-1 gap-2 lg:grid-cols-3">
+      <h3 id="help-screenshotHowTo" class="text-[15px] font-semibold text-text">{t("help.screenshotHowTo")}</h3>
+      <ol role="list" class="grid list-none grid-cols-1 gap-2 lg:grid-cols-3">
         <li
           class="rounded-control border-line-2 bg-panel-2 flex items-start gap-[9px] border px-2.5 py-[9px] text-[12.5px] leading-[1.4]"
         >
@@ -264,8 +272,8 @@
             >
             <span class="text-muted mt-0.5 block text-[11.5px]"
               >{tr(
-                "Число слотов (25–50) задаётся вверху планировщика.",
-                "Pick the slot count (25–50) at the top of the planner.",
+                "Число слотов (25–50) задаётся вверху планировщика; сетка строится снизу вверх.",
+                "Pick the slot count (25–50) at the top of the planner; the grid is built from the bottom rows.",
               )}</span
             >
           </span>
@@ -292,11 +300,11 @@
             "HiveSwap compares the bee color and its cell color and shows whether the selected bee matches the screenshot by color.",
           )}
         </li>
-        <li>{t("help.giftedDetection")}</li>
+        <li>{helpOverrides["help.giftedDetection"]}</li>
       </ul>
     </section>
 
-    <section class="panel-card relative flex flex-col gap-2 p-4">
+    <section class="panel-card relative flex flex-col gap-2 p-4" aria-labelledby="help-builder">
       
       <div
         class="grid size-[38px] -rotate-3 place-items-center rounded-control border border-gold-deep/60 bg-panel-2 text-gold"
@@ -314,7 +322,7 @@
           <path d="m15 5 4 4-9 9-5 1 1-5 9-9Z" /><path d="M13 7l4 4" />
         </svg>
       </div>
-      <h3 class="text-[15px] font-semibold text-text">{t("help.builder")}</h3>
+      <h3 id="help-builder" class="text-[15px] font-semibold text-text">{t("help.builder")}</h3>
       <ul
         class="flex list-disc flex-col gap-[5px] pl-[18px] text-[13.5px] leading-[1.55] text-muted marker:text-danger"
       >
@@ -347,7 +355,7 @@
       </ul>
     </section>
 
-    <section class="panel-card relative flex flex-col gap-2 p-4">
+    <section class="panel-card relative flex flex-col gap-2 p-4" aria-labelledby="help-targetAndCombos">
       
       <div
         class="grid size-[38px] -rotate-3 place-items-center rounded-control border border-gold-deep/60 bg-panel-2 text-gold"
@@ -367,7 +375,7 @@
           />
         </svg>
       </div>
-      <h3 class="text-[15px] font-semibold text-text">{t("help.targetAndCombos")}</h3>
+      <h3 id="help-targetAndCombos" class="text-[15px] font-semibold text-text">{t("help.targetAndCombos")}</h3>
       <p class="text-[13.5px] leading-[1.55] text-muted">
         {tr(
           "Цель можно собрать вручную, загрузить скриншотом, импортировать из Natro Macro, скопировать из текущего («↑ Взять из текущего») или добавить фигуры из каталога кнопкой «+ В цель». Позицию для фигуры HiveSwap выбирает автоматически.",
@@ -389,22 +397,118 @@
     </section>
   </div>
 
-  <div
-    class="flex flex-col gap-1.5 rounded-[255px_14px_225px_14px/14px_225px_14px_255px] border-2 border-dashed border-line bg-panel-2 p-4 text-muted shadow-[3px_4px_0_rgba(0,0,0,0.3)]"
+  <section
+    class="panel-card flex flex-col gap-2 p-4"
+    aria-labelledby="help-visual-guides"
   >
-    <h3 class=" text-[22px] leading-none font-semibold text-text">{t("help.slotNumbering")}</h3>
+    <h3 id="help-visual-guides" class="text-[15px] font-semibold text-text">
+      {tr("Примеры экранов", "Screenshots")}
+    </h3>
+    <ul role="list" class="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+      {#each [
+        { src: "docs/screenshots/en/import-guide.jpg", ru: "Как снять скриншот", en: "Screenshot guide" },
+        { src: "docs/screenshots/en/import-review.jpg", ru: "Проверка распознавания", en: "Recognition review" },
+        { src: "docs/screenshots/en/natro.jpg", ru: "Импорт Natro", en: "Natro import" },
+        { src: "docs/screenshots/en/natro-export.jpg", ru: "Экспорт Natro", en: "Natro export" },
+      ] as shot (shot.src)}
+        <li>
+          <a
+            class="group flex flex-col gap-1.5 rounded-control border border-line-2 bg-panel-2 p-1.5 transition-colors hover:border-gold"
+            href={shot.src}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img
+              class="aspect-[16/10] w-full rounded-[6px] object-cover object-top"
+              src={shot.src}
+              alt=""
+              loading="lazy"
+            />
+            <span
+              class="text-[12px] font-semibold text-muted group-hover:text-text"
+              >{tr(shot.ru, shot.en)}</span
+            >
+          </a>
+        </li>
+      {/each}
+    </ul>
+  </section>
+
+  <section
+    class="flex flex-col gap-1.5 rounded-[255px_14px_225px_14px/14px_225px_14px_255px] border-2 border-dashed border-line bg-panel-2 p-4 text-muted shadow-[3px_4px_0_rgba(0,0,0,0.3)]"
+    aria-labelledby="help-details"
+  >
+    <h2 id="help-details" class="sr-only">
+      {tr(
+        "Нумерация слотов, данные и благодарности",
+        "Slot numbering, data and credits",
+      )}
+    </h2>
+    <h3
+      id="help-slotNumbering"
+      class=" text-[22px] leading-none font-semibold text-text"
+    >
+      {t("help.slotNumbering")}
+    </h3>
     <p class="max-w-[1050px] text-[13px] leading-[1.55] text-muted">
       {tr(
         "Слоты нумеруются снизу вверх, слева направо: слот 1 — нижний левый, слот 5 — нижний правый, слот 50 — верхний правый (при 50 слотах). В игре номера не видны — ориентируйтесь на подсветку хайва и координаты «столбец / ряд» в подсказках к шагам.",
         "Slots are numbered bottom-up, left to right: slot 1 is bottom-left, slot 5 is bottom-right, slot 50 is top-right (with 50 slots). The game does not show these numbers — rely on the highlighted hives and the “column / row” coordinates in step tooltips.",
       )}
     </p>
-    <h3 class=" mt-2 text-[22px] leading-none font-semibold text-text">{t("help.dataAndCredits")}</h3>
+    <h3
+      id="help-dataAndCredits"
+      class=" mt-2 text-[22px] leading-none font-semibold text-text"
+    >
+      {t("help.dataAndCredits")}
+    </h3>
     <p class="max-w-[1050px] text-[13px] leading-[1.55] text-muted">
       {tr(
-        "Данные комбо и иконки пчёл — BSS Tools (обновление Hive Combos от 25 декабря 2026). Формат списка пчёл — Natro Macro (Hive Tools). Интерфейс: RU / EN, язык по умолчанию берётся из браузера. HiveSwap — неофициальный фанатский инструмент, не связан с Onett, Roblox, BSS Tools или Natro Macro. Всё считается в браузере; хайвы хранятся в localStorage, скриншоты никуда не загружаются.",
-        "Combo data and bee icons come from BSS Tools (December 25, 2026 Hive Combos update). The bee list format follows Natro Macro (Hive Tools). Interface: RU / EN, default language from browser settings. HiveSwap is an unofficial fan tool, not affiliated with Onett, Roblox, BSS Tools or Natro Macro. Everything runs in the browser; hives are stored in localStorage and screenshots are never uploaded.",
+        "Данные пчёл и 204 комбо — BSS Tools (обновление Hive Combos от 25 декабря 2026); силуэты мордочек — HiveUtils; статистика пчёл и мутаций — Bee Swarm Simulator Fandom Wiki (CC BY-SA); качественные профили хайвов — разбор гайдов FuzzyMacro и BSSMeta. Формат списка пчёл — Natro Macro (Hive Tools). Игровое оформление © Onett Studio / Roblox. Интерфейс: RU / EN, язык по умолчанию берётся из браузера. HiveSwap — неофициальный фанатский инструмент, не связан с Onett, Roblox, BSS Tools, HiveUtils, FuzzyMacro или Natro Macro. В локальном режиме всё считается в браузере: хайвы хранятся в localStorage, скриншоты никуда не загружаются.",
+        "Bee data and the 204 combos come from BSS Tools (December 25, 2026 Hive Combos update); bee face silhouettes from HiveUtils; bee and mutation stats from the Bee Swarm Simulator Fandom Wiki (CC BY-SA); qualitative hive weight profiles from FuzzyMacro and BSSMeta guides. The bee list format follows Natro Macro (Hive Tools). Game art © Onett Studio / Roblox. Interface: RU / EN, default language from browser settings. HiveSwap is an unofficial fan tool, not affiliated with Onett, Roblox, BSS Tools, HiveUtils, FuzzyMacro or Natro Macro. In local mode everything runs in the browser: hives are stored in localStorage and screenshots are never uploaded.",
       )}
     </p>
-  </div>
+    <ul role="list" class="flex flex-wrap gap-x-3 gap-y-1 text-[12.5px]">
+      <li>
+        <a
+          class="underline decoration-line-strong underline-offset-2 hover:text-text"
+          href="https://hiveutils.github.io/"
+          target="_blank"
+          rel="noopener noreferrer">HiveUtils</a
+        >
+      </li>
+      <li>
+        <a
+          class="underline decoration-line-strong underline-offset-2 hover:text-text"
+          href="https://bee-swarm-simulator.fandom.com/wiki/Bee_Swarm_Simulator_Wiki"
+          target="_blank"
+          rel="noopener noreferrer">Bee Swarm Simulator Wiki (CC BY-SA)</a
+        >
+      </li>
+      <li>
+        <a
+          class="underline decoration-line-strong underline-offset-2 hover:text-text"
+          href="https://www.fuzzymacro.com/docs/guides/bee-swarm-guides"
+          target="_blank"
+          rel="noopener noreferrer">FuzzyMacro guides</a
+        >
+      </li>
+      <li>
+        <a
+          class="underline decoration-line-strong underline-offset-2 hover:text-text"
+          href="src/data/templates.NOTICE.txt"
+          target="_blank"
+          rel="noopener noreferrer">templates.NOTICE.txt</a
+        >
+      </li>
+      <li>
+        <a
+          class="underline decoration-line-strong underline-offset-2 hover:text-text"
+          href="README.md"
+          target="_blank"
+          rel="noopener noreferrer">README.md</a
+        >
+      </li>
+    </ul>
+  </section>
 </div>
