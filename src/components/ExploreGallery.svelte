@@ -15,7 +15,7 @@
     type PublicHive,
     type Vote,
   } from '../lib/publicHives';
-  import { getSupabaseAuth, type SupabaseAuthApi } from '../lib/supabaseHives';
+  import { SupabaseApiError, getSupabaseAuth, type SupabaseAuthApi } from '../lib/supabaseHives';
   import { pushToast } from '../lib/toasts.svelte';
 
   interface Props {
@@ -102,7 +102,13 @@
     authBusy = true;
     authError = null;
     try {
-      await auth.signInWithGoogle();
+      try {
+        await auth.signInWithGoogleGis();
+      } catch (e) {
+        // GIS prompt skipped/blocked -> fall back to Supabase OAuth redirect.
+        if (!(e instanceof SupabaseApiError)) throw e;
+        await auth.signInWithGoogle();
+      }
       reload();
     } catch (e) {
       authError = (e as Error).message;
