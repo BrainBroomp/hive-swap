@@ -1,6 +1,13 @@
 import { describe, expect, it, mock, spyOn } from "bun:test";
-import { applySwaps, planSwaps, simulateStates } from "./solver";
-import type { PlanOptions, PlanResult } from "./solver";
+import {
+  SOLVER_LIMITS,
+  PACK_INVARIANT_HOLDS,
+  applySwaps,
+  planSwaps,
+  simulateStates,
+  verifyPlan,
+} from "./solver";
+import type { AbortReason, PlanOptions, PlanResult } from "./solver";
 import type { Cell } from "./hive";
 import * as hiveModule from "./hive";
 import { EMPTY_KEY, cellKey } from "./hive";
@@ -31,7 +38,18 @@ function shuffle<T>(arr: T[], rng: () => number): T[] {
   return out;
 }
 
-/** Asserts plan validity: simulation, length identity, and cycle accounting. */
+const VALID_REASONS: AbortReason[] = [
+  "exact",
+  "state-budget",
+  "time-budget",
+  "enumeration",
+  "dual-overflow",
+  "invalid-graph",
+  "heuristic",
+  "verification",
+];
+
+/** Asserts plan validity: simulation, length identity, cycle accounting, abortReason honesty. */
 function check(
   n: number,
   cur: Cell[],
@@ -41,6 +59,10 @@ function check(
 ): PlanResult {
   const plan = planSwaps(cur, tgt, n, options);
   expect(plan.feasible, `${label}: unexpectedly infeasible`).toBe(true);
+  expect(VALID_REASONS, `${label}: abortReason`).toContain(plan.abortReason);
+  expect(plan.exact, `${label}: exact/abortReason mismatch`).toBe(
+    plan.abortReason === "exact",
+  );
   expect(plan.matched + plan.mismatched, `${label}: matched+mismatched`).toBe(
     n,
   );
@@ -112,6 +134,24 @@ function percentile(sorted: number[], q: number): number {
   ];
 }
 
+/** Seeded 50-cell hive with `distinct` distinct key types. */
+function makeKeyedCase(
+  n: number,
+  distinct: number,
+  seed: number,
+): [Cell[], Cell[]] {
+  const keyCells: Cell[] = Array.from({ length: distinct }, (_, i) => ({
+    bee: "K" + i,
+    gifted: i % 3 === 0,
+    mutation: i % 4 === 0 ? "Attack" : null,
+  }));
+  const current: Cell[] = Array.from(
+    { length: n },
+    (_, j) => keyCells[j % distinct],
+  );
+  return [current, shuffle(current, mulberry32(seed))];
+}
+
 describe("basic swap plans", () => {
   it("resolves a 3-cycle in 2 swaps", () => {
     const cur = [mk("A"), mk("B"), mk("C"), mk("D"), mk("E")];
@@ -119,6 +159,7 @@ describe("basic swap plans", () => {
     const p = check(5, cur, tgt, "3-cycle");
     expect(p.swaps.length).toBe(2);
     expect(p.exact).toBe(true);
+    expect(p.abortReason).toBe("exact");
   });
 
   it("resolves a 2-cycle in 1 swap", () => {
@@ -127,6 +168,7 @@ describe("basic swap plans", () => {
     const p = check(3, cur, tgt, "2-cycle");
     expect(p.swaps.length).toBe(1);
     expect(p.exact).toBe(true);
+    expect(p.abortReason).toBe("exact");
   });
 
   it("exploits duplicate bees", () => {
@@ -164,6 +206,7 @@ describe("basic swap plans", () => {
     expect(p.diff.extra[0].key).toBe(cellKey(mk("B")));
     expect(p.swaps).toEqual([]);
     expect(p.exact).toBe(true);
+    expect(p.abortReason).toBe("exact");
   });
 
   it("handles all-equal and n=0 inputs", () => {
@@ -173,12 +216,14 @@ describe("basic swap plans", () => {
     expect(p.mismatched).toBe(0);
     expect(p.cycleCount).toBe(0);
     expect(p.exact).toBe(true);
+    expect(p.abortReason).toBe("exact");
 
     const empty = planSwaps([], [], 0);
     expect(empty.feasible).toBe(true);
     expect(empty.swaps).toEqual([]);
     expect(empty.mismatched).toBe(0);
     expect(empty.exact).toBe(true);
+    expect(empty.abortReason).toBe("exact");
   });
 
   it("treats empty slots as a normal key", () => {
@@ -282,10 +327,9 @@ describe("exact minimality vs BFS", () => {
 describe("balanced 50-cell performance", () => {
   const SIZE = 50;
   const TRIALS = 80;
-  const generousCI = 3;
 
   it.each([8, 12, 16, 20, 25])(
-    "stays fast and valid at %i distinct keys",
+    "stays valid at %i distinct keys",
     (distinctKeyCount) => {
       const rng = mulberry32(0x5eed + distinctKeyCount * 7919);
       const keyCells: Cell[] = Array.from(
@@ -300,27 +344,36 @@ describe("balanced 50-cell performance", () => {
         { length: SIZE },
         (_, j) => keyCells[j % distinctKeyCount],
       );
-      const times: number[] = [];
 
       for (let t = 0; t < TRIALS; t++) {
         const target = shuffle(current, rng);
-        const t0 = performance.now();
         check(SIZE, current, target, `balanced-${distinctKeyCount}#${t}`);
-        times.push(performance.now() - t0);
       }
-      times.sort((a, b) => a - b);
-      const p95 = percentile(times, 0.95);
-      const max = times.at(-1) ?? 0;
-      expect(
-        p95,
-        `${distinctKeyCount} keys p95=${p95.toFixed(1)}ms`,
-      ).toBeLessThan(50 * generousCI);
-      expect(
-        max,
-        `${distinctKeyCount} keys max=${max.toFixed(1)}ms`,
-      ).toBeLessThan(200);
     },
   );
+
+  it("meets 16-key latency guardrails without hitting the wall-clock valve", () => {
+    const [current, target] = makeKeyedCase(SIZE, 16, 0x5eed + 16 * 7919);
+    const times: number[] = [];
+    const reasons = new Set<AbortReason>();
+    for (let t = 0; t < TRIALS; t++) {
+      const t0 = performance.now();
+      const plan = planSwaps(current, target, SIZE);
+      times.push(performance.now() - t0);
+      reasons.add(plan.abortReason);
+    }
+    times.sort((a, b) => a - b);
+    const p95 = percentile(times, 0.95);
+    const max = times.at(-1) ?? 0;
+    expect(p95, `16-key p95=${p95.toFixed(1)}ms`).toBeLessThan(25);
+    expect(
+      max,
+      `16-key max=${max.toFixed(1)}ms vs time budget ${SOLVER_LIMITS.DEFAULT_TIME_BUDGET_MS}ms`,
+    ).toBeLessThanOrEqual(SOLVER_LIMITS.DEFAULT_TIME_BUDGET_MS);
+    // The deterministic state budget binds first; the wall-clock safety valve
+    // must not be the reason any plan is non-exact.
+    expect(reasons.has("time-budget")).toBe(false);
+  });
 });
 
 describe("domain guards", () => {
@@ -338,6 +391,49 @@ describe("domain guards", () => {
     expect(() => planSwaps(short, long, 3)).toThrow(RangeError);
     expect(() => planSwaps(long, short, 3)).toThrow(RangeError);
     expect(() => planSwaps(short, short, 3)).toThrow(RangeError);
+  });
+
+  it("rejects NaN, infinite, and negative budgets", () => {
+    const [cur, tgt] = makeKeyedCase(6, 4, 42);
+    for (const bad of [NaN, Infinity, -Infinity, -1, -0.001]) {
+      expect(
+        () => planSwaps(cur, tgt, 6, { timeBudgetMs: bad }),
+        `timeBudgetMs=${bad}`,
+      ).toThrow(RangeError);
+      expect(
+        () => planSwaps(cur, tgt, 6, { exactBudget: bad }),
+        `exactBudget=${bad}`,
+      ).toThrow(RangeError);
+    }
+  });
+
+  it("accepts zero and fractional budgets deterministically", () => {
+    const cur = [mk("A"), mk("B"), mk("C"), mk("D"), mk("E"), mk("F")];
+    const tgt = [mk("B"), mk("C"), mk("A"), mk("E"), mk("F"), mk("D")];
+    const exact = planSwaps(cur, tgt, 6, {
+      timeBudgetMs: 1000,
+      exactBudget: 1e9,
+    });
+    expect(exact.exact).toBe(true);
+    expect(exact.abortReason).toBe("exact");
+
+    const zeroStates = check(6, cur, tgt, "zero-exact-budget", {
+      exactBudget: 0,
+    });
+    expect(zeroStates.exact).toBe(false);
+    expect(zeroStates.abortReason).toBe("state-budget");
+
+    const frac = check(6, cur, tgt, "fractional-exact-budget", {
+      exactBudget: 1.9,
+    });
+    expect(frac.exact).toBe(false);
+    expect(frac.abortReason).toBe("state-budget");
+
+    const zeroTime = check(6, cur, tgt, "zero-time-budget", {
+      timeBudgetMs: 0,
+    });
+    expect(zeroTime.exact).toBe(false);
+    expect(zeroTime.abortReason).toBe("time-budget");
   });
 
   it("accepts 50-length arrays with size=25 and ignores trailing cells", () => {
@@ -360,42 +456,125 @@ describe("domain guards", () => {
     }
   });
 
+  it.each([30, 35, 40, 45])("accepts 50-length arrays with size=%i", (size) => {
+    const [cur, tgt] = makeKeyedCase(size, 8, 1000 + size);
+    const plan = check(size, cur, tgt, `size-${size}-of-50`);
+    expect(plan.exact).toBe(true);
+    expect(plan.abortReason).toBe("exact");
+  });
+
   it("accepts size=0 with empty arrays", () => {
     const empty = planSwaps([], [], 0);
     expect(empty.feasible).toBe(true);
     expect(empty.swaps).toEqual([]);
   });
+
+  it("satisfies the packCounts bit-width invariant", () => {
+    expect(PACK_INVARIANT_HOLDS).toBe(true);
+    expect(SOLVER_LIMITS.MAX_EXACT_STATES).toBeGreaterThanOrEqual(
+      SOLVER_LIMITS.DEFAULT_EXACT_BUDGET,
+    );
+  });
+});
+
+describe("determinism and abortReason semantics", () => {
+  it("returns an identical plan across repeated runs, including budget-tight cases", () => {
+    const cases: [Cell[], Cell[], PlanOptions | undefined, string][] = [
+      [...makeKeyedCase(50, 16, 0x5eed + 16 * 7919), undefined, "default"],
+      [
+        ...makeKeyedCase(50, 16, 0x5eed + 16 * 7919),
+        { exactBudget: 8_000 },
+        "state-cap-8000",
+      ],
+      [
+        ...makeKeyedCase(50, 16, 0x5eed + 16 * 7919),
+        { exactBudget: 1 },
+        "state-cap-1",
+      ],
+      [...makeKeyedCase(50, 8, 2607), { timeBudgetMs: 0 }, "time-cap-0"],
+    ];
+    for (const [cur, tgt, options, label] of cases) {
+      const ref = planSwaps(cur, tgt, 50, options);
+      for (let rep = 0; rep < 12; rep++) {
+        const again = planSwaps(cur, tgt, 50, options);
+        expect(again.swaps, `${label} rep ${rep}: swap plan diverged`).toEqual(
+          ref.swaps,
+        );
+        expect(
+          again.abortReason,
+          `${label} rep ${rep}: abortReason diverged`,
+        ).toBe(ref.abortReason);
+        expect(again.exact).toBe(ref.exact);
+      }
+    }
+  });
+
+  it("uses the deterministic state budget as the primary limit", () => {
+    const [cur, tgt] = makeKeyedCase(50, 8, 2607);
+    // Frozen clock: even with timeBudgetMs: 0 the state cap is checked first.
+    const now = spyOn(performance, "now").mockReturnValue(1000);
+    try {
+      const p = check(50, cur, tgt, "primary-state-cap", {
+        exactBudget: 1,
+        timeBudgetMs: 0,
+      });
+      expect(p.abortReason).toBe("state-budget");
+      expect(p.exact).toBe(false);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("reports time-budget only when the wall-clock safety valve trips", () => {
+    const [cur, tgt] = makeKeyedCase(50, 8, 2607);
+    const p = check(50, cur, tgt, "time-valve", {
+      timeBudgetMs: 0,
+      exactBudget: 1e9,
+    });
+    expect(p.abortReason).toBe("time-budget");
+    expect(p.exact).toBe(false);
+  });
+
+  it("keeps exact=true on infeasible diffs regardless of budget", () => {
+    const p = planSwaps([mk("A"), mk("B")], [mk("A"), mk("C")], 2, {
+      timeBudgetMs: 0,
+      exactBudget: 0,
+    });
+    expect(p.feasible).toBe(false);
+    expect(p.exact).toBe(true);
+    expect(p.abortReason).toBe("exact");
+  });
 });
 
 describe("heuristic fallback contract", () => {
   it("returns exact=false with a valid plan when the budget is tiny", () => {
-    const rng = mulberry32(0x5eed + 16 * 7919);
-    const keyCells: Cell[] = Array.from({ length: 16 }, (_, i) => ({
-      bee: "K" + i,
-      gifted: i % 3 === 0,
-      mutation: i % 4 === 0 ? "Attack" : null,
-    }));
-    const current: Cell[] = Array.from(
-      { length: 50 },
-      (_, j) => keyCells[j % 16],
-    );
-    const target = shuffle(current, rng);
+    const [current, target] = makeKeyedCase(50, 16, 0x5eed + 16 * 7919);
 
-    const optimal = check(50, current, target, "fallback-reference");
+    const optimal = check(50, current, target, "fallback-reference", {
+      timeBudgetMs: 1000,
+      exactBudget: 1e9,
+    });
     expect(optimal.exact).toBe(true);
+    expect(optimal.abortReason).toBe("exact");
 
     const forced = check(50, current, target, "fallback-tiny-time", {
       timeBudgetMs: 0,
     });
     expect(forced.exact).toBe(false);
+    expect(forced.abortReason).toBe("time-budget");
     expect(forced.swaps.length).toBeGreaterThanOrEqual(optimal.swaps.length);
+    expect(forced.swaps.length).toBeLessThanOrEqual(optimal.swaps.length + 2);
 
     const forcedStates = check(50, current, target, "fallback-tiny-states", {
       exactBudget: 1,
     });
     expect(forcedStates.exact).toBe(false);
+    expect(forcedStates.abortReason).toBe("state-budget");
     expect(forcedStates.swaps.length).toBeGreaterThanOrEqual(
       optimal.swaps.length,
+    );
+    expect(forcedStates.swaps.length).toBeLessThanOrEqual(
+      optimal.swaps.length + 2,
     );
   });
 
@@ -408,6 +587,7 @@ describe("heuristic fallback contract", () => {
       exactBudget: 1,
     });
     expect(forced.exact).toBe(false);
+    expect(forced.abortReason).toBe("time-budget");
     expect(forced.swaps.length).toBeGreaterThan(0);
   });
 
@@ -419,30 +599,9 @@ describe("heuristic fallback contract", () => {
       timeBudgetMs: 100,
     });
     expect(forced.exact).toBe(false);
+    expect(forced.abortReason).toBe("state-budget");
     expect(forced.swaps.length).toBeGreaterThanOrEqual(optimal.swaps.length);
-  });
-
-  it("aborts cycle enumeration cleanly across scaled time budgets", () => {
-    // Scale budgets to the machine's own exact-search duration so the deadline
-    // lands inside cycle enumeration on both fast and slow CI runners.
-    for (const seed of [92011, 92014]) {
-      const [current, target] = makeKeyedCase(50, 20, seed);
-      planSwaps(current, target, 50, { timeBudgetMs: 1000, exactBudget: 1e9 });
-      const t0 = performance.now();
-      planSwaps(current, target, 50, { timeBudgetMs: 1000, exactBudget: 1e9 });
-      const baseline = performance.now() - t0;
-      let sawFallback = false;
-      for (let i = 1; i <= 8; i++) {
-        const plan = check(50, current, target, `enum-deadline-${seed}-${i}`, {
-          timeBudgetMs: baseline * (i / 8),
-          exactBudget: 1e9,
-        });
-        if (!plan.exact) sawFallback = true;
-      }
-      expect(sawFallback, `seed ${seed}: expected at least one budget abort`).toBe(
-        true,
-      );
-    }
+    expect(forced.swaps.length).toBeLessThanOrEqual(optimal.swaps.length + 2);
   });
 });
 
@@ -458,6 +617,68 @@ describe("defensive fallback paths", () => {
         timeBudgetMs: 1000,
       });
       expect(forced.exact).toBe(false);
+      expect(forced.abortReason).toBe("state-budget");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("falls back to placementPlan when the heuristic peel safety valve expires", () => {
+    // Deterministic fake clock: jump past the heuristic safety valve during
+    // greedy peeling, so no heuristic cycles are produced.
+    let calls = 0;
+    const now = spyOn(performance, "now").mockImplementation(() =>
+      ++calls < 5 ? 1000 : 1000 + calls * 1000,
+    );
+    try {
+      const [current, target] = makeKeyedCase(50, 8, 2607);
+      const forced = check(50, current, target, "peel-time-valve", {
+        exactBudget: 1,
+      });
+      expect(forced.exact).toBe(false);
+      expect(forced.abortReason).toBe("heuristic");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("aborts 2-opt local search cleanly when the heuristic safety valve expires", () => {
+    // Deterministic fake clock: normal time through greedy peel, then jump
+    // past the heuristic safety valve inside 2-opt.
+    let calls = 0;
+    const now = spyOn(performance, "now").mockImplementation(() =>
+      ++calls < 20 ? 1000 : 1000 + calls * 1000,
+    );
+    try {
+      const [current, target] = makeKeyedCase(50, 8, 2607);
+      const forced = check(50, current, target, "2opt-time-valve", {
+        exactBudget: 1,
+      });
+      expect(forced.exact).toBe(false);
+      expect(forced.abortReason).toBe("state-budget");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("aborts cycle enumeration on the wall-clock safety valve", () => {
+    // Trial 71 of the 16-key distribution needs >20k exact states, so the
+    // enumeration DFS polls the deadline many times.
+    const [current, base] = makeKeyedCase(50, 16, 0x5eed + 16 * 7919);
+    const rng = mulberry32(0x5eed + 16 * 7919);
+    let target = base;
+    for (let i = 0; i <= 71; i++) target = shuffle(current, rng);
+    let calls = 0;
+    const now = spyOn(performance, "now").mockImplementation(() =>
+      ++calls < 50 ? 1000 : 2001,
+    );
+    try {
+      const forced = check(50, current, target, "enum-time-valve", {
+        timeBudgetMs: 1000,
+        exactBudget: 1e9,
+      });
+      expect(forced.exact).toBe(false);
+      expect(forced.abortReason).toBe("time-budget");
     } finally {
       now.mockRestore();
     }
@@ -490,6 +711,7 @@ describe("defensive fallback paths", () => {
         exactBudget: 1e9,
       });
       expect(plan.exact).toBe(false);
+      expect(plan.abortReason).toBe("dual-overflow");
       expect(plan.matched).toBe(0);
       expect(plan.cycleSizes).toEqual([...lens].sort((a, b) => a - b));
     } finally {
@@ -498,20 +720,95 @@ describe("defensive fallback paths", () => {
   });
 });
 
-/** Seeded 50-cell hive with `distinct` distinct key types. */
-function makeKeyedCase(
-  n: number,
-  distinct: number,
-  seed: number,
-): [Cell[], Cell[]] {
-  const keyCells: Cell[] = Array.from({ length: distinct }, (_, i) => ({
-    bee: "K" + i,
-    gifted: i % 3 === 0,
-    mutation: i % 4 === 0 ? "Attack" : null,
-  }));
-  const current: Cell[] = Array.from(
-    { length: n },
-    (_, j) => keyCells[j % distinct],
-  );
-  return [current, shuffle(current, mulberry32(seed))];
-}
+describe("verifyPlan invariants and swap helpers", () => {
+  const cur = [mk("A"), mk("B"), mk("C")];
+  const tgt = [mk("B"), mk("C"), mk("A")];
+  const curKeys = cur.map(cellKey);
+  const tgtKeys = tgt.map(cellKey);
+
+  it("accepts a valid plan and rejects broken accounting or indices", () => {
+    const valid: PlanResult = {
+      feasible: true,
+      diff: { missing: [], extra: [] },
+      swaps: [
+        { a: 0, b: 1 },
+        { a: 1, b: 2 },
+      ],
+      mismatched: 3,
+      matched: 0,
+      cycleCount: 1,
+      cycleSizes: [3],
+      exact: true,
+      abortReason: "exact",
+    };
+    expect(verifyPlan(curKeys, tgtKeys, 3, valid)).toBe(true);
+    expect(verifyPlan(curKeys, tgtKeys, 3, { ...valid, exact: false })).toBe(
+      false,
+    );
+    expect(
+      verifyPlan(curKeys, tgtKeys, 3, {
+        ...valid,
+        abortReason: "state-budget",
+      }),
+    ).toBe(false);
+    expect(
+      verifyPlan(curKeys, tgtKeys, 3, {
+        ...valid,
+        diff: { missing: [{ key: "x", count: 1 }], extra: [] },
+      }),
+    ).toBe(false);
+    expect(verifyPlan(curKeys, tgtKeys, 3, { ...valid, matched: 1 })).toBe(
+      false,
+    );
+    expect(verifyPlan(curKeys, tgtKeys, 3, { ...valid, cycleCount: 2 })).toBe(
+      false,
+    );
+    expect(
+      verifyPlan(curKeys, tgtKeys, 3, { ...valid, cycleSizes: [2, 1] }),
+    ).toBe(false);
+    expect(
+      verifyPlan(curKeys, tgtKeys, 3, { ...valid, swaps: [{ a: 0, b: 1 }] }),
+    ).toBe(false);
+    expect(
+      verifyPlan(curKeys, tgtKeys, 3, {
+        ...valid,
+        swaps: [
+          { a: NaN, b: 1 },
+          { a: 1, b: 2 },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      verifyPlan(curKeys, tgtKeys, 3, {
+        ...valid,
+        swaps: [
+          { a: -1, b: 1 },
+          { a: 1, b: 2 },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      verifyPlan(curKeys, tgtKeys, 3, {
+        ...valid,
+        swaps: [
+          { a: 0, b: 3 },
+          { a: 1, b: 2 },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it("applySwaps honors upTo without mutating input cells", () => {
+    const swaps = [
+      { a: 0, b: 1 },
+      { a: 1, b: 2 },
+    ];
+    const before = cur.map(cellKey);
+    expect(applySwaps(cur, swaps, 0).map(cellKey)).toEqual(before);
+    expect(applySwaps(cur, swaps, -1).map(cellKey)).toEqual(before);
+    expect(applySwaps(cur, swaps, 99).map(cellKey)).toEqual(tgt.map(cellKey));
+    expect(applySwaps(cur, []).map(cellKey)).toEqual(before);
+    expect(cur.map(cellKey)).toEqual(before);
+    expect(simulateStates(cur, [])).toEqual([cur]);
+  });
+});

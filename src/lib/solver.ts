@@ -1,5 +1,5 @@
 import type { Cell } from "./hive";
-import { EMPTY_KEY, MAX_SIZE, cellKey, cloneCell } from "./hive";
+import { EMPTY_KEY, MAX_SIZE, cellKey } from "./hive";
 
 export interface SwapStep {
   /** 0-based cell indices. */
@@ -17,18 +17,32 @@ export interface MultisetDiff {
   extra: KeyCount[];
 }
 
+/** Why the exact search stopped, or `"exact"` when it completed. */
+export type AbortReason =
+  | "exact"
+  | "state-budget"
+  | "time-budget"
+  | "enumeration"
+  | "dual-overflow"
+  | "invalid-graph"
+  | "heuristic"
+  | "verification";
+
 export interface PlanOptions {
   /**
-   * Hard wall-clock budget (ms) for the exact branch-and-bound search.
-   * Default 40ms (tuned for p99 < 50ms on 50-cell hives). On expiry the solver returns a valid heuristic plan with
-   * `exact: false`.
-   */
-  timeBudgetMs?: number;
-  /**
-   * Maximum number of exact search states to explore before falling back to
-   * the heuristic. Default 200_000.
+   * Deterministic primary cap: maximum number of exact search states to
+   * explore before falling back to the heuristic. Default
+   * `SOLVER_LIMITS.DEFAULT_EXACT_BUDGET`. Must be a finite non-negative number;
+   * `NaN`/infinite/negative values throw `RangeError`.
    */
   exactBudget?: number;
+  /**
+   * Wall-clock safety valve (ms) for the exact search and heuristic fallback.
+   * Default `SOLVER_LIMITS.DEFAULT_TIME_BUDGET_MS`. Must be a finite
+   * non-negative number. Under normal load the deterministic `exactBudget`
+   * binds first, so plans are machine-independent.
+   */
+  timeBudgetMs?: number;
 }
 
 export interface PlanResult {
@@ -44,23 +58,59 @@ export interface PlanResult {
   cycleSizes: number[];
   /**
    * True only when the exact maximum-cycle-packing search completed within
-   * the configured budget, so `swaps.length` is provably minimal.
-   * False means a time/state cap was hit and a valid (but possibly
-   * non-minimal) heuristic plan was returned instead.
+   * the configured budget (or the case was trivial/infeasible), so
+   * `swaps.length` is provably minimal. Always equal to
+   * `abortReason === "exact"`.
    */
   exact: boolean;
+  /** Reason the exact search stopped; `"exact"` iff `exact === true`. */
+  abortReason: AbortReason;
 }
 
-const DEFAULT_TIME_BUDGET_MS = 40;
-const DEFAULT_EXACT_BUDGET = 200_000;
-/** Cap on simple cycles enumerated through one branching edge type (exact search). */
-const MAX_CANDIDATES_PER_STATE = 100_000;
+/** Centralized solver budgets, limits, and packing constants. */
+export const SOLVER_LIMITS = {
+  /** Wall-clock safety valve (ms); the deterministic state budget binds first. */
+  DEFAULT_TIME_BUDGET_MS: 40,
+  /** Deterministic primary cap on exact branch-and-bound states. */
+  DEFAULT_EXACT_BUDGET: 8_000,
+  /** Hard ceiling on exact states even if a caller passes a larger budget. */
+  MAX_EXACT_STATES: 100_000,
+  /** Cap on simple cycles enumerated through one branching edge type. */
+  MAX_CANDIDATES_PER_STATE: 100_000,
+  /** Safety valve for the deterministic heuristic fallback (ms). */
+  HEURISTIC_SAFETY_VALVE_MS: 100,
+  /** 2-opt local improvement limits. */
+  TWO_OPT_MAX_PAIRS: 1500,
+  TWO_OPT_MAX_PASSES: 3,
+  TWO_OPT_LOCAL_STATES: 600,
+  /** Deadline polling cadence in enumerateCycles (power of two minus one). */
+  DEADLINE_POLL_MASK: 1023,
+  /** BFS "unreachable" sentinel. */
+  BFS_UNREACHABLE: 0x3fffffff,
+  /** Integer dual LCM ceiling. */
+  DUAL_LCM_LIMIT: 2 ** 40,
+  /** Bits per edge count in packCounts: (typeIndex << 6) | count. */
+  COUNT_PACK_BITS: 6,
+} as const;
 
-class SearchAborted extends Error {}
+/** Compile-time check of the packCounts bit-width invariant against MAX_SIZE. */
+export const PACK_INVARIANT_HOLDS =
+  MAX_SIZE <= (1 << SOLVER_LIMITS.COUNT_PACK_BITS) - 1 &&
+  2 * MAX_SIZE < 1 << (16 - SOLVER_LIMITS.COUNT_PACK_BITS);
+
+class SearchAborted extends Error {
+  constructor(readonly reason: AbortReason) {
+    super(`Swap solver aborted: ${reason}`);
+  }
+}
 /** Internal sentinel: exact-path integer dual LCM exceeded the safe threshold. */
-class DualOverflow extends SearchAborted {}
+class DualOverflow extends SearchAborted {
+  constructor() {
+    super("dual-overflow");
+  }
+}
 
-interface SearchContext {
+interface Graph {
   /** Number of distinct cell-key types appearing in mismatched edges. */
   V: number;
   /** Number of distinct directed edge types (u -> v). */
@@ -69,14 +119,40 @@ interface SearchContext {
   ev: Int32Array;
   /** outAdj[u] = edge type indices whose tail is u. */
   outAdj: number[][];
+}
+
+/** One slim memo record: a single chosen cycle plus the child state key. */
+interface MemoEntry {
+  value: number;
+  cycle: number[] | null;
+  times: number;
+  childKey: string | null;
+}
+
+interface SearchContext extends Graph {
   /** Integer dual weights: every cycle has weight >= M, so #cycles <= sum/M. */
   weight: Float64Array;
   M: number;
   deadline: number;
   maxStates: number;
   states: number;
-  memo: Map<string, { value: number; choice: number[][] }>;
+  /** Bounded by maxStates (one entry per visited state). */
+  memo: Map<string, MemoEntry>;
   keyBuf: Uint16Array;
+}
+
+function validateBudget(
+  name: string,
+  value: number | undefined,
+  fallback: number,
+): number {
+  if (value === undefined) return fallback;
+  if (!Number.isFinite(value) || value < 0) {
+    throw new RangeError(
+      `planSwaps: ${name} must be a finite non-negative number, got ${value}`,
+    );
+  }
+  return value;
 }
 
 /**
@@ -92,17 +168,20 @@ interface SearchContext {
  *
  * Cell keys are interned to small integer IDs at entry; all internal search
  * state is integer-based. 2-cycles are peeled greedily (always optimal), then
- * an exact branch-and-bound maximum cycle packing runs under a hard time/state
- * budget. `exact` is true only if that search completed; otherwise a valid
- * greedy + bounded 2-opt heuristic plan is returned with `exact: false`.
- * Infeasible cases (multiset mismatch) always return `exact: true`.
+ * an exact branch-and-bound maximum cycle packing runs under a deterministic
+ * state budget (`exactBudget`, primary) with a wall-clock safety valve
+ * (`timeBudgetMs`). `exact` is true only if that search completed; otherwise
+ * a valid greedy + bounded local 2-opt heuristic plan is returned with
+ * `exact: false` and `abortReason` recording why. Infeasible cases (multiset
+ * mismatch) always return `exact: true, abortReason: "exact"`.
  *
  * `size` must be an integer in [0, MAX_SIZE] (50) and both arrays must have
  * at least `size` entries. Arrays longer than `size` are accepted: only the
  * first `size` cells are considered (callers legitimately pass 50-length
  * arrays with size 25..50). Every returned plan is post-verified by simulating
- * its swaps on interned keys; if verification ever fails, a trivially-valid
- * placement plan is returned with `exact: false`.
+ * its swaps on interned keys and checking its accounting invariants; if
+ * verification ever fails, a trivially-valid placement plan is returned with
+ * `exact: false, abortReason: "verification"`.
  */
 export function planSwaps(
   current: Cell[],
@@ -120,6 +199,17 @@ export function planSwaps(
       `planSwaps: current/target arrays must have at least ${size} cells (got ${current.length}/${target.length})`,
     );
   }
+  const timeBudgetMs = validateBudget(
+    "timeBudgetMs",
+    options.timeBudgetMs,
+    SOLVER_LIMITS.DEFAULT_TIME_BUDGET_MS,
+  );
+  const exactBudget = validateBudget(
+    "exactBudget",
+    options.exactBudget,
+    SOLVER_LIMITS.DEFAULT_EXACT_BUDGET,
+  );
+
   const n = size;
   const curKeys: string[] = new Array(n);
   const tgtKeys: string[] = new Array(n);
@@ -162,6 +252,7 @@ export function planSwaps(
       cycleCount: 0,
       cycleSizes: [],
       exact: true,
+      abortReason: "exact",
     };
   }
 
@@ -231,11 +322,17 @@ export function planSwaps(
   const totalEdges = initCounts.reduce((a, b) => a + b, 0);
 
   const sortCycles = (): void => {
-    cyclesOut.sort(
+    const keyed = cyclesOut.map((c) => ({
+      cycle: c,
+      minPos: Math.min(...c.positions),
+    }));
+    keyed.sort(
       (a, b) =>
-        a.positions.length - b.positions.length ||
-        Math.min(...a.positions) - Math.min(...b.positions),
+        a.cycle.positions.length - b.cycle.positions.length ||
+        a.minPos - b.minPos,
     );
+    cyclesOut.length = 0;
+    for (const k of keyed) cyclesOut.push(k.cycle);
   };
 
   let result: PlanResult;
@@ -245,13 +342,14 @@ export function planSwaps(
     const outAdj: number[][] = Array.from({ length: V }, () => []);
     for (let t = 0; t < T; t++) outAdj[eu[t]].push(t);
 
-    const timeBudgetMs = options.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS;
-    const exactBudget = options.exactBudget ?? DEFAULT_EXACT_BUDGET;
-    const deadline = performance.now() + Math.max(0, timeBudgetMs);
-    const maxStates = Math.max(1, Math.floor(exactBudget));
+    const deadline = performance.now() + timeBudgetMs;
+    const maxStates = Math.min(
+      Math.floor(exactBudget),
+      SOLVER_LIMITS.MAX_EXACT_STATES,
+    );
 
-    let typeCycles: number[][] | null = null;
-    let exact = true;
+    let typeCycles: number[][] | null;
+    let abortReason: AbortReason = "exact";
     try {
       const ctx = buildContext(V, T, eu, ev, outAdj, deadline, maxStates);
       const counts = Uint8Array.from(initCounts);
@@ -260,7 +358,7 @@ export function planSwaps(
       typeCycles = reconstruct(ctx, counts, totalEdges);
     } catch (e) {
       if (!(e instanceof SearchAborted)) throw e;
-      exact = false;
+      abortReason = e.reason;
       try {
         typeCycles = heuristicPack(
           V,
@@ -270,11 +368,12 @@ export function planSwaps(
           outAdj,
           Uint8Array.from(initCounts),
           totalEdges,
-          deadline,
+          performance.now() + SOLVER_LIMITS.HEURISTIC_SAFETY_VALVE_MS,
         );
       } catch (e2) {
         if (!(e2 instanceof SearchAborted)) throw e2;
         typeCycles = null;
+        abortReason = "heuristic";
       }
     }
 
@@ -284,8 +383,7 @@ export function planSwaps(
           const positions: number[] = [];
           for (const t of cyc) {
             const p = bucketOfType[t].pop();
-            if (p === undefined)
-              throw new SearchAborted("Swap solver bucket underflow");
+            if (p === undefined) throw new SearchAborted("invalid-graph");
             positions.push(p);
           }
           cyclesOut.push({ positions });
@@ -294,25 +392,42 @@ export function planSwaps(
         if (!(e instanceof SearchAborted)) throw e;
         cyclesOut.length = 0;
         typeCycles = null;
+        abortReason = "heuristic";
       }
     }
 
     if (typeCycles !== null) {
       sortCycles();
-      result = finish(true, matched, mismatched, cyclesOut, exact);
+      result = finish(matched, mismatched, cyclesOut, abortReason);
     } else {
-      result = placementPlan(curKeys, tgtKeys, n, matched, mismatched);
+      result = placementPlan(
+        curKeys,
+        tgtKeys,
+        n,
+        matched,
+        mismatched,
+        abortReason,
+      );
     }
   } else {
     sortCycles();
-    result = finish(true, matched, mismatched, cyclesOut, true);
+    result = finish(matched, mismatched, cyclesOut, "exact");
   }
 
-  // Cheap O(n) post-condition: simulate the plan on interned keys and compare
-  // to the target. Never return an invalid plan, even if an upstream packing
-  // step produced a subtly wrong decomposition.
-  if (!verifyPlan(curKeys, tgtKeys, n, result.swaps)) {
-    result = placementPlan(curKeys, tgtKeys, n, matched, mismatched);
+  // Cheap O(n) post-condition: verify swap indices, cycle accounting, and
+  // simulate the plan on interned keys. Never return an invalid plan.
+  if (!verifyPlan(curKeys, tgtKeys, n, result)) {
+    result = placementPlan(
+      curKeys,
+      tgtKeys,
+      n,
+      matched,
+      mismatched,
+      "verification",
+    );
+    if (!verifyPlan(curKeys, tgtKeys, n, result)) {
+      throw new Error("Swap solver: placement fallback failed verification");
+    }
   }
   return result;
 }
@@ -337,7 +452,7 @@ function buildContext(
   maxStates: number,
 ): SearchContext {
   // All-pairs shortest path distances (BFS from each vertex).
-  const dist = new Int32Array(V * V).fill(0x3fffffff);
+  const dist = new Int32Array(V * V).fill(SOLVER_LIMITS.BFS_UNREACHABLE);
   const queue = new Int32Array(V);
   for (let s = 0; s < V; s++) {
     dist[s * V + s] = 0;
@@ -361,12 +476,16 @@ function buildContext(
   let M = 1;
   for (let t = 0; t < T; t++) {
     const d = dist[ev[t] * V + eu[t]];
-    const L = d >= 0x3fffffff ? 3 : 1 + d; // unreachable cannot occur for balanced graphs
+    // In a balanced directed multigraph every edge lies on a cycle; an
+    // unreachable distance means a corrupted graph, never guess L = 3.
+    if (d >= SOLVER_LIMITS.BFS_UNREACHABLE)
+      throw new SearchAborted("invalid-graph");
+    const L = 1 + d;
     lens[t] = L;
     const next = lcm(M, L);
-    // Keep integer duals exact in Float64; above 2^40 abort the exact path
-    // (internal sentinel caught by planSwaps -> heuristic with exact:false).
-    if (next >= 2 ** 40) throw new DualOverflow();
+    // Keep integer duals exact in Float64; above the LCM ceiling abort the
+    // exact path (internal sentinel caught by planSwaps -> heuristic).
+    if (next >= SOLVER_LIMITS.DUAL_LCM_LIMIT) throw new DualOverflow();
     M = next;
   }
   const weight = new Float64Array(T);
@@ -403,22 +522,20 @@ function lcm(a: number, b: number): number {
 
 function packCounts(counts: Uint8Array, buf: Uint16Array): string {
   // One UTF-16 code unit per active edge type: (typeIndex << 6) | count.
-  // The n <= MAX_SIZE (50) entry guard in planSwaps keeps counts <= 50 < 64
-  // and typeIndex < T <= 2 * n <= 100, so (100 << 6) | 50 = 6450 < 65536.
+  // PACK_INVARIANT_HOLDS guarantees counts <= 50 < 64 and
+  // typeIndex < T <= 2 * MAX_SIZE <= 100 < 1024.
+  const shift = SOLVER_LIMITS.COUNT_PACK_BITS;
   let len = 0;
   for (let t = 0; t < counts.length; t++) {
     const c = counts[t];
-    if (c) buf[len++] = (t << 6) | c;
+    if (c) buf[len++] = (t << shift) | c;
   }
-  return String.fromCharCode.apply(
-    null,
-    buf.subarray(0, len) as unknown as number[],
-  );
+  return String.fromCharCode(...buf.subarray(0, len));
 }
 
-function activeOutDegrees(ctx: SearchContext, counts: Uint8Array): Uint8Array {
-  const deg = new Uint8Array(ctx.V);
-  for (let t = 0; t < ctx.T; t++) if (counts[t] > 0) deg[ctx.eu[t]]++;
+function activeOutDegrees(g: Graph, counts: Uint8Array): Uint8Array {
+  const deg = new Uint8Array(g.V);
+  for (let t = 0; t < g.T; t++) if (counts[t] > 0) deg[g.eu[t]]++;
   return deg;
 }
 
@@ -439,14 +556,14 @@ function cycleWeight(ctx: SearchContext, cyc: number[]): number {
 
 /**
  * Enumerates simple directed cycles (as edge type index lists) that start with
- * edge type `e0`. Returns null if the enumeration cap is hit.
+ * edge type `e0`. Throws `SearchAborted` on the enumeration or deadline cap.
  */
 function enumerateCycles(
   ctx: SearchContext,
   e0: number,
   counts: Uint8Array,
   limit: number,
-): number[][] | null {
+): number[][] {
   const { V, eu, ev, outAdj, deadline } = ctx;
   const start = eu[e0];
   const visited = new Uint8Array(V);
@@ -455,48 +572,46 @@ function enumerateCycles(
   visited[second] = 1;
   const path: number[] = [e0];
   const candidates: number[][] = [];
-  let truncated = false;
   let checks = 0;
 
-  const dfs = (cur: number): void => {
-    if (truncated) return;
-    if ((++checks & 1023) === 0 && performance.now() > deadline) {
-      truncated = true;
-      return;
+  const pollDeadline = (): void => {
+    if (
+      (++checks & SOLVER_LIMITS.DEADLINE_POLL_MASK) === 0 &&
+      performance.now() > deadline
+    ) {
+      throw new SearchAborted("time-budget");
     }
+  };
+  const dfs = (cur: number): void => {
+    pollDeadline();
     for (const t of outAdj[cur]) {
       if (counts[t] <= 0) continue;
       const nx = ev[t];
       if (nx === start) {
         candidates.push(path.concat(t));
-        if (
-          candidates.length >= limit ||
-          ((++checks & 1023) === 0 && performance.now() > deadline)
-        ) {
-          truncated = true;
-          return;
-        }
+        if (candidates.length >= limit) throw new SearchAborted("enumeration");
+        pollDeadline();
       } else if (!visited[nx]) {
         visited[nx] = 1;
         path.push(t);
         dfs(nx);
         path.pop();
         visited[nx] = 0;
-        if (truncated) return;
       }
     }
   };
   dfs(second);
-  return truncated ? null : candidates;
+  if (candidates.length === 0) throw new SearchAborted("enumeration");
+  return candidates;
 }
 
 /** Shortest simple cycle through edge type e0 in the active subgraph (BFS). */
 function shortestCycleThrough(
-  ctx: SearchContext,
+  g: Graph,
   e0: number,
   counts: Uint8Array,
 ): number[] | null {
-  const { V, eu, ev, outAdj } = ctx;
+  const { V, eu, ev, outAdj } = g;
   const start = eu[e0];
   const second = ev[e0];
   const prevEdge = new Int32Array(V).fill(-1);
@@ -567,13 +682,9 @@ function selectEdge(
   return best;
 }
 
-function degreeScore(
-  ctx: SearchContext,
-  deg: Uint8Array,
-  cyc: number[],
-): number {
+function degreeScore(g: Graph, deg: Uint8Array, cyc: number[]): number {
   let score = 0;
-  for (const t of cyc) score += deg[ctx.eu[t]] + deg[ctx.ev[t]];
+  for (const t of cyc) score += deg[g.eu[t]] + deg[g.ev[t]];
   return score;
 }
 
@@ -616,11 +727,11 @@ function undoCycle(counts: Uint8Array, cyc: number[], times: number): void {
   for (let k = 0; k < times; k++) for (const t of cyc) counts[t]++;
 }
 
+/** Deterministic state cap is primary; wall clock is only a safety valve. */
 function checkBudget(ctx: SearchContext): void {
   ctx.states++;
-  if (ctx.states > ctx.maxStates || performance.now() > ctx.deadline) {
-    throw new SearchAborted();
-  }
+  if (ctx.states > ctx.maxStates) throw new SearchAborted("state-budget");
+  if (performance.now() > ctx.deadline) throw new SearchAborted("time-budget");
 }
 
 function solveExact(
@@ -637,14 +748,18 @@ function solveExact(
 
   const ub = Math.floor(totalSum / ctx.M);
   if (ub <= 0) {
-    ctx.memo.set(key, { value: 0, choice: [] });
+    ctx.memo.set(key, { value: 0, cycle: null, times: 0, childKey: null });
     return 0;
   }
 
   const deg = activeOutDegrees(ctx, counts);
   const e0 = selectEdge(ctx, counts, deg);
-  const cands = enumerateCycles(ctx, e0, counts, MAX_CANDIDATES_PER_STATE);
-  if (cands === null || cands.length === 0) throw new SearchAborted();
+  const cands = enumerateCycles(
+    ctx,
+    e0,
+    counts,
+    SOLVER_LIMITS.MAX_CANDIDATES_PER_STATE,
+  );
 
   // Unit propagation: if only one cycle passes through e0, all copies of e0
   // must be covered by that cycle.
@@ -654,6 +769,7 @@ function solveExact(
     for (const t of cyc) if (counts[t] < times) times = counts[t];
     const w = times * cycleWeight(ctx, cyc);
     applyCycle(counts, cyc, times);
+    const childKey = packCounts(counts, ctx.keyBuf);
     const sub = solveExact(
       ctx,
       counts,
@@ -661,15 +777,15 @@ function solveExact(
       totalSum - w,
     );
     undoCycle(counts, cyc, times);
-    const choice: number[][] = [];
-    for (let k = 0; k < times; k++) choice.push(cyc);
-    ctx.memo.set(key, { value: sub + times, choice });
-    return sub + times;
+    const value = sub + times;
+    ctx.memo.set(key, { value, cycle: cyc, times, childKey });
+    return value;
   }
 
   const ordered = orderedCandidates(ctx, deg, totalSum, cands);
   let best = -1;
-  let bestChoice: number[][] = [];
+  let bestCycle: number[] | null = null;
+  let bestChildKey: string | null = null;
   for (const c of ordered) {
     if (c.bound <= best) break;
     applyCycle(counts, c.cyc, 1);
@@ -680,19 +796,25 @@ function solveExact(
       total - c.cyc.length,
       totalSum - c.weight,
     );
-    const subChoice = ctx.memo.get(subKey)?.choice ?? [];
     undoCycle(counts, c.cyc, 1);
     const val = 1 + sub;
     if (val > best) {
       best = val;
-      bestChoice = [c.cyc, ...subChoice];
+      bestCycle = c.cyc;
+      bestChildKey = subKey;
     }
     if (best >= ub) break;
   }
-  ctx.memo.set(key, { value: best, choice: bestChoice });
+  ctx.memo.set(key, {
+    value: best,
+    cycle: bestCycle,
+    times: 1,
+    childKey: bestChildKey,
+  });
   return best;
 }
 
+/** Follows the slim memo chain (value, cycle, childKey) to rebuild cycles. */
 function reconstruct(
   ctx: SearchContext,
   counts: Uint8Array,
@@ -700,15 +822,15 @@ function reconstruct(
 ): number[][] {
   const out: number[][] = [];
   let rem = total;
+  let key = packCounts(counts, ctx.keyBuf);
   while (rem > 0) {
-    const entry = ctx.memo.get(packCounts(counts, ctx.keyBuf));
-    if (!entry || !entry.choice.length)
-      throw new SearchAborted("Swap solver reconstruction failed");
-    for (const cyc of entry.choice) {
-      applyCycle(counts, cyc, 1);
-      rem -= cyc.length;
-      out.push(cyc);
-    }
+    const entry = ctx.memo.get(key);
+    if (!entry?.cycle || entry.times <= 0 || entry.childKey === null)
+      throw new SearchAborted("heuristic");
+    applyCycle(counts, entry.cycle, entry.times);
+    rem -= entry.times * entry.cycle.length;
+    for (let k = 0; k < entry.times; k++) out.push(entry.cycle);
+    key = entry.childKey;
   }
   return out;
 }
@@ -717,7 +839,8 @@ function reconstruct(
  * Valid fallback when the exact search hits its budget: greedy shortest-cycle
  * peeling followed by a bounded 2-opt style local improvement that replaces
  * pairs of cycles by a locally optimal re-packing whenever that yields more
- * cycles.
+ * cycles. Each 2-opt candidate builds a context over only the local subgraph
+ * of the two cycles, not the global graph.
  */
 function heuristicPack(
   V: number,
@@ -729,34 +852,26 @@ function heuristicPack(
   total: number,
   deadline: number,
 ): number[][] {
-  const dummy: SearchContext = {
-    V,
-    T,
-    eu,
-    ev,
-    outAdj,
-    weight: new Float64Array(T),
-    M: 1,
-    deadline,
-    maxStates: 0,
-    states: 0,
-    memo: new Map(),
-    keyBuf: new Uint16Array(T),
-  };
+  const graph: Graph = { V, T, eu, ev, outAdj };
   const cycles: number[][] = [];
   let rem = total;
+  let peelStates = 0;
   while (rem > 0) {
+    if (++peelStates > total || performance.now() > deadline)
+      throw new SearchAborted(
+        peelStates > total ? "state-budget" : "time-budget",
+      );
     // Greedy shortest-cycle peeling: pick the shortest cycle over all active
     // edge types (ties broken by highest degree of involved types).
-    const deg = activeOutDegrees(dummy, counts);
+    const deg = activeOutDegrees(graph, counts);
     let bestCyc: number[] | null = null;
     let bestLen = Infinity;
     let bestDeg = -1;
     for (let t = 0; t < T; t++) {
       if (counts[t] <= 0) continue;
-      const cyc = shortestCycleThrough(dummy, t, counts);
+      const cyc = shortestCycleThrough(graph, t, counts);
       if (!cyc) continue;
-      const d = degreeScore(dummy, deg, cyc);
+      const d = degreeScore(graph, deg, cyc);
       if (cyc.length < bestLen || (cyc.length === bestLen && d > bestDeg)) {
         bestCyc = cyc;
         bestLen = cyc.length;
@@ -769,39 +884,78 @@ function heuristicPack(
     cycles.push(bestCyc);
   }
   // Completeness assertion: the balanced mismatch graph must be fully covered.
-  if (rem !== 0) throw new SearchAborted("heuristic greedy pack incomplete");
+  if (rem !== 0) throw new SearchAborted("invalid-graph");
 
-  // Bounded 2-opt: try re-packing the edge union of every pair of cycles.
-  const localDeadline = Math.min(deadline, performance.now() + 15);
-  const MAX_PAIRS = 1500;
+  // Bounded 2-opt: try re-packing the edge union of every pair of cycles on
+  // its own small subgraph.
+  const localDeadline = deadline;
+  const localOfType = new Int32Array(T);
+  const localOfVertex = new Int32Array(V);
   let pairs = 0;
   for (
     let pass = 0;
-    pass < 3 && pairs < MAX_PAIRS && performance.now() < localDeadline;
+    pass < SOLVER_LIMITS.TWO_OPT_MAX_PASSES &&
+    pairs < SOLVER_LIMITS.TWO_OPT_MAX_PAIRS &&
+    performance.now() < localDeadline;
     pass++
   ) {
     let improved = false;
     for (
       let i = 0;
       i < cycles.length &&
-      pairs < MAX_PAIRS &&
+      pairs < SOLVER_LIMITS.TWO_OPT_MAX_PAIRS &&
       performance.now() < localDeadline;
       i++
     ) {
       for (
         let j = i + 1;
         j < cycles.length &&
-        pairs < MAX_PAIRS &&
+        pairs < SOLVER_LIMITS.TWO_OPT_MAX_PAIRS &&
         performance.now() < localDeadline;
         j++
       ) {
         pairs++;
-        const localCounts = new Uint8Array(T);
-        for (const t of cycles[i]) localCounts[t]++;
-        for (const t of cycles[j]) localCounts[t]++;
+        localOfType.fill(-1);
+        localOfVertex.fill(-1);
+        const localEu: number[] = [];
+        const localEv: number[] = [];
+        const globalType: number[] = [];
+        const localCountList: number[] = [];
+        let localV = 0;
+        const addType = (t: number): void => {
+          if (localOfType[t] !== -1) return;
+          const u = eu[t];
+          const v = ev[t];
+          if (localOfVertex[u] === -1) localOfVertex[u] = localV++;
+          if (localOfVertex[v] === -1) localOfVertex[v] = localV++;
+          localOfType[t] = localEu.length;
+          localEu.push(localOfVertex[u]);
+          localEv.push(localOfVertex[v]);
+          globalType.push(t);
+          localCountList.push(0);
+        };
+        for (const t of cycles[i]) addType(t);
+        for (const t of cycles[j]) addType(t);
+        const localCounts = Uint8Array.from(localCountList);
+        for (const t of cycles[i]) localCounts[localOfType[t]]++;
+        for (const t of cycles[j]) localCounts[localOfType[t]]++;
+        const localT = localEu.length;
         const localTotal = cycles[i].length + cycles[j].length;
-        const localCtx = buildContext(V, T, eu, ev, outAdj, localDeadline, 600);
+        const localOutAdj: number[][] = Array.from(
+          { length: localV },
+          () => [],
+        );
+        for (let lt = 0; lt < localT; lt++) localOutAdj[localEu[lt]].push(lt);
         try {
+          const localCtx = buildContext(
+            localV,
+            localT,
+            Int32Array.from(localEu),
+            Int32Array.from(localEv),
+            localOutAdj,
+            localDeadline,
+            SOLVER_LIMITS.TWO_OPT_LOCAL_STATES,
+          );
           solveExact(
             localCtx,
             localCounts,
@@ -810,13 +964,17 @@ function heuristicPack(
           );
           const better = reconstruct(localCtx, localCounts, localTotal);
           if (better.length > 2) {
-            cycles[i] = better[0];
-            cycles[j] = better[1];
-            for (let k = 2; k < better.length; k++) cycles.push(better[k]);
+            const toGlobal = (cyc: number[]): number[] =>
+              cyc.map((lt) => globalType[lt]);
+            cycles[i] = toGlobal(better[0]);
+            cycles[j] = toGlobal(better[1]);
+            for (let k = 2; k < better.length; k++)
+              cycles.push(toGlobal(better[k]));
             improved = true;
             break;
           }
-        } catch {
+        } catch (e) {
+          if (!(e instanceof SearchAborted)) throw e;
           // Local improvement is optional; keep the current pair on abort.
         }
       }
@@ -828,11 +986,10 @@ function heuristicPack(
 }
 
 function finish(
-  feasible: boolean,
   matched: number,
   mismatched: number,
   cycles: { positions: number[] }[],
-  exact: boolean,
+  abortReason: AbortReason,
 ): PlanResult {
   const swaps: SwapStep[] = [];
   const cycleSizes: number[] = [];
@@ -846,27 +1003,54 @@ function finish(
     }
   }
   return {
-    feasible,
+    feasible: true,
     diff: { missing: [], extra: [] },
     swaps,
     mismatched,
     matched,
     cycleCount: cycles.length,
     cycleSizes,
-    exact,
+    exact: abortReason === "exact",
+    abortReason,
   };
 }
 
 /**
- * Interns keys to integer IDs and checks that applying `swaps` turns
- * `curKeys[0..n)` into `tgtKeys[0..n)`. O(n + swaps.length).
+ * Interns keys to integer IDs and checks swap indices, cycle accounting, and
+ * that applying `swaps` turns `curKeys[0..n)` into `tgtKeys[0..n)`.
+ * O(n + swaps.length).
  */
-function verifyPlan(
+/** Exported for invariant testing; callers normally use planSwaps. */
+export function verifyPlan(
   curKeys: string[],
   tgtKeys: string[],
   n: number,
-  swaps: SwapStep[],
+  result: PlanResult,
 ): boolean {
+  const { swaps, cycleCount, cycleSizes, matched, mismatched, diff } = result;
+  if (
+    !Number.isInteger(matched) ||
+    !Number.isInteger(mismatched) ||
+    !Number.isInteger(cycleCount) ||
+    matched < 0 ||
+    mismatched < 0 ||
+    cycleCount < 0 ||
+    matched + mismatched !== n ||
+    diff.missing.length !== 0 ||
+    diff.extra.length !== 0 ||
+    cycleSizes.length !== cycleCount ||
+    swaps.length !== mismatched - cycleCount ||
+    result.exact !== (result.abortReason === "exact")
+  ) {
+    return false;
+  }
+  let totalCycleSize = 0;
+  for (const size of cycleSizes) {
+    if (!Number.isInteger(size) || size < 2) return false;
+    totalCycleSize += size;
+  }
+  if (totalCycleSize !== mismatched) return false;
+
   const ids = new Map<string, number>();
   let next = 0;
   const id = (key: string): number => {
@@ -884,7 +1068,16 @@ function verifyPlan(
     tgt[i] = id(tgtKeys[i]);
   }
   for (const { a, b } of swaps) {
-    if (a < 0 || a >= n || b < 0 || b >= n) return false;
+    if (
+      !Number.isInteger(a) ||
+      !Number.isInteger(b) ||
+      a < 0 ||
+      a >= n ||
+      b < 0 ||
+      b >= n
+    ) {
+      return false;
+    }
     const tmp = cur[a];
     cur[a] = cur[b];
     cur[b] = tmp;
@@ -911,6 +1104,7 @@ function placementPlan(
   n: number,
   matched: number,
   mismatched: number,
+  abortReason: AbortReason,
 ): PlanResult {
   const cur = curKeys.slice(0, n);
   const swaps: SwapStep[] = [];
@@ -918,7 +1112,7 @@ function placementPlan(
     if (cur[i] === tgtKeys[i]) continue;
     let j = i + 1;
     while (j < n && !(cur[j] === tgtKeys[i] && cur[j] !== tgtKeys[j])) j++;
-    if (j >= n) break; // unreachable for equal multisets
+    if (j >= n) throw new Error("Swap solver: placement invariant violated");
     const tmp = cur[i];
     cur[i] = cur[j];
     cur[j] = tmp;
@@ -965,6 +1159,7 @@ function placementPlan(
     cycleCount: mismatched - swaps.length,
     cycleSizes,
     exact: false,
+    abortReason,
   };
 }
 
@@ -974,7 +1169,7 @@ export function applySwaps(
   swaps: SwapStep[],
   upTo = swaps.length,
 ): Cell[] {
-  const out = cells.map(cloneCell);
+  const out = cells.slice();
   const n = Math.min(upTo, swaps.length);
   for (let i = 0; i < n; i++) {
     const { a, b } = swaps[i];
@@ -987,8 +1182,8 @@ export function applySwaps(
 
 /** State of the hive after each swap: states[k] = current after k swaps. */
 export function simulateStates(cells: Cell[], swaps: SwapStep[]): Cell[][] {
-  const states: Cell[][] = [cells.map(cloneCell)];
-  let cur = cells.map(cloneCell);
+  const states: Cell[][] = [cells.slice()];
+  let cur = cells.slice();
   for (const { a, b } of swaps) {
     const next = cur.slice();
     const tmp = next[a];
