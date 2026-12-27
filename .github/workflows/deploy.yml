@@ -50,6 +50,9 @@ jobs:
         run: bun test --coverage
 
       - name: Build
+        env:
+          VITE_HIVESWAP_SUPABASE_URL: ${{ vars.HIVESWAP_SUPABASE_URL }}
+          VITE_HIVESWAP_SUPABASE_ANON_KEY: ${{ vars.HIVESWAP_SUPABASE_ANON_KEY }}
         run: bun run build
 
       - name: Check bundle size budget
