@@ -33,8 +33,8 @@
 
 ### Требования
 
-- **Nix devshell:** `nix develop` — `flake.nix` собирает закреплённый **Bun 1.5.0** (`bun150`) и предоставляет Python 3 с Pillow для генераторов ассетов.
-- **Либо Bun 1.5.0**, установленный напрямую (`packageManager: bun@1.5.0` в `package.json`). Python 3 + Pillow нужен только для перегенерации шаблонов.
+- **Bun 1.5.0** — установите с [bun.sh](https://bun.sh) или из [релиза oven-sh/bun v1.5.0](https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0). Версия закреплена через `packageManager: bun@1.5.0` в `package.json` (и `bun.lock`); в CI используется `bun ci --frozen-lockfile`.
+- **Python 3** нужен только для скриптов генерации ассетов и фикстур (см. ниже).
 
 ### Команды
 
@@ -55,9 +55,17 @@
 
 `bun scripts/metrics.ts --compare metrics/baseline.json` измеряет текущее дерево и выводит разницу с базой (размер бандла raw/gzip, время сборки, покрытие, p95/max солвера, файлы длиннее 500 строк, число шаблонов распознавателя), не перезаписывая базу. Флаг `--out <path>` дополнительно сохраняет текущий снимок; запуск `bun scripts/metrics.ts` без `--compare` записывает `metrics/baseline.json`.
 
-### Перегенерация шаблонов
+### Python-генераторы
 
-`python3 scripts/gen_templates.py` пересоздаёт `src/data/templates.json` (56 шаблонов на все 46 пчёл) и `src/data/templates.NOTICE.txt`. Нужны Python 3 + Pillow — есть в `nix develop`, либо создайте venv: `python3 -m venv .venv && .venv/bin/pip install Pillow`, затем запустите `.venv/bin/python scripts/gen_templates.py`. Новый арт не скачивается: 24 настоящих кропа Hive View 32×32 сохранены без изменений, а 32 шаблона синтезированы из силуэтов лиц на измеренных цветах боксов.
+Для генераторов шаблонов и фикстур нужен `python3` с **Pillow** (`pip install Pillow` или в venv: `python3 -m venv .venv && .venv/bin/pip install Pillow`):
+
+| Команда | Назначение |
+| --- | --- |
+| `python3 scripts/gen_templates.py` | Пересоздаёт `src/data/templates.json` (56 шаблонов на все 46 пчёл) и `src/data/templates.NOTICE.txt`. Новый арт не скачивается: 24 настоящих кропа Hive View 32×32 сохранены без изменений, а 32 шаблона синтезированы из силуэтов лиц на измеренных цветах боксов. |
+| `python3 scripts/gen_recognize_fixtures.py` | Генерирует фикстуры распознавателя из размеченного корпуса. |
+| `python3 scripts/bench_recognize_fixtures.py` | Генерирует бенчмарк-фикстуру из `docs/import-review-en.jpg`. |
+
+`python3 scripts/extract_game_data.py` (извлечение данных игры) использует **только стандартную библиотеку** — `pip install` не требуется.
 
 ## Архитектура
 

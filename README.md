@@ -33,8 +33,8 @@ Russian UI screenshots of the planner, combos catalog and Explore are in [`docs/
 
 ### Prerequisites
 
-- **Nix devshell:** `nix develop` — `flake.nix` builds a pinned **Bun 1.5.0** (`bun150` derivation) and also provides Python 3 with Pillow for asset generators.
-- **Or Bun 1.5.0** installed directly (`packageManager: bun@1.5.0` in `package.json`). Python 3 + Pillow is only needed for template regeneration.
+- **Bun 1.5.0** — install from [bun.sh](https://bun.sh) or the [oven-sh/bun v1.5.0 release](https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0). The version is pinned with `packageManager: bun@1.5.0` in `package.json` (and `bun.lock`); CI uses `bun ci --frozen-lockfile`.
+- **Python 3** is only needed for the asset and fixture generator scripts described below.
 
 ### Commands
 
@@ -55,9 +55,17 @@ Russian UI screenshots of the planner, combos catalog and Explore are in [`docs/
 
 `bun scripts/metrics.ts --compare metrics/baseline.json` measures the current tree and prints before/after deltas (bundle raw/gzip size, build time, coverage, solver p95/max, files over 500 LOC, recognizer templates) without overwriting the baseline. Add `--out <path>` to also save the current snapshot; running `bun scripts/metrics.ts` without `--compare` writes `metrics/baseline.json`.
 
-### Template regeneration
+### Python generators
 
-`python3 scripts/gen_templates.py` regenerates `src/data/templates.json` (56 templates covering all 46 bees) and `src/data/templates.NOTICE.txt`. It requires Python 3 + Pillow — included in `nix develop`, or set up a venv: `python3 -m venv .venv && .venv/bin/pip install Pillow`, then run `.venv/bin/python scripts/gen_templates.py`. No new art is downloaded: 24 real 32×32 Hive View crops are kept verbatim and 32 templates are synthesized from face silhouettes on measured box colors.
+Use `python3` with **Pillow** (`pip install Pillow`, or in a venv: `python3 -m venv .venv && .venv/bin/pip install Pillow`) for the template and fixture generators:
+
+| Command | Purpose |
+| --- | --- |
+| `python3 scripts/gen_templates.py` | Regenerates `src/data/templates.json` (56 templates covering all 46 bees) and `src/data/templates.NOTICE.txt`. No new art is downloaded: 24 real 32×32 Hive View crops are kept verbatim and 32 templates are synthesized from face silhouettes on measured box colors. |
+| `python3 scripts/gen_recognize_fixtures.py` | Generates recognition fixtures from the labeled corpus. |
+| `python3 scripts/bench_recognize_fixtures.py` | Generates the benchmark fixture from `docs/import-review-en.jpg`. |
+
+`python3 scripts/extract_game_data.py` (game data extraction) is **stdlib-only** — no `pip install` needed.
 
 ## Architecture
 
