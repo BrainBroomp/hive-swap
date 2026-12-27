@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { cellBackground, mutationDotLabel } from '../lib/beeVisual';
-  import BeeTile from './BeeTile.svelte';
   import type { ActiveCombo } from '../lib/combos';
   import { COLS, cellCenter, colRow, rowsForSize } from '../lib/hive';
   import type { Cell } from '../lib/hive';
-  import { beeLabel, beeName, i18n, mutationName, slotPosition, t, type Lang } from '../lib/i18n.svelte';
+  import { t } from '../lib/i18n.svelte';
+  import BoardCell from './BoardCell.svelte';
   import type { SwapHint } from '../lib/uiTypes';
 
   const BASE_CELL_W = 124;
@@ -166,48 +165,6 @@
     };
   });
 
-  function cellState(idx: number) {
-    const cell = cells[idx] ?? null;
-    const combo = comboByCell.get(idx);
-    const isSelected = selected === idx;
-    const isHl = hl.has(idx);
-    const isEmpty = !cell;
-    const hintRole: 'a' | 'b' | null = hint && hint.a === idx ? 'a' : hint && hint.b === idx ? 'b' : null;
-    return {
-      idx,
-      pos: cellTopLeft(idx, rows),
-      cell,
-      combo,
-      isSelected,
-      isHl,
-      isEmpty,
-      hintRole,
-      dimNonHint: !!hint && !hintRole && !isSelected && !isHl,
-      comboDim: emphasizeCombo != null && combo?.code !== emphasizeCombo,
-    };
-  }
-
-  function cellAria(idx: number, cell: Cell, combo: ActiveCombo | undefined, lang: Lang): string {
-    const parts = [t('hive.slotLabel', { n: idx + 1 }), slotPosition(idx, lang)];
-    if (cell) {
-      parts.push(beeLabel(cell.bee, lang));
-      if (cell.gifted) parts.push(t('hive.giftedBee'));
-      if (cell.mutation) parts.push(`${t('label.mutation')}: ${mutationName(cell.mutation, lang)}`);
-      if (combo) parts.push(t('board.ariaCombo', { name: combo.combo.name }));
-    } else {
-      parts.push(t('label.empty'));
-    }
-    if (hint && (hint.a === idx || hint.b === idx)) {
-      parts.push(hint.a === idx ? t('board.ariaSlotA') : t('board.ariaSlotB'));
-    }
-    return parts.join(', ');
-  }
-
-  function cellTitle(idx: number, cell: Cell): string {
-    if (!cell) return t('board.emptySlotTitle', { slot: t('hive.slotLabel', { n: idx + 1 }) });
-    return t('board.title', { slot: t('hive.slotLabel', { n: idx + 1 }), position: slotPosition(idx, i18n.lang), name: beeName(cell.bee, i18n.lang), id: cell.bee, gifted: cell.gifted ? ' · ' + t('board.titleGifted') : '', mutation: cell.mutation ? ' · ' + t('board.titleMutation', { name: mutationName(cell.mutation, i18n.lang) }) : '' });
-  }
-
   function moveFocus(next: number, e: KeyboardEvent) {
     e.preventDefault();
     const clamped = Math.max(0, Math.min(size - 1, next));
@@ -272,136 +229,58 @@
     onkeydown={onGridKeydown}
     ondragend={() => { dragOver = null; }}
   >
-    {#snippet cellInner(s: ReturnType<typeof cellState>)}
-      <span
-        aria-hidden="true"
-        class="hex-clip absolute {s.combo && !s.hintRole ? 'inset-[3px]' : 'inset-[2px]'} {s.cell?.gifted && s.combo && !s.hintRole ? 'bg-gold' : s.isEmpty ? 'bg-bg-2' : 'bg-panel-3'}"
-      ></span>
-      <span
-        class="hex-clip absolute flex items-center justify-center overflow-hidden transition-[filter] duration-[120ms]
-          {s.hintRole || s.isSelected || s.isHl ? 'inset-[3px]' : s.combo ? 'inset-[5px]' : 'inset-[2px]'}
-          group-focus-visible:[box-shadow:inset_0_0_0_2px_var(--color-gold)]
-          {s.isEmpty ? 'bg-panel-2' : '[filter:saturate(0.62)_brightness(0.74)]'}"
-        style:background={s.isEmpty ? undefined : cellBackground(s.cell!.bee)}
-      >
-        {#if s.combo}
-          <span
-            aria-hidden="true"
-            class="pointer-events-none absolute inset-0 z-[2]"
-            style="background:{s.combo.color};opacity:0.12"
-          ></span>
-        {/if}
-        {#if showNumbers && !preview}
-          <span
-            class="pointer-events-none absolute left-[15%] top-[12%] z-[3] font-mono text-[10px] leading-none text-white/60 tabular-nums"
-          >
-            {s.idx + 1}
-          </span>
-        {/if}
-        {#if s.cell}
-          <BeeTile
-            bee={s.cell.bee}
-            gifted={s.cell.gifted}
-            mutation={s.cell.mutation}
-            class="absolute inset-0 inline-flex items-center justify-center"
-            imgClass="pointer-events-none h-[76%] w-[70%] select-none object-contain"
-            mutationClass="pointer-events-none absolute bottom-[14%] left-[14%] z-[3] flex gap-[3px]"
-            dotClass="block size-[5px] rounded-full"
-            giftedClass="pointer-events-none absolute right-[12%] bottom-[10%] z-[5] text-[15px] leading-none text-gold [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]"
-            mutationTitle={s.cell.mutation ? (preview ? undefined : t('board.mutationDotAria', { name: mutationName(s.cell.mutation, i18n.lang), dot: mutationDotLabel(s.cell.mutation) })) : undefined}
-            hintRole={s.hintRole}
-            hintTitle={preview || !s.hintRole ? undefined : s.hintRole === 'a' ? t('board.hintA') : t('board.hintB')}
-          />
-        {:else if interactive && !preview}
-          <svg
-            class="pointer-events-none size-7 text-white/25 group-hover:text-gold-pale transition-colors duration-[120ms]"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        {/if}
-      </span>
-    {/snippet}
-
-    {#snippet renderCell(idx: number)}
-      {let s = $derived(cellState(idx));}
-      {#if preview}
-        <div
-          aria-hidden="true"
-          class="hex-clip group absolute transition-[opacity,background-color] duration-[120ms] {s.hintRole === 'a' ? 'bg-gold z-[11]' : s.hintRole === 'b' ? 'bg-text z-[11]' : s.combo ? '' : s.cell?.gifted ? 'bg-gold' : s.isSelected ? 'bg-text' : 'bg-line-2'}"
-          style:left="{s.pos.x}px"
-          style:top="{s.pos.y}px"
-          style:width="{BASE_CELL_W}px"
-          style:height="{BASE_CELL_H}px"
-          style:background={s.combo && !s.hintRole ? s.combo.color : undefined}
-        >
-          {@render cellInner(s)}
-        </div>
-      {:else}
-        <button
-          bind:this={cellEls[s.idx]}
-          type="button"
-          role="gridcell"
-          aria-rowindex={Math.floor(s.idx / COLS) + 1}
-          aria-colindex={(s.idx % COLS) + 1}
-          tabindex={interactive && activeFocusIdx === s.idx ? 0 : -1}
-          aria-disabled={!interactive || undefined}
-          aria-label={cellAria(s.idx, s.cell, s.combo, i18n.lang)}
-          title={cellTitle(s.idx, s.cell)}
-          draggable={interactive && !s.isEmpty}
-          class="hex-clip group absolute transition-[opacity,background-color] duration-[120ms] {s.hintRole === 'a' ? 'bg-gold z-[11]' : s.hintRole === 'b' ? 'bg-text z-[11]' : dragOver === s.idx ? 'bg-gold z-[8]' : s.combo ? '' : s.cell?.gifted ? 'bg-gold' : s.isSelected ? 'bg-text' : 'bg-line-2'} {interactive ? 'cursor-pointer' : 'cursor-default'}
-            focus-visible:outline-none focus-visible:z-[9]
-            {s.isHl ? 'z-[7]' : ''}
-            {s.isSelected ? 'z-[6]' : ''}
-            {(s.dimNonHint && dragOver !== s.idx) || s.comboDim ? 'opacity-45' : ''}"
-          style:left="{s.pos.x}px"
-          style:top="{s.pos.y}px"
-          style:width="{BASE_CELL_W}px"
-          style:height="{BASE_CELL_H}px"
-          style:background={s.combo && !s.hintRole && dragOver !== s.idx ? s.combo.color : undefined}
-          onclick={(e) => { if (interactive) onCellClick?.(s.idx, e); }}
-          oncontextmenu={(e) => { if (interactive) onCellContextMenu?.(s.idx, e); }}
-          onfocus={() => {
-            if (!interactive) return;
-            focusIdx = s.idx;
-            onCellFocus?.(s.idx);
-          }}
-          ondragstart={(e) => {
-            if (!interactive || s.isEmpty) { e.preventDefault(); return; }
-            onCellDragStart?.(s.idx, e);
-          }}
-          ondragover={(e) => {
-            if (!interactive) return;
-            e.preventDefault();
-            if (dragOver !== s.idx) dragOver = s.idx;
-          }}
-          ondragleave={() => { if (dragOver === s.idx) dragOver = null; }}
-          ondrop={(e) => {
-            if (!interactive) return;
-            e.preventDefault();
-            dragOver = null;
-            onCellDrop?.(s.idx, e);
-          }}
-        >
-          {@render cellInner(s)}
-        </button>
-      {/if}
+    {#snippet boardCell(idx: number)}
+      <BoardCell
+        {idx}
+        cell={cells[idx] ?? null}
+        combo={comboByCell.get(idx)}
+        isSelected={selected === idx}
+        isHl={hl.has(idx)}
+        hintRole={hint && hint.a === idx ? "a" : hint && hint.b === idx ? "b" : null}
+        dimNonHint={!!hint &&
+          !(hint && (hint.a === idx || hint.b === idx)) &&
+          selected !== idx &&
+          !hl.has(idx)}
+        comboDim={emphasizeCombo != null &&
+          comboByCell.get(idx)?.code !== emphasizeCombo}
+        pos={cellTopLeft(idx, rows)}
+        cellW={BASE_CELL_W}
+        cellH={BASE_CELL_H}
+        {preview}
+        {interactive}
+        {showNumbers}
+        isFocusTabbable={interactive && activeFocusIdx === idx}
+        isDragOver={dragOver === idx}
+        bind:el={cellEls[idx]}
+        {onCellClick}
+        {onCellContextMenu}
+        {onCellDragStart}
+        onFocusCell={(i) => {
+          focusIdx = i;
+          onCellFocus?.(i);
+        }}
+        onDragOverCell={(i) => {
+          if (dragOver !== i) dragOver = i;
+        }}
+        onDragLeaveCell={(i) => {
+          if (dragOver === i) dragOver = null;
+        }}
+        onDropCell={(i, e) => {
+          dragOver = null;
+          onCellDrop?.(i, e);
+        }}
+      />
     {/snippet}
 
     {#if preview}
       {#each Array.from({ length: size }, (_, idx) => idx) as idx (idx)}
-        {@render renderCell(idx)}
+        {@render boardCell(idx)}
       {/each}
     {:else}
       {#each Array.from({ length: rows }, (_, r) => r) as r (r)}
         <div role="row" aria-rowindex={r + 1}>
           {#each Array.from({ length: Math.min(COLS, size - r * COLS) }, (_, c) => r * COLS + c) as idx (idx)}
-            {@render renderCell(idx)}
+            {@render boardCell(idx)}
           {/each}
         </div>
       {/each}
