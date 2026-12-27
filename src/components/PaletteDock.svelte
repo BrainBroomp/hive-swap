@@ -2,7 +2,7 @@
   import { BEES, BEE_BY_ID, MUTATION_GROUPS } from '../data/bees';
   import type { Rarity } from '../data/bees';
   import { BEE_ICON } from '../lib/beeAssets';
-  import { MUTATION_COLORS, RARITY_COLOR } from '../lib/beeVisual';
+  import { MUTATION_COLORS } from '../lib/beeVisual';
   import type { Cell } from '../lib/hive';
   import { beeName, i18n, mutationName, rarityLabel, searchHaystack, t, tr } from '../lib/i18n.svelte';
   import type { Brush, SelectedCell, Tool } from '../lib/uiTypes';
@@ -285,7 +285,6 @@
           <img src={BEE_ICON[item.b.id]} alt={item.name} draggable="false" class="bee-tile pointer-events-none size-[34px] rounded-md p-0.5 object-contain" />
           <span class="w-full min-w-0 truncate text-[11px] font-semibold leading-[1.2]">{item.name}</span>
           <span class="font-mono text-[8.5px] tracking-[0.1em] text-faint uppercase">{rarityLabel(item.b.rarity, i18n.lang)}</span>
-          <span class="absolute top-1.5 right-1.5 size-[7px] rounded-full border border-black/50" style:background={RARITY_COLOR[item.b.rarity]}></span>
         </button>
       {/each}
     </div>

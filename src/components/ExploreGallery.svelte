@@ -127,7 +127,6 @@
   const btn =
     'rounded-control border px-3 py-1.5 text-[12.5px] font-bold transition disabled:opacity-45 [@media(pointer:coarse)]:min-h-11';
   const btnPaper = btn + ' border-line-2 bg-panel-2 text-muted hover:border-gold hover:text-text';
-  const btnGold = btn + ' border-gold bg-gold/10 text-gold-soft hover:bg-gold/20';
   const inputCls =
     'rounded-control border-line bg-panel-2/90 text-text focus:border-gold-deep min-h-9 border px-2.5 text-[12.5px] font-semibold outline-none [@media(pointer:coarse)]:min-h-11';
 </script>
@@ -259,7 +258,7 @@
                 {h.author ?? tr('Аноним', 'Anonymous')} · {formatDate(h.createdAt)}
               </div>
             </div>
-            <span class="chip !cursor-default tabular-nums">{h.size}</span>
+            <span class="font-mono text-[11px] font-semibold text-faint tabular-nums">{h.size}</span>
           </div>
 
           <div class="panel-card px-2 py-2" style="border-radius: 14px;">
@@ -276,15 +275,15 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-1">
-            <span class="chip !cursor-default tabular-nums">★ {h.stats.giftedCount}</span>
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] font-semibold text-muted tabular-nums">
+            <span>★ {h.stats.giftedCount}</span>
             {#if h.stats.mutationGroups.length}
-              <span class="chip !cursor-default" title={h.stats.mutationGroups.join(', ')}>
+              <span title={h.stats.mutationGroups.join(', ')}>
                 {tr('Мутации:', 'Mut:')} {h.stats.mutationGroups.length}
               </span>
             {/if}
             {#each topBees(h) as tb}
-              <span class="chip !cursor-default">{tb}</span>
+              <span>{tb}</span>
             {/each}
           </div>
 
@@ -310,7 +309,7 @@
           </div>
 
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" class={btnGold} onclick={() => onUseAsCurrent(h)}>
+            <button type="button" class={btnPaper} onclick={() => onUseAsCurrent(h)}>
               {tr('В текущий', 'Use as current')}
             </button>
             <button type="button" class={btnPaper} onclick={() => onUseAsTarget(h)}>

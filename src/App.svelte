@@ -98,6 +98,7 @@
   const activeTargetCodes = $derived(new Set(activeTarget.map((c) => c.code)));
   const possibleCombosCount = $derived(countReachableCombos(current, size));
   const hasCurrent = $derived(countBees(current, size) > 0);
+  const hasTarget = $derived(countBees(target, size) > 0);
 
   const hintCurrent = $derived.by<SwapHint | null>(() => {
     if (hintStep == null || !plan.feasible) return null;
@@ -869,7 +870,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                class={btnPrimary + btnSm}
+                class={(hasCurrent || hasTarget ? btnPrimary : btnGhost) + btnSm}
                 onclick={loadDemo}
                 title={tr(
                   "Загрузить готовый пример с комбо в цели",

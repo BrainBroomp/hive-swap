@@ -378,7 +378,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class={btnGhostSm + " border-line-strong"}
+        class="inline-flex min-h-11 items-center gap-1.5 px-0.5 text-[12.5px] font-bold text-muted transition-colors duration-[120ms] hover:text-gold-soft md:min-h-0"
         onclick={onOpenBuildable}
         title={tr(
           "Показать комбо из пчёл текущего хайва — подарочность и мутации применяются к существующим пчёлам",
@@ -400,10 +400,10 @@
         </svg>
         {t("plan.combosFromMyBeesCount", { count: possibleCombosCount })}
       </button>
-      <span class="text-muted text-[12.5px] font-semibold">
+      <span class="text-faint text-[11.5px] font-semibold">
         {tr(
-          "из текущих пчёл (подарок и мутация на существующих)",
-          "from your current bees (gifts/mutations on existing bees)",
+          "из ваших пчёл, с угощениями",
+          "from your bees, treats allowed",
         )}
       </span>
     </div>
@@ -561,6 +561,7 @@
       <div
         class="flex flex-col gap-[7px] rounded-md border border-line-2 bg-panel-2 px-2.5 py-2.5 xl:order-5"
       >
+        {#if safeStep > 0}
         <div class="pointer-events-none mx-auto w-full max-md:max-w-[240px] xl:w-[96px]">
           <HiveBoard
             cells={playerCells}
@@ -575,6 +576,7 @@
             )}
           />
         </div>
+        {/if}
         <div class="flex flex-col gap-[7px]">
           <div class="text-muted text-center text-[12.5px] tabular-nums">
             {#if i18n.lang === "ru"}
@@ -869,13 +871,13 @@
                 >
                 {#if infoA}
                   <img
-                    class="bee-tile hidden size-[23px] flex-none rounded-md object-contain p-0.5 max-md:block"
+                    class="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5"
                     src={BEE_ICON[infoA.bee]}
                     alt=""
                   />
                 {/if}
                 <span
-                  class="min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap max-xs:text-[10.5px]"
+                  class="min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap md:hidden max-xs:text-[10.5px]"
                   >{infoA ? beeName(infoA.bee, i18n.lang) : "—"}</span
                 >
               </span>
@@ -896,13 +898,13 @@
                 >
                 {#if infoB}
                   <img
-                    class="bee-tile hidden size-[23px] flex-none rounded-md object-contain p-0.5 max-md:block"
+                    class="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5"
                     src={BEE_ICON[infoB.bee]}
                     alt=""
                   />
                 {/if}
                 <span
-                  class="min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap max-xs:text-[10.5px]"
+                  class="min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap md:hidden max-xs:text-[10.5px]"
                   >{infoB ? beeName(infoB.bee, i18n.lang) : "—"}</span
                 >
               </span>
@@ -917,7 +919,7 @@
       open={stepsCount > 0 && stepsCount <= 12 && plan.exact}
     >
       <summary
-        class="cursor-pointer text-[13px] font-extrabold text-gold select-none"
+        class="cursor-pointer text-[13px] font-bold text-muted select-none hover:text-gold-soft"
         >{t("plan.whyMinimal")}</summary
       >
       {#if plan.feasible && plan.exact}

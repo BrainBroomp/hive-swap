@@ -58,12 +58,12 @@
 
   const btnBase =
     "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
-  const btnPrimary =
-    btnBase + " border-gold bg-gold text-gold-ink hover:brightness-105";
   const btnGhost =
     btnBase + " border-line-2 bg-panel-2 text-text hover:border-gold/50";
   const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-md";
-  const btnPrimarySm = btnPrimary + " px-2.5 py-1.5 text-[12px] rounded-md";
+  const btnTarget =
+    btnBase +
+    " border-gold/40 px-2.5 py-1.5 text-[12px] rounded-md text-gold-soft hover:border-gold hover:bg-gold hover:text-gold-ink";
   const inputCls =
     "rounded-control border border-line-2 bg-input px-3 py-2 text-[13px] text-text placeholder:text-placeholder outline-none focus:border-gold";
   const chipCls =
@@ -576,7 +576,7 @@
           
           <div class="flex flex-col gap-3 md:flex-row md:items-start">
             <div
-              class="flex min-h-[92px] w-full flex-[0_0_126px] items-center justify-center rounded-control border-2 border-line bg-input p-1 shadow-[inset_0_0_0_2px_rgba(255,253,244,0.15)] md:w-auto"
+              class="flex min-h-[92px] w-full flex-[0_0_126px] items-center justify-center rounded-control border border-line-2 bg-input p-1 max-md:min-h-[68px] max-md:flex-[0_0_auto] md:w-auto"
               style="--cc: {b.color}"
             >
               <ComboShape
@@ -588,14 +588,13 @@
             </div>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span
-                  class="rounded-[7px] border border-gold-deep/60 bg-gold/25 px-[7px] py-0.5 text-[11px] font-extrabold tabular-nums text-gold"
+                <span class="font-mono text-[11px] font-semibold tabular-nums text-faint"
                   >{c.code}</span
                 >
                 <h3 class=" text-[22px] leading-[1.05] font-semibold text-text">{c.name}</h3>
               </div>
               <div class="mt-1.5 flex flex-wrap gap-[5px]">
-                <span class="chip !cursor-default tabular-nums"
+                <span class="text-[11.5px] font-semibold text-faint tabular-nums"
                   >{plural(
                     i18n.lang,
                     c.slots.length,
@@ -604,13 +603,13 @@
                 >
                 {#if needGifted}
                   <span
-                    class="chip border-gold-deep/60 bg-gold/25 !cursor-default"
+                    class="chip border-gold-deep/50 !bg-transparent !cursor-default !text-gold-soft"
                     >★ {t("label.giftedRequired")}</span
                   >
                 {/if}
                 {#if mut}
                   <span
-                    class="chip border-violet-700/40 bg-violet-100 !cursor-default !text-violet-900"
+                    class="chip border-violet/40 !bg-violet/10 !cursor-default !text-violet-soft"
                     title={tr(
                       "Требуется мутация группы «" +
                         mut.ru +
@@ -625,13 +624,13 @@
                 {/if}
                 {#if inCurrent}
                   <span
-                    class="chip border-gold/50 bg-sky-100 !cursor-default !text-sky-900"
+                    class="chip border-cyan/30 !bg-cyan/10 !cursor-default !text-mint-soft"
                     >{t("label.activeNow")}</span
                   >
                 {/if}
                 {#if inTarget}
                   <span
-                    class="chip border-green-700/40 bg-green-100 !cursor-default !text-green-900"
+                    class="chip border-green/40 !bg-green/10 !cursor-default !text-green-soft"
                     >✓ {t("label.inTarget")}</span
                   >
                 {/if}
@@ -656,7 +655,7 @@
                 <span
                   class="inline-flex items-center gap-1 rounded-[9px] border py-0.5 pr-1.5 pl-[3px] text-[11px] font-bold whitespace-nowrap tabular-nums {miss >
                   0
-                    ? 'border-amber-700/50 bg-amber-100 text-amber-900'
+                    ? 'border-hazard/40 bg-hazard/10 text-hazard-soft'
                     : 'border-line bg-panel-2 text-text'}"
                   title={comboNeedsLabel(n, i18n.lang) +
                     (miss > 0
@@ -707,7 +706,7 @@
                   </span>
                 {:else}
                   <span
-                    class="text-[11.5px] leading-[1.3] font-bold text-amber-900"
+                    class="text-[11.5px] leading-[1.3] font-bold text-hazard-soft"
                     title={av.missing
                       .map((m) => comboNeedsLabel(m, i18n.lang))
                       .join(", ")}
@@ -722,7 +721,7 @@
               {/if}
               <button
                 type="button"
-                class={btnPrimarySm}
+                class={btnTarget}
                 disabled={!fits}
                 onclick={() => onApply(c.code)}
                 title={fits
@@ -741,7 +740,7 @@
             {#if plan && plan.steps.length > 0}
               <details class="border-t border-line pt-2">
                 <summary
-                  class="cursor-pointer text-[11.5px] leading-[1.3] font-bold text-gold"
+                  class="cursor-pointer text-[11.5px] leading-[1.3] font-bold text-faint hover:text-gold-soft"
                 >
                   {#if av.status === "needs-bees"}
                     {obtainCount > 0 && plan.steps.length > obtainCount

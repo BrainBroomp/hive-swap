@@ -50,8 +50,6 @@
     canCopyFromCurrent,
     hint = null,
     boardMaxScale = 1,
-    possibleCombosCount = 0,
-    onShowPossibleCombos,
     onUndo,
     onClearAll,
     onOpenImport,
@@ -120,10 +118,10 @@
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-1.5 2xl:flex-nowrap 2xl:justify-end">
+    <div class="flex flex-wrap items-center gap-1.5 max-md:gap-1 2xl:flex-nowrap 2xl:justify-end">
       <button
         type="button"
-        class={btnGold}
+        class={btn}
         onclick={onOpenImport}
         title={t('hive.fromScreenshotTitle')}
         aria-label={t('hive.fromScreenshotTitle')}
@@ -162,7 +160,7 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
         </svg>
-        {t('hive.giftAll')}
+        <span class="hidden 2xl:inline">{t('hive.giftAll')}</span>
       </button>
       {#if canCopyFromCurrent}
         <button
@@ -175,12 +173,12 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 19V5m0 0-5 5m5-5 5 5" />
           </svg>
-          {t('hive.copyCurrent')}
+          <span class="hidden 2xl:inline">{t('hive.copyCurrent')}</span>
         </button>
       {/if}
       <button
         type="button"
-        class={iconBtn}
+        class={iconBtn + ' md:hidden'}
         onclick={onUndo}
         disabled={!canUndo}
         title={tr('Отменить последнее действие', 'Undo the last action')}
@@ -225,53 +223,28 @@
     />
   </div>
 
-  <footer class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-line pt-2">
+  <footer class="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 border-t border-line pt-2">
     {#if activeCombos.length === 0}
-      <div class="flex items-center gap-2 text-[12.5px] text-muted">
-        <span class="size-2 rounded-full border border-line bg-panel-2/70"></span>
-        {t('hive.noActiveCombos')}
-      </div>
+      <span class="text-[11.5px] text-faint">{t('hive.noActiveCombos')}</span>
     {:else}
-      <div class="eyebrow">
+      <span class="eyebrow">
         {tr(`Активные комбо · ${activeCombos.length}`, `Active combos · ${activeCombos.length}`)}
-      </div>
-      <div class="flex flex-wrap gap-1.5">
-        {#each activeCombos as c (c.code)}
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:min-h-6"
-            onmouseenter={() => (hoverCombo = c.code)}
-            onmouseleave={() => (hoverCombo = null)}
-            onfocus={() => (hoverCombo = c.code)}
-            onblur={() => (hoverCombo = null)}
-            onclick={() => onOpenCombo(c.code)}
-            title="{c.combo.name} ({c.code}) — {c.combo.effect.join('; ')}"
-          >
-            <span class="size-[7px] rounded-full" style:background={c.color}></span>
-            <span>{c.combo.name}</span>
-          </button>
-        {/each}
-      </div>
-    {/if}
-    {#if onShowPossibleCombos}
-      <button
-        type="button"
-        class="inline-flex items-center justify-center gap-1.5 self-start rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:min-h-8 disabled:opacity-40"
-        onclick={onShowPossibleCombos}
-        disabled={filled === 0}
-        title={filled === 0
-          ? t('app.fillCurrentFirst')
-          : tr(
-              'Показать комбо из пчёл этого хайва (подарочность и мутации на существующих пчёлах)',
-              'Show combos from this hive’s bees (gifts/mutations applied to existing bees)',
-            )}
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" /><path d="M4 7.5 12 12l8-4.5M12 12v9" />
-        </svg>
-        {t('hive.combosFromMyBees')}
-        <span class="rounded-md bg-gold px-1.5 font-mono text-[11px] font-semibold tabular-nums text-gold-ink">{possibleCombosCount}</span>
-      </button>
+      </span>
+      {#each activeCombos as c (c.code)}
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 px-0.5 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:text-gold-soft min-h-11 md:min-h-6"
+          onmouseenter={() => (hoverCombo = c.code)}
+          onmouseleave={() => (hoverCombo = null)}
+          onfocus={() => (hoverCombo = c.code)}
+          onblur={() => (hoverCombo = null)}
+          onclick={() => onOpenCombo(c.code)}
+          title="{c.combo.name} ({c.code}) — {c.combo.effect.join('; ')}"
+        >
+          <span class="size-[7px] flex-none rounded-full" style:background={c.color}></span>
+          <span>{c.combo.name}</span>
+        </button>
+      {/each}
     {/if}
   </footer>
 </section>
