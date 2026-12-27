@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ActiveCombo } from '../lib/combos';
-  import { COLS, cellCenter, colRow, rowsForSize } from '../lib/hive';
+  import { COLS, cellCenter, rowsForSize } from '../lib/hive';
+import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
   import type { Cell } from '../lib/hive';
   import { t } from '../lib/i18n.svelte';
   import BoardCell from './BoardCell.svelte';
@@ -74,7 +75,7 @@
   let fit = $state({ scale: 1, offsetX: 0 });
   const activeFit = $derived(preview ? { scale: Math.min(maxScale, 1), offsetX: 0 } : fit);
   let focusIdx = $state(0);
-  const activeFocusIdx = $derived(Math.max(0, Math.min(focusIdx, size - 1)));
+  const activeFocusIdx = $derived(clampFocusIdx(focusIdx, size));
   let dragOver = $state<number | null>(null);
   let cellEls: (HTMLButtonElement | undefined)[] = [];
 
@@ -166,7 +167,7 @@
 
   function moveFocus(next: number, e: KeyboardEvent) {
     e.preventDefault();
-    const clamped = Math.max(0, Math.min(size - 1, next));
+    const clamped = clampFocusIdx(next, size);
     focusIdx = clamped;
     const el = cellEls[clamped];
     // onfocus is the single onCellFocus channel; no duplicate dispatch.
@@ -176,26 +177,12 @@
 
   function onGridKeydown(e: KeyboardEvent) {
     if (!interactive || preview) return;
-    const { col, row } = colRow(activeFocusIdx);
+    const next = nextFocusIdx(activeFocusIdx, e.key, size, rows);
+    if (next != null) {
+      moveFocus(next, e);
+      return;
+    }
     switch (e.key) {
-      case 'ArrowLeft':
-        moveFocus(row * COLS + Math.max(0, col - 1), e);
-        break;
-      case 'ArrowRight':
-        moveFocus(row * COLS + Math.min(COLS - 1, col + 1), e);
-        break;
-      case 'ArrowUp':
-        moveFocus(Math.min(size - 1, Math.min(rows - 1, row + 1) * COLS + col), e);
-        break;
-      case 'ArrowDown':
-        moveFocus(Math.max(0, row - 1) * COLS + col, e);
-        break;
-      case 'Home':
-        moveFocus(row * COLS, e);
-        break;
-      case 'End':
-        moveFocus(Math.min(size - 1, row * COLS + COLS - 1), e);
-        break;
       case 'Enter':
       case ' ': {
         e.preventDefault();
