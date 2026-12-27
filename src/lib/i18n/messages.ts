@@ -22,7 +22,6 @@ export const messages = {
     'app.resetAll': 'Reset all',
     'app.currentEyebrow': 'Hive 1 · what you have now',
     'app.targetEyebrow': 'Hive 2 · what you want',
-    'app.resetConfirm': 'Clear both hives and reset everything to defaults?',
     'app.everythingCleared': 'Everything cleared',
     'app.currentHiveEmpty': 'The current hive is empty — fill it first',
     'app.hiveEmptyAddBees': 'The hive is empty — add some bees first',
@@ -45,7 +44,6 @@ export const messages = {
     'hive.undo': 'Undo',
     'hive.clear': 'Clear the hive',
     'hive.noActiveCombos': 'No active combos',
-    'hive.combosFromMyBees': 'Combos from my bees',
     // --------------------------------------------------------------- tool
     'tool.paletteAndTools': 'Palette and tools',
     'tool.hiveEditor': 'Hive editor',
@@ -55,21 +53,15 @@ export const messages = {
     'tool.eraser': 'Eraser',
     'tool.eraserTitle': 'Eraser: click a cell to clear it',
     'tool.currentBrush': 'Current brush',
-    'tool.noBeeSelected': 'No bee selected',
     'tool.brushGiftedTitle': 'The brush places gifted bees',
     'tool.mutationGroup': 'Mutation group for the brush',
     'tool.searchBee': 'Search bee',
     'tool.searchBeePlaceholder': 'Search bee: Vector, Precise, mythic…',
     'tool.selectedCell': 'Selected cell',
     'tool.emptyPickBee': 'empty — pick a bee in the palette',
-    'tool.abilities': 'Abilities',
     // --------------------------------------------------------------- action
     'action.close': 'Close',
     'action.cancel': 'Cancel',
-    'action.apply': 'Apply',
-    'action.import': 'Import',
-    'action.export': 'Export',
-    'action.search': 'Search',
     'action.clear': 'Clear',
     'action.copy': 'Copy',
     'action.reset': 'Reset',
@@ -79,8 +71,6 @@ export const messages = {
     'action.openCatalog': 'Open the combo catalog',
     'action.pasteFromClipboard': 'Paste from clipboard',
     // --------------------------------------------------------------- label
-    'label.size': 'Size',
-    'label.slot': 'Slot',
     'label.empty': 'empty',
     'label.gifted': 'Gifted',
     'label.giftedRequired': 'gifted required',
@@ -115,12 +105,7 @@ export const messages = {
     // --------------------------------------------------------------- plan
     'plan.result': 'Result',
     'plan.swapPlan': 'Swap plan',
-    'plan.minimum': 'minimum · exact target',
-    'plan.approximate': 'minimum · heuristic',
     'plan.noSwapsNeeded': 'no swaps needed',
-    'plan.swapUseOne': 'Slot-Swapper use',
-    'plan.swapUses': 'Slot-Swapper uses',
-    'plan.cycleOne': 'cycle',
     'plan.whyMinimal': 'Why is this minimal?',
     'plan.swapsAloneNo': 'Swaps alone will not get you there',
     'plan.missingFromCurrent': 'Missing from current hive',
@@ -180,7 +165,6 @@ export const messages = {
     'catalog.giftedRequired': 'Gifted required',
     'catalog.noMutation': 'No mutation',
     'catalog.withMutation': 'With mutation',
-    'catalog.buildableFromMyBees': 'Buildable from my bees',
     'catalog.showAll204': 'Show all 204',
     'catalog.nothingFound': 'Nothing found',
     // --------------------------------------------------------------- help
@@ -198,20 +182,17 @@ export const messages = {
     'help.unifiedUndo': 'One shared undo/redo history covers all edits, including hive size changes and loading the demo hive (Ctrl+Z / Ctrl+Shift+Z, ↶ / ↷).',
     'help.giftedDetection': 'Screenshot recognition reads the gold border as gifted (★) and the level number as a mutation hint. It cannot identify the mutation group; confirm gifted status and mutation group manually.',
     'help.exactAndMotion': '“Minimum · exact target” means the exact search finished within its budget and the swap count is minimal. “Valid plan · may not be minimal” means the budget was reached. With reduced motion enabled, autoplay stays off.',
-    // --------------------------------------------------------------- toast
-    'toast.copied': 'Copied to clipboard',
-    'toast.everythingCleared': 'Everything cleared',
   },
 
   ru: {
     // --------------------------------------------------------------- app
     'app.title': 'HiveSwap — минимум свапов для Hive Combos в Bee Swarm Simulator',
-    'app.metaDescription': 'HiveSwap — планировщик свапов для Bee Swarm Simulator: минимальное число Slot-Swapper для нужного хайва, 204 Hive Combo, импорт скриншотов и Natro Macro.',
+    'app.metaDescription': 'HiveSwap — планировщик свапов для Bee Swarm Simulator: минимальное число использований Слот-Сваппера для целевого хайва, 204 Hive Combos, импорт скриншотов и Natro Macro.',
     'app.home': 'HiveSwap — на главную',
     'app.sections': 'Разделы',
     'app.interfaceLanguage': 'Язык интерфейса',
     'app.offlineNote': 'работает офлайн · данные в браузере',
-    'app.eyebrow': 'Планировщик · Slot-Swapper',
+    'app.eyebrow': 'Планировщик · Слот-Сваппер',
     'app.hiveSizeAria': 'Число слотов в хайве',
     'app.sizeLabel': 'Слотов в хайве',
     'app.starterHive': 'Начальный хайв (5 рядов)',
@@ -220,7 +201,6 @@ export const messages = {
     'app.resetAll': 'Сбросить всё',
     'app.currentEyebrow': 'Хайв 1 · что есть сейчас',
     'app.targetEyebrow': 'Хайв 2 · что хотите получить',
-    'app.resetConfirm': 'Очистить оба хайва и вернуть настройки по умолчанию?',
     'app.everythingCleared': 'Всё очищено',
     'app.currentHiveEmpty': 'Текущий хайв пуст — сначала заполните его',
     'app.hiveEmptyAddBees': 'Хайв пуст — сначала добавьте пчёл',
@@ -234,7 +214,7 @@ export const messages = {
     'hive.target': 'Целевой хайв',
     'hive.grid': 'Сетка хайва',
     'hive.slotLabel': 'Слот {n}',
-    'hive.giftedBee': 'Подарочная пчела',
+    'hive.giftedBee': 'Подарочная пчёла',
     'hive.allGifted': 'все подарочные',
     'hive.fromScreenshot': 'Из скриншота',
     'hive.fromScreenshotTitle': 'Загрузить скриншот хайва и распознать пчёл',
@@ -243,7 +223,6 @@ export const messages = {
     'hive.undo': 'Отменить',
     'hive.clear': 'Очистить хайв',
     'hive.noActiveCombos': 'Активных комбо нет',
-    'hive.combosFromMyBees': 'Комбо из моих пчёл',
     // --------------------------------------------------------------- tool
     'tool.paletteAndTools': 'Палитра и инструменты',
     'tool.hiveEditor': 'Редактор хайва',
@@ -253,21 +232,15 @@ export const messages = {
     'tool.eraser': 'Ластик',
     'tool.eraserTitle': 'Ластик: кликните по ячейке, чтобы очистить её',
     'tool.currentBrush': 'Текущая кисть',
-    'tool.noBeeSelected': 'Пчёлка не выбрана',
     'tool.brushGiftedTitle': 'Кисть ставит подарочных пчёл',
     'tool.mutationGroup': 'Группа мутации для кисти',
-    'tool.searchBee': 'Поиск пчёлки',
-    'tool.searchBeePlaceholder': 'Поиск пчёлки: Vector, Вектор, мифик…',
+    'tool.searchBee': 'Поиск пчёлы',
+    'tool.searchBeePlaceholder': 'Поиск пчёлы: Vector, Precise, мифик…',
     'tool.selectedCell': 'Выбранная ячейка',
-    'tool.emptyPickBee': 'пусто — выберите пчёлку в палитре',
-    'tool.abilities': 'Способности',
+    'tool.emptyPickBee': 'пусто — выберите пчёлу в палитре',
     // --------------------------------------------------------------- action
     'action.close': 'Закрыть',
     'action.cancel': 'Отмена',
-    'action.apply': 'Применить',
-    'action.import': 'Импорт',
-    'action.export': 'Экспорт',
-    'action.search': 'Поиск',
     'action.clear': 'Очистить',
     'action.copy': 'Копировать',
     'action.reset': 'Сбросить',
@@ -277,8 +250,6 @@ export const messages = {
     'action.openCatalog': 'Открыть каталог комбо',
     'action.pasteFromClipboard': 'Вставить из буфера',
     // --------------------------------------------------------------- label
-    'label.size': 'Размер',
-    'label.slot': 'Слот',
     'label.empty': 'пусто',
     'label.gifted': 'Подарочная',
     'label.giftedRequired': 'нужны подарочные',
@@ -313,12 +284,7 @@ export const messages = {
     // --------------------------------------------------------------- plan
     'plan.result': 'Результат',
     'plan.swapPlan': 'План свапов',
-    'plan.minimum': 'минимум · точно по цели',
-    'plan.approximate': 'минимум · эвристика',
     'plan.noSwapsNeeded': 'свапов не нужно',
-    'plan.swapUseOne': 'использование Слот-Сваппера',
-    'plan.swapUses': 'использований Слот-Сваппера',
-    'plan.cycleOne': 'цикл',
     'plan.whyMinimal': 'Почему это минимум?',
     'plan.swapsAloneNo': 'Только свапами не получится',
     'plan.missingFromCurrent': 'Не хватает в текущем хайве',
@@ -342,7 +308,7 @@ export const messages = {
     'plan.buildManually': 'Собрать вручную',
     // --------------------------------------------------------------- import
     'import.stepUpload': 'Загрузите скриншот хайва',
-    'import.stepCalibrate': 'Совместите сетку с сотами',
+    'import.stepCalibrate': 'Совместите сетку с ячейками',
     'import.stepReview': 'Проверьте распознанных пчёл',
     'import.autoDetect': 'Автоопределение',
     'import.center': 'По центру картинки',
@@ -354,7 +320,7 @@ export const messages = {
     'import.openImageFailed': 'Не удалось открыть изображение',
     'import.recognitionFailed': 'Ошибка распознавания. Попробуйте ещё раз.',
     'import.noUncertainLeft': 'Спорных ячеек больше нет — можно применять',
-    'import.colorMatch': 'цвет пчелы и бокс совпадают',
+    'import.colorMatch': 'цвет пчёлы и бокс совпадают',
     // --------------------------------------------------------------- natro
     'natro.titleImport': 'Список пчёл из Natro Macro',
     'natro.tabImport': 'Импорт из Natro',
@@ -374,17 +340,16 @@ export const messages = {
     'catalog.searchCombos': 'Поиск по комбо',
     'catalog.size': 'Размер',
     'catalog.anySize': 'Любой размер',
-    'catalog.gifted': 'Подарок',
+    'catalog.gifted': 'Подарочная',
     'catalog.giftedRequired': 'Нужны подарочные',
     'catalog.noMutation': 'Без мутации',
     'catalog.withMutation': 'С мутацией',
-    'catalog.buildableFromMyBees': 'Собираются из моих пчёл',
     'catalog.showAll204': 'Показать все 204',
     'catalog.nothingFound': 'Ничего не найдено',
     // --------------------------------------------------------------- help
     'help.eyebrow': 'Как это работает',
     'help.title': 'Слот-Сваппер, Hive Combo и HiveSwap',
-    'help.whatSlotSwapper': 'Что делает Slot-Swapper',
+    'help.whatSlotSwapper': 'Что делает Слот-Сваппер',
     'help.whyMinimal': 'Почему план минимальный',
     'help.comboRules': 'Правила Hive Combo',
     'help.screenshotHowTo': 'Скриншот хайва: как снять правильно',
@@ -392,13 +357,10 @@ export const messages = {
     'help.targetAndCombos': 'Целевой хайв и комбо',
     'help.slotNumbering': 'Нумерация слотов',
     'help.dataAndCredits': 'Данные и благодарности',
-    'help.touchKeyboard': 'Тач: тап по ячейке выбирает её, тап по второй меняет двух пчёл местами. Клавиатура: Tab переводит фокус на доску, стрелки двигают выбор, Enter или Пробел берёт и ставит пчёлку. На компьютере работает перетаскивание.',
+    'help.touchKeyboard': 'Тач: тап по ячейке выбирает её, тап по второй меняет двух пчёл местами. Клавиатура: Tab переводит фокус на доску, стрелки двигают выбор, Enter или Пробел берёт и ставит пчёлу. На компьютере работает перетаскивание.',
     'help.unifiedUndo': 'Единая история отмены и повтора охватывает все правки, включая смену размера хайва и загрузку примера (Ctrl+Z / Ctrl+Shift+Z, ↶ / ↷).',
     'help.giftedDetection': 'Распознавание скриншота читает золотую рамку как подарочность (★) и номер уровня — как признак мутации. Группу мутации оно не определяет: подтверждайте подарочность и группу мутации вручную.',
     'help.exactAndMotion': '«Минимум · точно по цели»: точный поиск завершился в пределах лимита, число свапов минимально. «План подходит · не обязательно минимальный»: достигнут лимит поиска. При уменьшенной анимации автопроигрывание отключено.',
-    // --------------------------------------------------------------- toast
-    'toast.copied': 'Скопировано в буфер обмена',
-    'toast.everythingCleared': 'Всё очищено',
   },
 } as const;
 
@@ -411,13 +373,38 @@ const _ruParity: Record<MessageKey, string> = messages.ru;
 void _enParity;
 void _ruParity;
 
-/** Look up a catalog message with optional {placeholder} interpolation. */
-export function t(lang: Lang, key: MessageKey, vars?: Record<string, string | number>): string {
-  const raw: string = messages[lang][key];
-  if (!vars) return raw;
-  return raw.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
-  );
-}
+/** Extract the required {placeholder} names from a catalog message. */
+type Vars<S extends string> = S extends `${string}{${infer K}}${infer R}`
+  ? Record<K, string | number> & Vars<R>
+  : Record<never, never>;
 
-export const translate = t;
+/** Required interpolation vars for a key; void when the message has no placeholders. */
+export type MessageVars<K extends MessageKey> = keyof Vars<(typeof messages.en)[K]> extends never
+  ? void
+  : Vars<(typeof messages.en)[K]>;
+
+const isDev =
+  typeof process !== 'undefined'
+    ? process.env.NODE_ENV !== 'production'
+    : Boolean((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV);
+
+/** Look up a catalog message with typed {placeholder} interpolation. */
+export function t<K extends MessageKey>(
+  lang: Lang,
+  key: K,
+  ...[vars]: keyof MessageVars<K> extends never ? [] : [MessageVars<K>]
+): string {
+  const raw: string = messages[lang][key];
+  const provided = vars as Record<string, string | number> | undefined;
+  if (!provided) {
+    if (isDev && /\{\w+\}/.test(raw)) {
+      throw new Error(`Missing vars for message "${key}"`);
+    }
+    return raw;
+  }
+  return raw.replace(/\{(\w+)\}/g, (match, name: string) => {
+    if (Object.prototype.hasOwnProperty.call(provided, name)) return String(provided[name]);
+    if (isDev) throw new Error(`Missing var "${name}" for message "${key}"`);
+    return match;
+  });
+}

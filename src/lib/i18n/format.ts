@@ -1,8 +1,4 @@
-/**
- * Pure, framework-agnostic Intl formatting and label helpers for HiveSwap.
- * No window / localStorage / navigator access except the explicitly guarded
- * platformShortcut() helper (SSR-safe fallback to Ctrl).
- */
+/** Pure, framework-agnostic Intl formatting and label helpers for HiveSwap. */
 
 import { BEE_BY_ID, MUTATION_BY_ID } from '../../data/bees';
 import type { Bee, BeeColor, Rarity } from '../../data/bees';
@@ -29,7 +25,7 @@ export const PLURAL_FORMS = {
   },
   bees: {
     en: { one: 'bee', other: 'bees' },
-    ru: { one: 'пчела', few: 'пчелы', many: 'пчёл', other: 'пчёл' },
+    ru: { one: 'пчёла', few: 'пчёлы', many: 'пчёл', other: 'пчёл' },
   },
   swaps: {
     en: { one: 'swap', other: 'swaps' },
@@ -50,9 +46,15 @@ export const PLURAL_FORMS = {
     en: { one: 'combo', other: 'combos' },
     ru: { one: 'комбо', few: 'комбо', many: 'комбо', other: 'комбо' },
   },
+  /** Standalone: "2 подарочных". */
   gifted: {
     en: { one: 'gifted', other: 'gifted' },
     ru: { one: 'подарочная', few: 'подарочных', many: 'подарочных', other: 'подарочных' },
+  },
+  /** Attributive before an implied "пчёлы": "2 подарочные". */
+  giftedAttr: {
+    en: { one: 'gifted', other: 'gifted' },
+    ru: { one: 'подарочная', few: 'подарочные', many: 'подарочных', other: 'подарочных' },
   },
   cycles: {
     en: { one: 'cycle', other: 'cycles' },
@@ -62,7 +64,7 @@ export const PLURAL_FORMS = {
 
 // ---------------------------------------------------------------- number formatting
 
-export function formatNumber(
+function formatNumber(
   lang: Lang,
   value: number,
   options?: Intl.NumberFormatOptions,
@@ -76,13 +78,18 @@ export function formatCount(lang: Lang, count: number, forms?: PluralForms): str
   return forms ? `${num} ${plural(lang, count, forms)}` : num;
 }
 
-/** 0..1 fraction → localized percentage (ru-RU uses decimal comma and NBSP before %). */
+/** 0..1 fraction → localized percentage (ru-RU uses decimal comma and NBSP before %).
+ * Non-finite values render as an em dash; tiny/non-zero and near-1 fractions
+ * never collapse to a misleading 0 % / 100 %. */
 export function formatPercent(lang: Lang, fraction: number): string {
-  return new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 1 }).format(fraction);
-}
-
-export function formatPx(lang: Lang, value: number, maximumFractionDigits = 1): string {
-  return `${formatNumber(lang, value, { maximumFractionDigits })} px`;
+  if (!Number.isFinite(fraction)) return '—';
+  if (fraction > 0 && fraction < 0.0005) return lang === 'ru' ? '<0,1 %' : '<0.1%';
+  if (fraction > 0.9995 && fraction < 1) return lang === 'ru' ? '>99,9 %' : '>99.9%';
+  return new Intl.NumberFormat(lang, {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(fraction);
 }
 
 // ---------------------------------------------------------------- data labels
@@ -107,11 +114,6 @@ export function mutationName(id: string | null | undefined, lang: Lang): string 
   const m = MUTATION_BY_ID[id];
   if (!m) return id;
   return lang === 'ru' ? m.ru : m.en;
-}
-
-export function mutationShort(id: string | null | undefined): string {
-  if (!id) return '';
-  return MUTATION_BY_ID[id]?.short ?? id;
 }
 
 const RARITY_KEY: Record<Rarity, MessageKey> = {
@@ -155,12 +157,16 @@ export interface ComboNeedLike {
 /** Lang-aware replacement for combos.ts comboNeedsLabel(). */
 export function comboNeedsLabel(need: ComboNeedLike, lang: Lang): string {
   const parts = [`${need.count}× ${beeName(need.bee, lang)}`];
-  if (need.gifted > 0) {
+  const gifted = Math.min(Math.max(need.gifted, 0), need.count);
+  if (gifted > 0) {
     if (lang === 'ru') {
-      const word = plural('ru', need.gifted, PLURAL_FORMS.gifted.ru);
-      parts.push(need.gifted === need.count ? 'подарочная' : `${need.gifted} ${word}`);
+      if (gifted === need.count) {
+        parts.push(need.count === 1 ? 'подарочная' : 'все подарочные');
+      } else {
+        parts.push(`${gifted} ${plural('ru', gifted, PLURAL_FORMS.giftedAttr.ru)}`);
+      }
     } else {
-      parts.push(need.gifted === need.count ? 'gifted' : `${need.gifted} gifted`);
+      parts.push(gifted === need.count ? 'gifted' : `${gifted} gifted`);
     }
   }
   if (need.mutation) parts.push(mutationName(need.mutation, lang));
@@ -197,78 +203,41 @@ export function searchHaystack(bee: Bee, lang: Lang): string {
     .toLowerCase();
 }
 
-// ---------------------------------------------------------------- shortcuts
-
-export type ShortcutKey =
-  | 'paste'
-  | 'confirm'
-  | 'prevSlot'
-  | 'nextSlot'
-  | 'search'
-  | 'undo'
-  | 'copy'
-  | 'cancel';
-
-export function isApplePlatform(platform?: string): boolean {
-  return /mac|iphone|ipad|ipod/i.test(platform ?? '');
-}
-
-/** Pure shortcut label for an injected platform string (testable without navigator). */
-export function shortcutLabel(key: ShortcutKey, platform?: string): string {
-  const mod = isApplePlatform(platform) ? '⌘' : 'Ctrl';
-  switch (key) {
-    case 'paste':
-      return `${mod}+V`;
-    case 'confirm':
-      return `${mod}+Enter`;
-    case 'prevSlot':
-      return 'Alt+←';
-    case 'nextSlot':
-      return 'Alt+→';
-    case 'search':
-      return '/';
-    case 'undo':
-      return `${mod}+Z`;
-    case 'copy':
-      return `${mod}+C`;
-    case 'cancel':
-      return 'Escape';
-  }
-}
-
-/** SSR-safe wrapper reading navigator.platform (falls back to Ctrl). */
-export function platformShortcut(key: ShortcutKey): string {
-  let platform: string | undefined;
-  try {
-    if (typeof navigator !== 'undefined') platform = navigator.platform;
-  } catch {
-    platform = undefined;
-  }
-  return shortcutLabel(key, platform);
-}
-
 // ---------------------------------------------------------------- language detection
 
 export const LANG_KEY = 'hiveswap:lang';
 
-/** Extract ?lang=ru|en from a search string; null if absent or unsupported. */
+/** Extract ?lang=ru|en from a search string (case/whitespace tolerant). */
 export function langFromUrlParam(search: string): Lang | null {
   try {
-    const value = new URLSearchParams(search).get('lang');
+    const value = new URLSearchParams(search).get('lang')?.trim().toLowerCase();
     return value === 'ru' || value === 'en' ? value : null;
   } catch {
     return null;
   }
 }
 
-/** First supported language in a browser language pool, English otherwise. */
+/** Highest q-weighted supported primary subtag in a browser language pool. */
 export function detectBrowserLang(languages: readonly string[] = []): Lang {
-  for (const raw of languages) {
-    const l = String(raw || '').toLowerCase();
-    if (l.startsWith('ru')) return 'ru';
-    if (l.startsWith('en')) return 'en';
-  }
-  return 'en';
+  const candidates: Array<{ lang: Lang; q: number; order: number }> = [];
+  languages.forEach((raw, order) => {
+    const entry = String(raw || '').trim();
+    if (!entry) return;
+    const [tag, ...params] = entry.split(';');
+    const primary = (tag ?? '').trim().toLowerCase().split(/[-_]/)[0];
+    if (primary !== 'ru' && primary !== 'en') return;
+    let q = 1;
+    for (const param of params) {
+      const match = /^\s*q\s*=\s*([0-9]*\.?[0-9]+)\s*$/i.exec(param);
+      if (match) {
+        const parsed = Number(match[1]);
+        q = Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0;
+      }
+    }
+    if (q > 0) candidates.push({ lang: primary, q, order });
+  });
+  candidates.sort((a, b) => b.q - a.q || a.order - b.order);
+  return candidates[0]?.lang ?? 'en';
 }
 
 /** Resolution order: ?lang= → stored choice → navigator.languages → 'en'. */
@@ -280,7 +249,7 @@ export function detectLang(
   const fromUrl = langFromUrlParam(search);
   if (fromUrl) return fromUrl;
   try {
-    const saved = storageGet?.(LANG_KEY);
+    const saved = storageGet?.(LANG_KEY)?.trim().toLowerCase();
     if (saved === 'ru' || saved === 'en') return saved;
   } catch {
     // ignore storage errors (private mode, file://)

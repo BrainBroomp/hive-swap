@@ -1,3 +1,3 @@
-export { messages, t, translate } from './messages';
-export type { MessageKey } from './messages';
+export { messages, t } from './messages';
+export type { MessageKey, MessageVars } from './messages';
 export * from './format';
