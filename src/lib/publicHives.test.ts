@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, spyOn } from "bun:test";
+import { cell, jsonResponse, memoryKV, serialTest, snapshotGlobals, withFetch } from "./test-utils";
 import {
   AuthError,
   HttpError,
@@ -30,22 +31,9 @@ import { deriveHiveColor } from "./supabaseHives";
 import { hiveColor } from "../../server/server";
 import type { Cell } from "./hive";
 
-function kv(): KVStorage {
-  const m = new Map<string, string>();
-  return {
-    getItem: (k) => m.get(k) ?? null,
-    setItem: (k, v) => {
-      m.set(k, v);
-    },
-  };
-}
-
+const kv = memoryKV;
+const bee = cell;
 const F: HiveFilter = { sort: "top" };
-const bee = (
-  name: string,
-  gifted = false,
-  mutation: string | null = null,
-): Cell => ({ bee: name, gifted, mutation });
 
 function hive(over: Partial<PublicHive> = {}): PublicHive {
   const cells = over.cells ?? [
@@ -68,10 +56,23 @@ function hive(over: Partial<PublicHive> = {}): PublicHive {
   };
 }
 
-afterEach(() => {
-  delete (globalThis as { fetch?: unknown }).fetch;
-  delete (globalThis as { localStorage?: unknown }).localStorage;
-  delete (globalThis as { window?: unknown }).window;
+const restoreGlobals = snapshotGlobals([
+  "fetch",
+  "localStorage",
+  "window",
+  "crypto",
+]);
+const test = (
+  name: string,
+  fn: () => void | Promise<void>,
+): void => serialTest(name, async () => {
+  try {
+    clearVoterTokenCache();
+    await fn();
+  } finally {
+    restoreGlobals();
+    clearVoterTokenCache();
+  }
 });
 
 describe("computeHiveStats", () => {
@@ -794,7 +795,6 @@ describe("voter token and api selection", () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {});
     try {
       expect(getHiveApi()).toBe(getLocalHiveApi());
-      expect(getHiveApi()).toBe(getLocalHiveApi());
       (globalThis as { window?: unknown }).window = {
         __HIVESWAP_API_URL__: "https://api.example/",
       };
@@ -828,34 +828,34 @@ describe("HttpHiveApi", () => {
       null,
     ],
   } as Partial<PublicHive>);
-  const ok = (body: unknown) =>
-    new Response(JSON.stringify(body), { status: 200 });
+  const ok = jsonResponse;
 
   test("list sends query params incl. limit/offset and defensively filters", async () => {
     const calls: string[] = [];
-    (globalThis as { fetch?: unknown }).fetch = (url: string) => {
-      calls.push(url);
+    await withFetch((input: RequestInfo | URL) => {
+      calls.push(String(input));
       return Promise.resolve(ok({ hives: [remote] }));
-    };
-    const api = new HttpHiveApi("https://api.example/", "tok");
-    const res = await api.list({
-      sort: "top",
-      sizes: [25, 50],
-      color: "red",
-      bee: "Rad",
-      giftedOnly: true,
-      mutation: "Attack",
-      minLikes: 2,
-      q: "test",
-      limit: 50,
-      offset: 25,
+    }, async () => {
+      const api = new HttpHiveApi("https://api.example/", "tok");
+      const res = await api.list({
+        sort: "top",
+        sizes: [25, 50],
+        color: "red",
+        bee: "Rad",
+        giftedOnly: true,
+        mutation: "Attack",
+        minLikes: 2,
+        q: "test",
+        limit: 50,
+        offset: 25,
+      });
+      expect(calls[0]).toContain(
+        "/hives?size=25&size=50&color=red&bee=Rad&giftedOnly=1&mutation=Attack&minLikes=2&q=test&limit=50&offset=25&sort=top",
+      );
+      expect(res.length).toBe(1);
+      expect(res[0].source).toBe("remote");
+      expect(res[0].stats.giftedCount).toBe(1);
     });
-    expect(calls[0]).toContain(
-      "/hives?size=25&size=50&color=red&bee=Rad&giftedOnly=1&mutation=Attack&minLikes=2&q=test&limit=50&offset=25&sort=top",
-    );
-    expect(res.length).toBe(1);
-    expect(res[0].source).toBe("remote");
-    expect(res[0].stats.giftedCount).toBe(1);
   });
 
   test("publish and vote send contract payloads", async () => {

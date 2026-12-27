@@ -1,4 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, jest } from 'bun:test';
+import { memoryLocalStorage, serialTest, snapshotGlobals } from './test-utils';
+
+// Global $state/localStorage/window/document and fake timers are process-wide;
+// serialize tests in this file so --concurrent cannot interleave their stubs.
+const it = serialTest;
 import { MAX_SIZE, emptyCells } from './hive';
 import {
   CORRUPT_BACKUP_PREFIX,
@@ -26,8 +31,6 @@ describe('parsePersisted', () => {
     const raw = JSON.stringify({ v: 1, size: 30, current, target });
     const parsed = parsePersisted(raw);
     expect(parsed).toEqual({ size: 30, current, target });
-    expect(parsed?.current.length).toBe(MAX_SIZE);
-    expect(parsed?.target.length).toBe(MAX_SIZE);
   });
 
   it('treats legacy unversioned saves as v1', () => {
@@ -110,6 +113,7 @@ describe('savePersisted / loadPersisted', () => {
     const orig = globalThis.localStorage;
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
+      writable: true,
       value: {
         getItem: (k: string) => store.get(k) ?? null,
         setItem: (k: string, v: string) => store.set(k, v),
@@ -124,7 +128,7 @@ describe('savePersisted / loadPersisted', () => {
       store.set(STORAGE_KEY, '{"v":2,"size":50,"current":[],"target":[]}');
       expect(loadPersisted()).toBe(null);
     } finally {
-      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: orig });
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: orig });
     }
   });
 
@@ -132,6 +136,7 @@ describe('savePersisted / loadPersisted', () => {
     const orig = globalThis.localStorage;
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
+      writable: true,
       value: {
         getItem: () => { throw new Error('blocked'); },
         setItem: () => { throw new Error('quota'); },
@@ -141,7 +146,7 @@ describe('savePersisted / loadPersisted', () => {
       expect(savePersisted({ size: 50, current: emptyCells(), target: emptyCells() })).toBe(false);
       expect(loadPersisted()).toBe(null);
     } finally {
-      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: orig });
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: orig });
     }
   });
 });
@@ -150,24 +155,27 @@ function mockStorage(
   backing = new Map<string, string>(),
   opts: { getItemThrows?: boolean; setItemThrows?: boolean } = {},
 ): () => void {
-  const orig = globalThis.localStorage;
+  const store = memoryLocalStorage(backing);
+  const orig = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
+    writable: true,
     value: {
+      ...store,
       getItem: (k: string) => {
         if (opts.getItemThrows) throw new Error('blocked');
-        return backing.get(k) ?? null;
+        return store.getItem(k);
       },
       setItem: (k: string, v: string) => {
         if (opts.setItemThrows) throw new Error('quota');
-        backing.set(k, v);
-      },
-      removeItem: (k: string) => {
-        backing.delete(k);
+        store.setItem(k, v);
       },
     },
   });
-  return () => Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: orig });
+  return () => {
+    if (orig) Object.defineProperty(globalThis, 'localStorage', orig);
+    else delete (globalThis as Record<string, unknown>).localStorage;
+  };
 }
 
 describe('schema version, sanitization and migration (QR-29 / QR-30)', () => {
@@ -338,9 +346,10 @@ describe('HivesStore (QR-28 / QR-29 / QR-31 / QR-92)', () => {
     toastsMod.toasts.length = 0;
   });
 
+  const restoreGlobals = snapshotGlobals(['$state', 'localStorage', 'window', 'document']);
   afterAll(() => {
     restoreStorage();
-    delete (globalThis as Record<string, unknown>).$state;
+    restoreGlobals();
   });
 
   it('short-circuits no-op dispatches without writing to storage', () => {
@@ -412,6 +421,7 @@ describe('HivesStore (QR-28 / QR-29 / QR-31 / QR-92)', () => {
     const origDocument = (globalThis as Record<string, unknown>).document;
     Object.defineProperty(globalThis, 'window', {
       configurable: true,
+      writable: true,
       value: {
         addEventListener: (type: string, fn: () => void) => {
           const arr = listeners.get(type) ?? [];
@@ -423,7 +433,7 @@ describe('HivesStore (QR-28 / QR-29 / QR-31 / QR-92)', () => {
         },
       },
     });
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: { visibilityState: 'visible' } });
+    Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: { visibilityState: 'visible' } });
     const store = new HivesStore({ state: null, notice: null, backupKey: null });
     try {
       store.dispatch({ type: 'edit', hive: 'current', idx: 0, cell: { bee: 'Basic', gifted: false, mutation: null } });
@@ -444,8 +454,8 @@ describe('HivesStore (QR-28 / QR-29 / QR-31 / QR-92)', () => {
       expect(listeners.get('beforeunload')!.length).toBe(0);
     } finally {
       store.dispose();
-      Object.defineProperty(globalThis, 'window', { configurable: true, value: origWindow });
-      Object.defineProperty(globalThis, 'document', { configurable: true, value: origDocument });
+      Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: origWindow });
+      Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: origDocument });
     }
   });
 

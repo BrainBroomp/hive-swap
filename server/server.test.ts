@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { describe, expect, test as bunTest } from "bun:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -15,7 +16,14 @@ const IP = "203.0.113.7";
 const PROXY = { requestIP: () => ({ address: "127.0.0.1" }) };
 const ADMIN = "0123456789abcdef0123456789abcdef01234567"; // >= 32 chars
 
-let app: App;
+// Per-test app instance carried through async request helpers so --concurrent
+// tests never share a SQLite handle or close another test's database.
+const appContext = new AsyncLocalStorage<App>();
+function currentApp(): App {
+  const store = appContext.getStore();
+  if (!store) throw new Error("server test ran without an app context");
+  return store;
+}
 let ipCounter = 0;
 
 function nextIp(): string {
@@ -50,7 +58,7 @@ function req(
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   if (ip !== null) headers.set("x-forwarded-for", ip);
-  return app.fetch(new Request(BASE + path, { ...init, headers }), server);
+  return currentApp().fetch(new Request(BASE + path, { ...init, headers }), server);
 }
 
 function get(path: string, ip: string | null = IP): Promise<Response> {
@@ -106,21 +114,32 @@ const envKeys = [
   "PUBLISH_QUOTA_PER_DAY",
   "MAX_HIVES",
 ] as const;
-const savedEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
 
-beforeEach(() => {
-  for (const k of envKeys) delete process.env[k];
-  app = makeApp();
-});
-
-afterEach(() => {
-  app.db.close();
-  for (const k of envKeys) {
-    const value = savedEnv[k];
-    if (value === undefined) delete process.env[k];
-    else process.env[k] = value;
-  }
-});
+// Wrap every test with isolated app + env setup/teardown (replaces the
+// process-global beforeEach/afterEach that raced under --concurrent). Tests
+// are serialized because process.env is process-wide within a test file;
+// in-test Promise.all still exercises concurrent HTTP handling.
+let queue: Promise<unknown> = Promise.resolve();
+const test: typeof bunTest = ((name: string, fn: (...args: never[]) => unknown) =>
+  bunTest(name, () => {
+    const run = queue.then(async () => {
+      const before = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+      for (const k of envKeys) delete process.env[k];
+      const app = makeApp();
+      try {
+        return await appContext.run(app, () => fn());
+      } finally {
+        app.db.close();
+        for (const k of envKeys) {
+          const value = before[k];
+          if (value === undefined) delete process.env[k];
+          else process.env[k] = value;
+        }
+      }
+    });
+    queue = run.catch(() => {});
+    return run;
+  })) as typeof bunTest;
 
 describe("health, routing, CORS", () => {
   test("GET /health returns ok:true with security headers and fail-closed CORS", async () => {
@@ -593,7 +612,7 @@ describe("filters, sort, paging", () => {
         .reverse()
         .map((h) => h.id),
     );
-    const plan = app.db
+    const plan = currentApp().db
       .query(
         "EXPLAIN QUERY PLAN SELECT * FROM hives ORDER BY (likes - dislikes) DESC, created_at DESC, id DESC LIMIT 5 OFFSET 0",
       )
@@ -691,7 +710,7 @@ describe("POST /hives/:id/vote", () => {
       yourVote: 1,
     });
 
-    const row = app.db
+    const row = currentApp().db
       .query("SELECT voter_hash, vote FROM votes")
       .all() as Array<{ voter_hash: string; vote: number }>;
     expect(row.length).toBe(2);
@@ -736,7 +755,7 @@ describe("POST /hives/:id/vote", () => {
     );
     expect(results.every((r) => r.status === 200)).toBe(true);
     const listed = (await (await get("/hives")).json()).hives[0] as PublicHive;
-    const voteRows = app.db
+    const voteRows = currentApp().db
       .query("SELECT vote FROM votes WHERE hive_id = ?")
       .all(hive.id) as Array<{ vote: number }>;
     expect(voteRows.length).toBe(1);
@@ -790,7 +809,7 @@ describe("DELETE /hives/:id and rate limit", () => {
     expect(await ok.json()).toEqual({ ok: true });
     expect((await (await get("/hives")).json()).hives).toEqual([]);
     expect(
-      (app.db.query("SELECT COUNT(*) AS n FROM votes").get() as { n: number })
+      (currentApp().db.query("SELECT COUNT(*) AS n FROM votes").get() as { n: number })
         .n,
     ).toBe(0);
     expect(
@@ -1224,7 +1243,7 @@ describe("QR-49: security negatives", () => {
       ),
     ).toEqual([red.id]);
     expect((await (await get("/hives?color=blue")).json()).hives).toEqual([]);
-    const stored = app.db
+    const stored = currentApp().db
       .query("SELECT color FROM hives WHERE id = ?")
       .get(red.id) as { color: string };
     expect(stored.color).toBe("red");

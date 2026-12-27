@@ -1,6 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { describe, expect, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { installGlobals, serialTest } from '../test-utils';
+
+const test = serialTest;
 import { messages, t } from './messages';
 import {
   PLURAL_FORMS,
@@ -122,20 +125,7 @@ describe('message catalog', () => {
 });
 
 describe('DOM language sync (QR-77)', () => {
-  const GLOBAL_KEYS = ['$state', 'document', 'localStorage', 'navigator', 'window'] as const;
-
-  function stubGlobals(values: Record<string, unknown>): () => void {
-    const saved = GLOBAL_KEYS.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-    for (const [key, value] of Object.entries(values)) {
-      Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-    }
-    return () => {
-      for (const [key, desc] of saved) {
-        if (desc) Object.defineProperty(globalThis, key, desc);
-        else delete (globalThis as Record<string, unknown>)[key];
-      }
-    };
-  }
+  const stubGlobals = installGlobals;
 
   test('applyLangToDom runs at startup for RU first load and setLang syncs + clears ?lang=', async () => {
     const meta = {

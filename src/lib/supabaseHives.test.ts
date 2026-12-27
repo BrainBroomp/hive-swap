@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { serialTest, snapshotGlobals } from './test-utils';
 import { cellsForSize, type Cell } from './hive';
 import { getHiveApi, getLocalHiveApi, type HiveFilter } from './publicHives';
 import {
@@ -181,9 +182,16 @@ function installGis(clientId: string, opts: { credential?: string; silent?: bool
   return mock;
 }
 
-afterEach(() => {
-  delete (globalThis as { window?: unknown }).window;
-  delete (globalThis as { document?: unknown }).document;
+const restoreGlobals = snapshotGlobals(['window', 'document']);
+const test = (
+  name: string,
+  fn: () => void | Promise<void>,
+): void => serialTest(name, async () => {
+  try {
+    await fn();
+  } finally {
+    restoreGlobals();
+  }
 });
 
 describe('config and adapter selection', () => {
@@ -401,6 +409,11 @@ describe('auth methods and helpers', () => {
 
 describe('Google Identity Services (branded chooser)', () => {
   const CLIENT_ID = '123456789-abc.apps.googleusercontent.com';
+  // supabaseHives.ts caches gisLoad/gisReady at module scope; import a fresh
+  // instance per GIS test so randomized order cannot leak script-load state.
+  let seq = 0;
+  const freshAuth = async () =>
+    (await import(`./supabaseHives?gis-test=${++seq}`)).SupabaseAuth;
 
   test('getGoogleClientId reads runtime override and defaults to empty', () => {
     expect(getGoogleClientId()).toBe('');
@@ -411,7 +424,7 @@ describe('Google Identity Services (branded chooser)', () => {
   test('lazy-loads GIS, initializes once, exchanges ID token via signInWithIdToken', async () => {
     const gis = installGis(CLIENT_ID, { credential: 'id-token-xyz' });
     const f = fakeAuth();
-    const api = new SupabaseAuth(f.auth);
+    const api = new (await freshAuth())(f.auth);
     await api.signInWithGoogleGis();
     expect(gis.initializeCalls.length).toBe(1);
     expect(gis.initializeCalls[0]).toMatchObject({ client_id: CLIENT_ID });
@@ -429,7 +442,7 @@ describe('Google Identity Services (branded chooser)', () => {
   test('no client id -> redirect OAuth fallback', async () => {
     installGis('', { preloaded: true });
     const f = fakeAuth();
-    await new SupabaseAuth(f.auth).signInWithGoogleGis('https://brainbroomp.github.io/hive-swap/');
+    await new (await freshAuth())(f.auth).signInWithGoogleGis('https://brainbroomp.github.io/hive-swap/');
     expect(f.state.oauthCalls).toEqual([{ provider: 'google', options: { redirectTo: 'https://brainbroomp.github.io/hive-swap/' } }]);
     expect(f.state.idTokenCalls).toEqual([]);
   });
@@ -437,7 +450,7 @@ describe('Google Identity Services (branded chooser)', () => {
   test('GIS script load failure -> redirect OAuth fallback', async () => {
     installGis(CLIENT_ID, { credential: 'unused', scriptError: true });
     const f = fakeAuth();
-    await new SupabaseAuth(f.auth).signInWithGoogleGis();
+    await new (await freshAuth())(f.auth).signInWithGoogleGis();
     expect(f.state.oauthCalls.length).toBe(1);
     expect(f.state.idTokenCalls).toEqual([]);
   });
@@ -445,8 +458,15 @@ describe('Google Identity Services (branded chooser)', () => {
   test('script loads without window.google -> redirect OAuth fallback', async () => {
     installGis(CLIENT_ID, { preloaded: true });
     delete (window as unknown as Record<string, unknown>).google;
+    // Order-independent: GIS script onload resolves without re-installing
+    // window.google (which would happen via installGis's appendChild).
+    (document.head as unknown as Record<string, unknown>).appendChild = (
+      script: { onload?: (() => void) | null },
+    ) => {
+      script.onload?.();
+    };
     const f = fakeAuth();
-    await new SupabaseAuth(f.auth).signInWithGoogleGis();
+    await new (await freshAuth())(f.auth).signInWithGoogleGis();
     expect(f.state.oauthCalls.length).toBe(1);
     expect(f.state.idTokenCalls).toEqual([]);
   });
@@ -454,7 +474,7 @@ describe('Google Identity Services (branded chooser)', () => {
   test('prompt not displayed -> typed SupabaseApiError (caller may fall back)', async () => {
     installGis(CLIENT_ID, { silent: true, preloaded: true });
     const f = fakeAuth();
-    await expect(new SupabaseAuth(f.auth).signInWithGoogleGis(undefined, 20))
+    await expect(new (await freshAuth())(f.auth).signInWithGoogleGis(undefined, 20))
       .rejects.toMatchObject({ kind: 'http', status: 408, message: 'Google sign-in prompt was not displayed' });
     expect(f.state.idTokenCalls).toEqual([]);
   });
@@ -463,6 +483,6 @@ describe('Google Identity Services (branded chooser)', () => {
     installGis(CLIENT_ID, { credential: 'bad-token', preloaded: true });
     const f = fakeAuth();
     f.state.idTokenError = { message: 'Invalid ID token', status: 400 };
-    await expect(new SupabaseAuth(f.auth).signInWithGoogleGis()).rejects.toMatchObject({ kind: 'http', status: 400 });
+    await expect(new (await freshAuth())(f.auth).signInWithGoogleGis()).rejects.toMatchObject({ kind: 'http', status: 400 });
   });
 });
