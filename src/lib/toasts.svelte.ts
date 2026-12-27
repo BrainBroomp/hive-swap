@@ -1,7 +1,9 @@
+export type ToastLevel = 'info' | 'warn' | 'error';
+
 export interface Toast {
   id: number;
   msg: string;
-  kind: 'info' | 'warn' | 'error';
+  kind: ToastLevel;
 }
 
 export const toasts = $state<Toast[]>([]);
@@ -13,18 +15,27 @@ export function dismissToast(id: number): void {
   if (i !== -1) toasts.splice(i, 1);
 }
 
-export function pushToast(msg: string, kind: Toast['kind'] | 'ok' = 'info', sticky = false): number {
-  const normalized: Toast['kind'] = kind === 'ok' ? 'info' : kind;
-  const id = ++seq;
+/** Keep at most 3 toasts, evicting non-error entries first. */
+function evict(): void {
   while (toasts.length >= 3) {
     const idx = toasts.findIndex((x) => x.kind !== 'error');
     if (idx === -1) break;
     toasts.splice(idx, 1);
   }
   if (toasts.length >= 3) toasts.splice(0, toasts.length - 2);
-  toasts.push({ id, msg, kind: normalized });
+}
+
+export function pushToast(
+  msg: string,
+  kind: ToastLevel | 'ok' = 'info',
+  sticky = false,
+): number {
+  const level: ToastLevel = kind === 'ok' ? 'info' : kind;
+  const id = ++seq;
+  evict();
+  toasts.push({ id, msg, kind: level });
   if (!sticky) {
-    setTimeout(() => dismissToast(id), normalized === 'error' ? 8000 : 4600);
+    setTimeout(() => dismissToast(id), level === 'error' ? 8000 : 4600);
   }
   return id;
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BEE_BY_ID } from "./data/bees";
+  import { isBeeId } from "./data/bees";
   import {
     COMBOS,
     applyComboToCells,
@@ -44,19 +44,18 @@
   type Tab = "planner" | "combos" | "help" | "explore";
   const TABS: readonly Tab[] = ["planner", "combos", "help", "explore"];
 
+  type Modal = { kind: "import" | "natro"; hive: HiveId } | { kind: "publish" };
+
   let tab = $state<Tab>("planner");
   let tool = $state<Tool>("brush");
   let brush = $state<Brush>({ bee: null, gifted: false, mutation: null });
-  let brushGifted = $state(false);
-  let brushMutation = $state<string | null>(null);
-  let selectedByHive = $state<{
-    current: number | null;
-    target: number | null;
-  }>({
-    current: null,
-    target: null,
-  });
+  // Single selection source of truth: at most one cell across both hives.
+  let selected = $state<SelectedCell | null>(null);
   let hintStep = $state<number | null>(null);
+  // Bumping the epoch remounts PlanPanel to cancel in-flight autoplay on Escape.
+  let playbackEpoch = $state(0);
+  // Monotonic command nonce shared by catalog focus/preset (no Date.now collisions).
+  let commandNonce = 0;
   let comboFocus = $state<{ code: string | null; nonce: number }>({
     code: null,
     nonce: 0,
@@ -65,10 +64,11 @@
     mode: "all",
     nonce: 0,
   });
-  let importHive = $state<HiveId | null>(null);
-  let natroHive = $state<HiveId | null>(null);
-  let publishOpen = $state(false);
+  let modal = $state<Modal | null>(null);
+  const modalOpen = $derived(modal !== null);
   let confirmReset = $state(false);
+  // Mouse clicks set selection via handleCellClick; onCellFocus is keyboard-only.
+  let pointerDown = $state(false);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
   let tabEls: (HTMLButtonElement | undefined)[] = [];
   // Bottom-split planner layout active at >=1280px (boards scale cap).
@@ -110,27 +110,13 @@
     hintCurrent ? { ...hintCurrent, showArrow: false } : null,
   );
 
-  const selected = $derived<SelectedCell | null>(
-    selectedByHive.current !== null
-      ? { hive: "current", idx: selectedByHive.current }
-      : selectedByHive.target !== null
-        ? { hive: "target", idx: selectedByHive.target }
-        : null,
-  );
-  const selectedCell = $derived<Cell>(
+  const selectedCell = $derived<Cell | null>(
     selected
       ? ((selected.hive === "current" ? current : target)[selected.idx] ?? null)
       : null,
   );
   const currentTitle = $derived(t("hive.current"));
   const targetTitle = $derived(t("hive.target"));
-
-  function setSelected(next: SelectedCell | null): void {
-    selectedByHive = {
-      current: next?.hive === "current" ? next.idx : null,
-      target: next?.hive === "target" ? next.idx : null,
-    };
-  }
 
   // ------------------------------------------------------------- navigation
   function tabLabel(tb: Tab): string {
@@ -140,13 +126,15 @@
   }
 
   function switchTab(next: Tab): void {
+    cancelReset();
     tab = next;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function openCatalog(): void {
+    const nonce = ++commandNonce;
     comboFocus = { code: null, nonce: 0 };
-    catalogPreset = { mode: "all", nonce: catalogPreset.nonce + 1 };
+    catalogPreset = { mode: "all", nonce };
     switchTab("combos");
   }
 
@@ -155,26 +143,48 @@
       pushToast(t("app.fillCurrentFirst"), "info");
       return;
     }
+    const nonce = ++commandNonce;
     comboFocus = { code: null, nonce: 0 };
-    catalogPreset = { mode: "buildable", nonce: catalogPreset.nonce + 1 };
+    catalogPreset = { mode: "buildable", nonce };
     switchTab("combos");
   }
 
   function openCombo(code: string): void {
-    comboFocus = { code, nonce: Date.now() };
-    catalogPreset = { mode: "all", nonce: catalogPreset.nonce + 1 };
+    const nonce = ++commandNonce;
+    comboFocus = { code, nonce };
+    catalogPreset = { mode: "all", nonce };
     switchTab("combos");
   }
 
   function onTabKeydown(e: KeyboardEvent, idx: number): void {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    let nextIdx: number;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = TABS.length - 1;
+    else return;
     e.preventDefault();
-    const dir = e.key === "ArrowRight" ? 1 : -1;
-    const nextIdx = (idx + dir + TABS.length) % TABS.length;
-    const next = TABS[nextIdx];
-    if (next === "combos") openCatalog();
-    else switchTab(next);
+    switchTab(TABS[nextIdx]);
     tabEls[nextIdx]?.focus();
+  }
+
+  function openModal(next: Modal): void {
+    cancelReset();
+    modal = next;
+  }
+
+  function closeModal(): void {
+    modal = null;
+  }
+
+  function handleUndo(): void {
+    selected = null;
+    hivesStore.dispatch({ type: "undo" });
+  }
+
+  function handleRedo(): void {
+    selected = null;
+    hivesStore.dispatch({ type: "redo" });
   }
 
   // ---------------------------------------------------------- hive editing
@@ -183,7 +193,7 @@
       type: "edit",
       hive,
       idx,
-      cell: { bee, gifted: brushGifted, mutation: brushMutation },
+      cell: { bee, gifted: brush.gifted, mutation: brush.mutation },
     });
   }
 
@@ -193,13 +203,12 @@
 
   function handleToolChange(next: Tool): void {
     tool = next;
-    if (next !== "select") setSelected(null);
+    if (next !== "select") selected = null;
   }
 
   function handleBrushChange(b: Brush): void {
+    // App is the single tool/brush owner; picking a bee implies the brush tool.
     brush = b;
-    brushGifted = b.gifted;
-    brushMutation = b.mutation;
     if (b.bee) tool = "brush";
   }
 
@@ -230,10 +239,10 @@
           b: cellSlot(hive, idx),
         });
         if (src.hive !== hive && srcCell) copyToast(src.hive, srcCell.bee, idx);
-        setSelected(null);
+        selected = null;
         return;
       }
-      setSelected(src && src.idx === idx ? null : { hive, idx });
+      selected = src && src.idx === idx ? null : { hive, idx };
       return;
     }
     if (tool === "erase") {
@@ -284,10 +293,10 @@
           (payload.hive === "current" || payload.hive === "target") &&
           Number.isInteger(payload.idx) &&
           payload.idx >= 0 &&
-          payload.idx < MAX_SIZE &&
+          payload.idx < size &&
           Number.isInteger(idx) &&
           idx >= 0 &&
-          idx < MAX_SIZE
+          idx < size
         ) {
           const srcCell =
             (payload.hive === "current" ? current : target)[payload.idx] ??
@@ -298,7 +307,7 @@
             b: cellSlot(hive, idx),
           });
           if (payload.hive === hive) {
-            if (selected?.hive === hive) setSelected(null);
+            if (selected?.hive === hive) selected = null;
           } else if (srcCell) {
             copyToast(payload.hive, srcCell.bee, idx);
           }
@@ -308,8 +317,9 @@
         // fall through to palette drop
       }
     }
-    const bee = dt.getData(DRAG_BEE_MIME) || dt.getData("text/plain");
-    if (bee && BEE_BY_ID[bee]) paintCell(hive, idx, bee);
+    // Only the palette's typed MIME is accepted; arbitrary text/plain cannot paint a bee.
+    const bee = dt.getData(DRAG_BEE_MIME);
+    if (bee && isBeeId(bee)) paintCell(hive, idx, bee);
   }
 
   function handleSelectedCellChange(updater: (c: Cell) => Cell): void {
@@ -338,7 +348,7 @@
         );
       }
     }
-    setSelected(null);
+    selected = null;
     hivesStore.dispatch({ type: "setSize", size: nextSize });
   }
 
@@ -349,7 +359,7 @@
       current: d.current,
       target: d.target,
     });
-    setSelected(null);
+    selected = null;
     tool = "brush";
     pushToast(
       tr(
@@ -379,7 +389,7 @@
   function doReset(): void {
     cancelReset();
     hivesStore.dispatch({ type: "resetAll" });
-    setSelected(null);
+    selected = null;
     tool = "brush";
     pushToast(t("app.everythingCleared"), "info");
   }
@@ -387,7 +397,7 @@
   function loadSuggested(h: PublicHive, mode: "current" | "target"): void {
     try {
       hivesStore.dispatch({ type: "applySuggestedHive", hive: h, mode });
-      setSelected(null);
+      selected = null;
       tool = "brush";
       switchTab("planner");
       pushToast(
@@ -414,7 +424,7 @@
       return;
     }
     hivesStore.dispatch({ type: "copyCurrentToTarget" });
-    setSelected(null);
+    selected = null;
     pushToast(
       tr(
         "Целевой хайв = текущий. Теперь переставляйте пчёл или добавляйте комбо из каталога",
@@ -427,7 +437,7 @@
   function clearHive(hive: HiveId): void {
     const had = countBees(hive === "current" ? current : target, size) > 0;
     hivesStore.dispatch({ type: "clearHive", hive });
-    if (selected?.hive === hive) setSelected(null);
+    if (selected?.hive === hive) selected = null;
     if (had) {
       pushToast(
         tr(
@@ -489,8 +499,8 @@
     const nextSize = Math.max(size, needed);
     const cells = entriesToCells(entries, nextSize);
     hivesStore.dispatch({ type: "importCells", hive, cells, size: nextSize });
-    natroHive = null;
-    setSelected(null);
+    modal = null;
+    selected = null;
     const hiveLabel = hive === "current" ? currentTitle : targetTitle;
     const sizeNote =
       nextSize > size
@@ -526,12 +536,17 @@
       return;
     }
     hivesStore.dispatch({ type: "setCells", hive: "target", cells: res.cells });
-    setSelected(null);
+    selected = null;
     const bits = [
-      tr(
-        `Комбо «${combo.name}» в цели`,
-        `Combo “${combo.name}” added to target`,
-      ),
+      res.active
+        ? tr(
+            `Комбо «${combo.name}» в цели`,
+            `Combo “${combo.name}” added to target`,
+          )
+        : tr(
+            `Комбо «${combo.name}» записано в цель, но НЕ активно`,
+            `Combo “${combo.name}” was stamped into target but is NOT active`,
+          ),
     ];
     if (res.matched)
       bits.push(tr(`на месте: ${res.matched}`, `in place: ${res.matched}`));
@@ -568,8 +583,8 @@
     if (stepCount > 0)
       bits.push(
         tr(
-          `шагов: ${stepCount} (см. карточку комбо)`,
-          `steps: ${stepCount} (see the combo card)`,
+          `шагов из текущего хайва: ${stepCount} (см. карточку комбо)`,
+          `steps from your current hive: ${stepCount} (see the combo card)`,
         ),
       );
     if (res.swapped)
@@ -594,8 +609,8 @@
     let extra = "";
     if (!res.active) {
       extra = tr(
-        " — фигуру перекрывает более крупное активное комбо, попробуйте сдвинуть её вручную",
-        " — a larger active combo overlaps the shape, try moving it by hand",
+        " — фигуру перекрывает более крупное активное комбо: комбо не загорится, пока вы не сдвинете её вручную",
+        " — a larger active combo overlaps the shape: it will not light up until you move it by hand",
       );
     } else if (obtainSteps.length > 0) {
       extra = tr(
@@ -618,8 +633,8 @@
 
   function applyImport(hive: HiveId, cells: Cell[]): void {
     hivesStore.dispatch({ type: "setCells", hive, cells });
-    importHive = null;
-    setSelected(null);
+    modal = null;
+    selected = null;
     const n = countBees(cells, size);
     const empty = size - n;
     const slotTitle = hive === "current" ? currentTitle : targetTitle;
@@ -638,7 +653,7 @@
   }
 
   function buildManually(): void {
-    setSelected({ hive: "current", idx: 0 });
+    selected = { hive: "current", idx: 0 };
     tool = "brush";
     const palette = document.getElementById("hive-palette");
     if (palette) {
@@ -651,7 +666,6 @@
   // --------------------------------------------------------------- keyboard
   $effect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (importHive || natroHive || publishOpen) return;
       const el = e.target as HTMLElement | null;
       const typing =
         !!el &&
@@ -660,19 +674,28 @@
           el.tagName === "SELECT" ||
           el.isContentEditable);
       if (e.key === "Escape") {
-        if (!typing) setSelected(null);
+        if (confirmReset) {
+          cancelReset();
+          return;
+        }
+        if (modalOpen || typing || tab !== "planner") return;
+        selected = null;
+        // Remount PlanPanel so in-flight autoplay and step highlight stop.
+        playbackEpoch++;
         return;
       }
-      if (typing) return;
+      // All hive-mutating shortcuts are planner-only and suppressed by modals/typing/Alt.
+      if (tab !== "planner" || modalOpen || typing || e.altKey || e.repeat) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        hivesStore.dispatch({ type: e.shiftKey ? "redo" : "undo" });
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
         return;
       }
       if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
-        hivesStore.dispatch({ type: "redo" });
+        handleRedo();
         return;
       }
       if ((e.key === "Delete" || e.key === "Backspace") && selected) {
@@ -684,12 +707,24 @@
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  $effect(() => {
+    const down = () => { pointerDown = true; };
+    const up = () => { pointerDown = false; };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  });
+
   $effect(() => () => clearTimeout(resetTimer));
 
   const btnBase =
     "inline-flex items-center justify-center gap-1.5 rounded-md border border-transparent px-4 py-[9px] text-[13.5px] font-semibold leading-[1.2] whitespace-nowrap no-underline transition duration-[120ms] hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed";
-  const btnPrimary =
-    btnBase + " border-gold bg-gold text-gold-ink hover:not-disabled:brightness-105";
+  const btnPrimary = btnBase + " border-gold bg-gold text-gold-ink";
   const btnGhost =
     btnBase +
     " border-line-2 bg-panel-2 text-muted hover:not-disabled:border-gold hover:not-disabled:text-text";
@@ -707,6 +742,10 @@
 </script>
 
 <div class="font-body text-text min-h-screen">
+  <a
+    href="#main-content"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[4000] focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-gold-ink"
+  >{tr("Перейти к содержимому", "Skip to content")}</a>
   <header
     class="sticky top-0 z-[300] border-b border-line bg-panel"
   >
@@ -718,6 +757,7 @@
         class="flex items-center gap-2.5 text-left"
         onclick={() => switchTab("planner")}
         title={t("app.home")}
+        aria-label={t("app.home")}
       >
         <span
           class="grid place-items-center"
@@ -757,11 +797,14 @@
           <button
             bind:this={tabEls[i]}
             type="button"
+            id={`tab-${tb}`}
             role="tab"
             aria-selected={tab === tb}
+            aria-controls={`panel-${tb}`}
+            tabindex={tab === tb ? 0 : -1}
             data-active={tab === tb}
             class="text-muted hover:text-text data-[active=true]:text-gold-ink inline-flex items-center gap-1.5 rounded-md border-0 bg-transparent px-[13px] py-1.5 text-[13px] font-semibold transition-colors duration-[120ms] hover:bg-panel-3 max-md:min-h-11 data-[active=true]:bg-gold max-sm:px-2 max-sm:text-[12px] max-xs:min-w-0 max-xs:flex-1 max-xs:justify-center"
-            onclick={() => (tb === "combos" ? openCatalog() : switchTab(tb))}
+            onclick={() => switchTab(tb)}
             onkeydown={(e) => onTabKeydown(e, i)}
           >
             {tabLabel(tb)}
@@ -819,9 +862,14 @@
     </div>
   </header>
 
-  <main>
+  <main id="main-content">
     {#if tab === "planner"}
-      <div class="mx-auto w-full max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3 max-md:pt-3 xl:max-w-none xl:pt-3 xl:pb-3">
+      <div
+        id="panel-planner"
+        role="tabpanel"
+        aria-labelledby="tab-planner"
+        class="mx-auto w-full max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3 max-md:pt-3 xl:max-w-none xl:pt-3 xl:pb-3"
+      >
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0 flex-1">
             <div class="eyebrow xl:hidden">{t("app.eyebrow")}</div>
@@ -913,7 +961,7 @@
                 type="button"
                 class={btnGhost + btnSm}
                 disabled={!hasCurrent}
-                onclick={() => (publishOpen = true)}
+                onclick={() => openModal({ kind: "publish" })}
                 title={tr(
                   "Опубликовать текущий хайв в обзор",
                   "Publish the current hive to the gallery",
@@ -960,7 +1008,7 @@
                   type="button"
                   class={iconBtn}
                   disabled={!hivesStore.canUndo}
-                  onclick={() => hivesStore.dispatch({ type: "undo" })}
+                  onclick={handleUndo}
                   title={tr("Отменить (Ctrl+Z)", "Undo (Ctrl+Z)")}
                   aria-label={tr("Отменить", "Undo")}
                 >
@@ -984,7 +1032,7 @@
                   type="button"
                   class={iconBtn}
                   disabled={!hivesStore.canRedo}
-                  onclick={() => hivesStore.dispatch({ type: "redo" })}
+                  onclick={handleRedo}
                   title={tr("Повторить (Ctrl+Shift+Z)", "Redo (Ctrl+Shift+Z)")}
                   aria-label={tr("Повторить", "Redo")}
                 >
@@ -1020,17 +1068,17 @@
             cells={current}
             {size}
             activeCombos={activeCurrent}
-            bind:selectedIdx={selectedByHive.current}
+            selectedIdx={selected?.hive === "current" ? selected.idx : null}
             canUndo={hivesStore.canUndo}
             canCopyFromCurrent={false}
             hint={hintCurrent}
             boardMaxScale={wideLayout ? 0.9 : 1}
             {possibleCombosCount}
             onShowPossibleCombos={openBuildableCombos}
-            onUndo={() => hivesStore.dispatch({ type: "undo" })}
+            onUndo={handleUndo}
             onClearAll={() => clearHive("current")}
-            onOpenImport={() => (importHive = "current")}
-            onOpenNatro={() => (natroHive = "current")}
+            onOpenImport={() => openModal({ kind: "import", hive: "current" })}
+            onOpenNatro={() => openModal({ kind: "natro", hive: "current" })}
             onGiftAll={() => giftAll("current")}
             onCopyFromCurrent={copyCurrentToTarget}
             onCellClick={(idx, e) => handleCellClick("current", idx, e)}
@@ -1041,6 +1089,9 @@
             onCellAction={(idx, e) =>
               handleCellClick("current", idx, e as unknown as MouseEvent)}
             onClearCell={(idx) => clearCell("current", idx)}
+            onCellFocus={(idx) => {
+              if (!pointerDown) selected = { hive: "current", idx };
+            }}
             onOpenCombo={openCombo}
           />
           <HivePanel
@@ -1051,15 +1102,15 @@
             cells={target}
             {size}
             activeCombos={activeTarget}
-            bind:selectedIdx={selectedByHive.target}
+            selectedIdx={selected?.hive === "current" ? null : (selected?.idx ?? null)}
             canUndo={hivesStore.canUndo}
             canCopyFromCurrent={true}
             hint={hintTarget}
             boardMaxScale={wideLayout ? 0.9 : 1}
-            onUndo={() => hivesStore.dispatch({ type: "undo" })}
+            onUndo={handleUndo}
             onClearAll={() => clearHive("target")}
-            onOpenImport={() => (importHive = "target")}
-            onOpenNatro={() => (natroHive = "target")}
+            onOpenImport={() => openModal({ kind: "import", hive: "target" })}
+            onOpenNatro={() => openModal({ kind: "natro", hive: "target" })}
             onGiftAll={() => giftAll("target")}
             onCopyFromCurrent={copyCurrentToTarget}
             onCellClick={(idx, e) => handleCellClick("target", idx, e)}
@@ -1070,25 +1121,29 @@
             onCellAction={(idx, e) =>
               handleCellClick("target", idx, e as unknown as MouseEvent)}
             onClearCell={(idx) => clearCell("target", idx)}
+            onCellFocus={(idx) => {
+              if (!pointerDown) selected = { hive: "target", idx };
+            }}
             onOpenCombo={openCombo}
           />
-          <PlanPanel
-            {current}
-            {target}
-            {size}
-            {plan}
-            {activeCurrent}
-            {activeTarget}
-            {possibleCombosCount}
-            onOpenCatalog={openCatalog}
-            onOpenBuildable={openBuildableCombos}
-            onOpenCombo={openCombo}
-            onToast={pushToast}
-            onHintStep={(step) => (hintStep = step)}
-            onLoadDemo={loadDemo}
-            onOpenImport={() => (importHive = "current")}
-            onBuildManually={buildManually}
-          />
+          {#key playbackEpoch}
+            <PlanPanel
+              {current}
+              {target}
+              {size}
+              {plan}
+              {activeCurrent}
+              {activeTarget}
+              {possibleCombosCount}
+              onOpenCatalog={openCatalog}
+              onOpenBuildable={openBuildableCombos}
+              onOpenCombo={openCombo}
+              onHintStep={(step) => (hintStep = step)}
+              onLoadDemo={loadDemo}
+              onOpenImport={() => openModal({ kind: "import", hive: "current" })}
+              onBuildManually={buildManually}
+            />
+          {/key}
       <PaletteDock
         {tool}
         onToolChange={handleToolChange}
@@ -1103,12 +1158,18 @@
         onClearSelected={() => {
           if (selected) clearCell(selected.hive, selected.idx);
         }}
-        onDeselect={() => setSelected(null)}
+        onDeselect={() => (selected = null)}
       />
         </div>
       </div>
     {:else if tab === "combos"}
-      <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
+      <div
+        id="panel-combos"
+        role="tabpanel"
+        aria-labelledby="tab-combos"
+        class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3"
+      >
+        <h1 class="sr-only">{tabLabel(tab)}</h1>
         <ComboCatalog
           {current}
           {target}
@@ -1125,12 +1186,24 @@
         />
       </div>
     {:else if tab === "explore"}
-      <ExploreGallery
-        onUseAsCurrent={(h) => loadSuggested(h, "current")}
-        onUseAsTarget={(h) => loadSuggested(h, "target")}
-      />
+      <div
+        id="panel-explore"
+        role="tabpanel"
+        aria-labelledby="tab-explore"
+      >
+        <ExploreGallery
+          onUseAsCurrent={(h) => loadSuggested(h, "current")}
+          onUseAsTarget={(h) => loadSuggested(h, "target")}
+        />
+      </div>
     {:else}
-      <div class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3">
+      <div
+        id="panel-help"
+        role="tabpanel"
+        aria-labelledby="tab-help"
+        class="mx-auto max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3"
+      >
+        <h1 class="sr-only">{tabLabel(tab)}</h1>
         <HelpPage
           onGoPlanner={() => switchTab("planner")}
           onGoCatalog={openCatalog}
@@ -1139,25 +1212,26 @@
     {/if}
   </main>
 
-  {#if importHive}
+  {#if modal?.kind === "import"}
     <ImportModal
-      hiveId={importHive}
-      hiveTitle={importHive === "current" ? currentTitle : targetTitle}
+      hiveId={modal.hive}
+      hiveTitle={modal.hive === "current" ? currentTitle : targetTitle}
       {size}
-      onClose={() => (importHive = null)}
-      onApply={(cells) => applyImport(importHive!, cells)}
-      onToast={pushToast}
+      onClose={closeModal}
+      onApply={(cells) => {
+        if (modal?.kind === "import") applyImport(modal.hive, cells);
+      }}
     />
   {/if}
 
   <PublishHiveModal
-    open={publishOpen}
+    open={modal?.kind === "publish"}
     hiveCells={current}
     targetCells={target}
     {size}
-    onClose={() => (publishOpen = false)}
+    onClose={closeModal}
     onPublished={(h) => {
-      publishOpen = false;
+      closeModal();
       pushToast(
         tr("Хайв опубликован: " + h.name, "Hive published: " + h.name),
         "ok",
@@ -1165,28 +1239,28 @@
     }}
   />
 
-  {#if natroHive}
+  {#if modal?.kind === "natro"}
     <NatroModal
-      hiveId={natroHive}
-      hiveTitle={natroHive === "current" ? currentTitle : targetTitle}
+      hiveId={modal.hive}
+      hiveTitle={modal.hive === "current" ? currentTitle : targetTitle}
       currentSize={size}
-      cells={natroHive === "current" ? current : target}
-      onClose={() => (natroHive = null)}
-      onApply={(entries) => applyNatro(natroHive!, entries)}
-      onToast={pushToast}
+      cells={modal.hive === "current" ? current : target}
+      onClose={closeModal}
+      onApply={(entries) => {
+        if (modal?.kind === "natro") applyNatro(modal.hive, entries);
+      }}
     />
   {/if}
 
   <div
     class="pointer-events-none fixed right-[18px] bottom-[18px] z-[2000] flex max-w-[min(430px,calc(100vw-36px))] flex-col gap-2 max-md:right-2.5 max-md:bottom-[max(10px,env(safe-area-inset-bottom))]"
     aria-live="polite"
+    aria-atomic="false"
   >
     {#each toasts as tm (tm.id)}
       <div
         class="animate-toast-in pointer-events-auto relative flex items-start gap-2 rounded-md border border-line-2 bg-panel-3 px-[13px] py-3 text-text shadow-toast {tm.kind === 'error' ? 'border-danger' : ''}"
-        role={tm.kind === "error" ? "alert" : "status"}
       >
-        
         <span
           class="mt-[5px] size-2 flex-none rounded-full border border-line {toastDot[
             tm.kind
@@ -1198,7 +1272,7 @@
           type="button"
           class="text-muted hover:text-text grid size-8 flex-none place-items-center rounded [@media(pointer:coarse)]:size-11"
           onclick={() => dismissToast(tm.id)}
-          aria-label={t("action.clear")}
+          aria-label={tr("Закрыть уведомление", "Dismiss notification")}
         >
           <svg
             width="12"

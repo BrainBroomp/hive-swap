@@ -1,5 +1,3 @@
-import type { Cell } from './hive';
-
 export type HiveId = 'current' | 'target';
 export type Tool = 'brush' | 'select' | 'erase';
 
@@ -14,13 +12,8 @@ export interface SelectedCell {
   idx: number;
 }
 
-export type ToastKind = 'ok' | 'warn' | 'info';
-
-export interface ToastMsg {
-  id: number;
-  text: string;
-  kind: ToastKind;
-}
+/** Legacy toast kinds accepted by modal/panel helpers; 'ok' normalizes to 'info'. */
+export type ToastKind = 'ok' | 'warn' | 'info' | 'error';
 
 export const DRAG_CELL_MIME = 'application/x-hive-cell';
 export const DRAG_BEE_MIME = 'text/x-hive-bee';
@@ -33,8 +26,6 @@ export interface CellDragPayload {
   hive: HiveId;
   idx: number;
 }
-
-export type CellUpdater = (cell: Cell) => Cell;
 
 /** Visual hint for one swap: which two slots exchange bees. */
 export interface SwapHint {
