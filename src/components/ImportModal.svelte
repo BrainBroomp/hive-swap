@@ -4,11 +4,9 @@
   import {
     autoDetectGrid,
     colorCheckForBee,
-    defaultGrid,
     ensureRecognizerLoaded,
     prepareImageSource,
     recognizeGrid,
-    refineGrid,
     sourceSize,
     summarizeRecognition,
   } from "../lib/recognize";
@@ -25,7 +23,6 @@
     cropPreviewDataUrl,
     exceedsImageCaps,
     focusableIn,
-    gridDelta,
     importCapsForPointer,
     isEditableTarget,
     PendingObjectUrls,
@@ -35,7 +32,7 @@
   } from "../lib/importFlow";
   import { pushToast } from "../lib/toasts.svelte";
   import type { ToastKind } from "../lib/uiTypes";
-  import ImportCalibration from "./ImportCalibration.svelte";
+  import ImportCalibrateStep from "./ImportCalibrateStep.svelte";
   import ImportModalConfirm from "./ImportModalConfirm.svelte";
   import ImportModalHeader from "./ImportModalHeader.svelte";
   import ImportModalProgress from "./ImportModalProgress.svelte";
@@ -453,52 +450,22 @@
         {#if step === "upload"}
           <ImportUploadStep onFile={loadFile} />
         {:else if step === "calibrate" && img && imgUrl && grid}
-          <ImportCalibration
+          <ImportCalibrateStep
+            {img}
             {imgUrl}
             {grid}
             {rows}
+            {natural}
             {busy}
             gridState={gridSource}
-            onGridChange={(g) => {
+            {loadSeq}
+            onGridChange={(g, source) => {
               gridDirty = true;
-              gridSource = 'manual';
+              gridSource = source;
               grid = g;
             }}
-            onSnap={() => {
-              if (img && grid) {
-                const before = grid;
-                const refined = refineGrid(img, rows, before);
-                const delta = gridDelta(before, refined);
-                if (delta < 0.5) {
-                  notify(t('importModal.snapNoChange'), 'info');
-                  return;
-                }
-                gridDirty = true;
-                gridSource = 'auto';
-                grid = refined;
-              }
-            }}
-            onAutoDetect={async () => {
-              if (!img) return;
-              const seq = loadSeq;
-              try {
-                await ensureRecognizerLoaded();
-                templatesReady = true;
-              } catch (err) {
-                console.error(err);
-                notify(t("import.recognitionFailed"), "warn");
-                return;
-              }
-              if (seq !== loadSeq || !img) return;
-              gridDirty = true;
-              gridSource = 'auto';
-              grid = autoDetectGrid(img, rows);
-            }}
-            onCenter={() => {
-              gridDirty = true;
-              gridSource = 'manual';
-              grid = defaultGrid(natural.w, natural.h, rows);
-            }}
+            onTemplatesReady={() => (templatesReady = true)}
+            onNotify={notify}
             onRun={runRecognition}
             onClose={requestClose}
           />
