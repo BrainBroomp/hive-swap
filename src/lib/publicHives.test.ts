@@ -237,7 +237,7 @@ describe('LocalHiveApi', () => {
 describe('voter token and api selection', () => {
   test('newVoterToken uses randomUUID with fallback', () => {
     expect(newVoterToken()).toMatch(/^[0-9a-f-]{36}$/);
-    const orig = crypto.randomUUID;
+    const orig = crypto.randomUUID.bind(crypto);
     (crypto as { randomUUID?: unknown }).randomUUID = undefined;
     try {
       expect(newVoterToken().startsWith('v-')).toBe(true);

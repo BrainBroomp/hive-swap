@@ -613,7 +613,7 @@ if (import.meta.main) {
   const host = process.env.HOST ?? "0.0.0.0";
   const dbPath = process.env.DB_PATH ?? "./hives.db";
   const app = createApp(dbPath);
-  Bun.serve({ port, hostname: host, fetch: app.fetch });
+  Bun.serve({ port, hostname: host, fetch: app.fetch.bind(app) });
   console.log(
     "HiveSwap public hives API listening on http://" +
       host +
