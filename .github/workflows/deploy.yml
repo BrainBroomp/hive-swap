@@ -64,6 +64,24 @@ jobs:
             exit 1
           fi
 
+          # Per-class caps from source assets (post-fix measured + ~8KB headroom each).
+          FACES=0
+          for f in src/assets/bees/faces-*.webp; do
+            FACES=$((FACES + $(gzip -c "$f" | wc -c)))
+          done
+          echo "Bee faces source gzip total: ${FACES} bytes (cap: 80000 bytes)"
+          if [ "$FACES" -gt 80000 ]; then
+            echo "::error::Bee faces source gzip ${FACES} bytes exceeds 80000 byte cap"
+            exit 1
+          fi
+
+          TEMPLATES=$(gzip -c src/data/templates.json | wc -c)
+          echo "templates.json gzip: ${TEMPLATES} bytes (cap: 95000 bytes)"
+          if [ "$TEMPLATES" -gt 95000 ]; then
+            echo "::error::templates.json gzip ${TEMPLATES} bytes exceeds 95000 byte cap"
+            exit 1
+          fi
+
       - name: Configure Pages
         uses: actions/configure-pages@v6
 
