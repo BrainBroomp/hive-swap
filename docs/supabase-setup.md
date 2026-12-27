@@ -9,7 +9,9 @@ required for local development or for the static GitHub Pages build until you pa
 1. Sign in at <https://supabase.com/dashboard> and click **New project**.
 2. Choose an organization, a project name (e.g. `hiveswap`), a strong database password, and a region.
 3. Wait for provisioning. Note the **Project Ref** (the subdomain in `https://<ref>.supabase.co`) —
-   you will need it in step 2.
+   you will need it in step 2. Current project values for this repo:
+   **Project Ref** `umwrqwbqnzlrpwxzuweq`, **Project URL**
+   `https://umwrqwbqnzlrpwxzuweq.supabase.co`.
 
 ## 2. Google Cloud: OAuth consent screen + OAuth client
 
@@ -23,10 +25,10 @@ required for local development or for the static GitHub Pages build until you pa
 4. Under **Authorized redirect URIs**, add **exactly**:
 
    ```
-   https://<ref>.supabase.co/auth/v1/callback
+   https://umwrqwbqnzlrpwxzuweq.supabase.co/auth/v1/callback
    ```
 
-   Replace `<ref>` with your Supabase Project Ref from step 1 (no trailing slash).
+   (Template: `https://<ref>.supabase.co/auth/v1/callback`, no trailing slash.)
 5. Copy the **Client ID** and **Client secret**.
 
 ## 3. Supabase: enable the Google provider
@@ -49,23 +51,44 @@ required for local development or for the static GitHub Pages build until you pa
 
 ## 5. Run the schema
 
-1. In Supabase Dashboard go to **SQL Editor → New query**.
-2. Paste the entire contents of [`supabase/schema.sql`](../supabase/schema.sql) and click **Run**.
-3. It is safe to re-run: policies, triggers and indexes are dropped/recreated idempotently.
-   It creates `public.hives` and `public.votes`, counter-sync triggers, indexes for `top`/`new`
-   sorting and `color`/`size` filters, and enables RLS so only the author of a hive (or owner of a
-   vote) can modify their rows.
+Two equivalent copies of the same schema are committed:
+
+- [`supabase/schema.sql`](../supabase/schema.sql) — paste into **SQL Editor → New query → Run**.
+- [`supabase/migrations/20261227140406_explore_hives_votes.sql`](../supabase/migrations/20261227140406_explore_hives_votes.sql)
+  — Supabase CLI migration for `supabase db push`.
+
+It is safe to re-run: policies, triggers and indexes are dropped/recreated idempotently.
+It creates `public.hives` and `public.votes`, counter-sync triggers, indexes for `top`/`new`
+sorting and `color`/`size` filters, and enables RLS so only the author of a hive (or owner of a
+vote) can modify their rows.
+
+**CLI link + dry-run/push (run locally after you authenticate; not executed by this lane):**
+
+```bash
+bunx supabase login
+bunx supabase link --project-ref umwrqwbqnzlrpwxzuweq
+bunx supabase db push --dry-run   # inspect SQL before touching the hosted DB
+bunx supabase db push             # apply migration to the hosted DB
+```
+
+If your CLI version lacks `--dry-run`, use `bunx supabase db diff --linked` to preview first.
 
 ## 6. Copy Project URL + anon key and wire the build
 
 1. In Supabase Dashboard go to **Project Settings → API** (or **Connect → API Keys**).
-2. Copy **Project URL** (looks like `https://<ref>.supabase.co`) and the **anon / publishable key**
-   (starts with `eyJ...` in older projects or `sb_publishable_...` in newer ones).
+2. Copy **Project URL** and the **anon / publishable key** (starts with `eyJ...` in older projects
+   or `sb_publishable_...` in newer ones). Values for the current hosted project:
+
+   | Env var | Value |
+   | --- | --- |
+   | `VITE_HIVESWAP_SUPABASE_URL` | `https://umwrqwbqnzlrpwxzuweq.supabase.co` |
+   | `VITE_HIVESWAP_SUPABASE_ANON_KEY` | `sb_publishable_1C0Zc9u0RjruQ9PPSL5Mow_o228TkSV` |
+
 3. Provide them at build time as environment variables:
 
    ```bash
-   VITE_HIVESWAP_SUPABASE_URL='https://<ref>.supabase.co' \
-   VITE_HIVESWAP_SUPABASE_ANON_KEY='<anon-or-publishable-key>' \
+   VITE_HIVESWAP_SUPABASE_URL='https://umwrqwbqnzlrpwxzuweq.supabase.co' \
+   VITE_HIVESWAP_SUPABASE_ANON_KEY='sb_publishable_1C0Zc9u0RjruQ9PPSL5Mow_o228TkSV' \
    bun run build
    ```
 
@@ -102,7 +125,7 @@ If you want to test the Supabase adapter without a cloud project:
 # Requires Docker; install the Supabase CLI (https://supabase.com/docs/guides/local-development)
 supabase init
 supabase start                      # starts Postgres, GoTrue, PostgREST, Studio locally
-supabase db reset                   # applies supabase/*.sql (copy schema.sql into supabase/migrations/)
+supabase db reset                   # applies supabase/migrations/*.sql automatically
 ```
 
 Then copy the local **API URL** and **anon key** printed by `supabase status` into
