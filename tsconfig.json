@@ -17,6 +17,8 @@
     "types": ["bun"],
     "allowImportingTsExtensions": true
   },
+  // scripts/** and server/** are excluded until their existing type errors are fixed
+  // (11 errors in 8 files, incl. server/server.ts:336 and scripts/metrics.ts:219).
   "include": [
     "src/**/*.ts",
     "src/**/*.svelte",

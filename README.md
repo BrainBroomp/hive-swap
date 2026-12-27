@@ -17,14 +17,14 @@
 - **Hive builder.** A palette of all 46 bees, brush / select / eraser tools, drag-and-drop, gifted ★ and mutation groups, whole-state undo/redo, and a one-click **Gift all** button for each hive.
 - **Explore suggested hives.** Browse community hive builds with filters for size, color, bee, gifted status, mutation, likes and search. Works out of the box in **local mode** with built-in seed cards and browser-local publishing/votes; an optional HTTP API server (`bun run server`) can be enabled for shared remote data.
 - **English and Russian.** Full EN/RU interface, switchable anytime with the EN / RU buttons in the header.
-- **Private and offline.** Everything runs in your browser: hives stay in local storage, screenshots are never uploaded, and the app is built as a single offline HTML file.
+- **Private and offline by default.** Everything runs in your browser: hives stay in local storage, screenshots are never uploaded, and the app is built as a single offline HTML file. If you opt into the remote Explore API (`bun run server`), Explore hive cards and votes are shared with that server; your own hives and screenshots still stay local.
 
-| Swap plan (demo loaded) | Combos catalog | Explore suggested hives |
-| --- | --- | --- |
+| Swap plan (demo loaded)                       | Combos catalog                                    | Explore suggested hives                     |
+| --------------------------------------------- | ------------------------------------------------- | ------------------------------------------- |
 | ![Swap plan](docs/screenshots/en/planner.jpg) | ![Combos catalog](docs/screenshots/en/combos.jpg) | ![Explore](docs/screenshots/en/explore.jpg) |
 
-| Screenshot guide | Recognition review | Natro import | Natro export |
-| --- | --- | --- | --- |
+| Screenshot guide                                          | Recognition review                                           | Natro import                                   | Natro export                                          |
+| --------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------- |
 | ![Screenshot guide](docs/screenshots/en/import-guide.jpg) | ![Recognition review](docs/screenshots/en/import-review.jpg) | ![Natro import](docs/screenshots/en/natro.jpg) | ![Natro export](docs/screenshots/en/natro-export.jpg) |
 
 Russian UI screenshots of the planner, combos catalog and Explore are in [`docs/screenshots/ru/`](docs/screenshots/ru/); the README in Russian is [here](README.ru.md).
@@ -38,18 +38,18 @@ Russian UI screenshots of the planner, combos catalog and Explore are in [`docs/
 
 ### Commands
 
-| Command | Purpose |
-| --- | --- |
-| `bun install` / `bun ci` | Install dependencies from `bun.lock` (`bun ci --frozen-lockfile` in CI) |
-| `bun run dev` | Start the Vite 8 dev server |
-| `bun run build` | Build the single-file offline `dist/index.html` (`vite-plugin-singlefile`) |
-| `bun run preview` | Preview the built `dist/` |
-| `bun test --coverage` | Run the Bun test suite with coverage (`bunfig.toml`; a 90% lines/functions threshold is configured there for cutover, currently commented out until per-file coverage reaches 90%). Alias: `bun run test` |
-| `bun run lint` | `bun lint` with type-aware rules from `bunfig.toml` |
-| `bun run check` | `svelte-check --tsconfig ./tsconfig.json` — Svelte typecheck |
-| `bun run typecheck` | `bun check` — TypeScript check |
-| `bun run format` / `bun run format:check` | `bun fmt .` / `bun fmt --check .` (or `bun fmt` directly) |
-| `bun run server` | Optional HTTP API for shared Explore hives (local mode is the default) |
+| Command                                   | Purpose                                                                                                                                                                            |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun install` / `bun ci`                  | Install dependencies from `bun.lock` (`bun ci --frozen-lockfile` in CI)                                                                                                            |
+| `bun run dev`                             | Start the Vite 8 dev server                                                                                                                                                        |
+| `bun run build`                           | Build the single-file offline `dist/index.html` (`vite-plugin-singlefile`)                                                                                                         |
+| `bun run preview`                         | Preview the built `dist/`                                                                                                                                                          |
+| `bun test --coverage`                     | Run the Bun test suite with coverage (`bunfig.toml`; active 90% per-file lines/functions threshold on `src/` and `server/`; CLI-only `scripts/**` excluded). Alias: `bun run test` |
+| `bun run lint`                            | `bun lint --no-script` with type-aware rules from `bunfig.toml` (requires Bun 1.5.0+)                                                                                              |
+| `bun run check`                           | `svelte-check --tsconfig ./tsconfig.json` — Svelte typecheck                                                                                                                       |
+| `bun run typecheck`                       | Alias of `bun run check`: `bun check` is shadowed by the `check` script, so it runs `svelte-check` (not Bun's native checker)                                                      |
+| `bun run format` / `bun run format:check` | `bun fmt .` / `bun fmt --check .` (or `bun fmt` directly); CI checks formatting of tooling config and READMEs                                                                      |
+| `bun run server`                          | Optional HTTP API for shared Explore hives (local mode is the default)                                                                                                             |
 
 ### Metrics comparison
 
@@ -59,21 +59,21 @@ Russian UI screenshots of the planner, combos catalog and Explore are in [`docs/
 
 Use `python3` with **Pillow** (`pip install Pillow`, or in a venv: `python3 -m venv .venv && .venv/bin/pip install Pillow`) for the template and fixture generators:
 
-| Command | Purpose |
-| --- | --- |
-| `python3 scripts/gen_templates.py` | Regenerates `src/data/templates.json` (56 templates covering all 46 bees) and `src/data/templates.NOTICE.txt`. No new art is downloaded: 24 real 32×32 Hive View crops are kept verbatim and 32 templates are synthesized from face silhouettes on measured box colors. |
-| `python3 scripts/gen_recognize_fixtures.py` | Generates recognition fixtures from the labeled corpus. |
-| `python3 scripts/bench_recognize_fixtures.py` | Generates the benchmark fixture from `docs/import-review-en.jpg`. |
+| Command                                       | Purpose                                                                                                                                                                                                                                                                 |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `python3 scripts/gen_templates.py`            | Regenerates `src/data/templates.json` (56 templates covering all 46 bees) and `src/data/templates.NOTICE.txt`. No new art is downloaded: 24 real 32×32 Hive View crops are kept verbatim and 32 templates are synthesized from face silhouettes on measured box colors. |
+| `python3 scripts/gen_recognize_fixtures.py`   | Generates recognition fixtures from the labeled corpus.                                                                                                                                                                                                                 |
+| `python3 scripts/bench_recognize_fixtures.py` | Generates the benchmark fixture from `docs/import-review-en.jpg`.                                                                                                                                                                                                       |
 
 `python3 scripts/extract_game_data.py` (game data extraction) is **stdlib-only** — no `pip install` needed.
 
 ## Architecture
 
 - **`src/lib/`** — pure logic: `solver.ts` (bounded exact branch-and-bound maximum cycle packing with integer-interned keys, heuristic fallback and an explicit `exact` flag), `combos.ts` (204 shapes, availability and gift/mutation/obtain step plans), `natro.ts`, `hive.ts`, `hivesReducer.ts` (whole-state undo/redo covering both hives, hive size and demo loads), `storage.ts` (versioned `hiveswap:v1` payload), `publicHives.ts` (local seed/publish/vote adapter plus optional HTTP API), `recognizeCore.ts` (pure RGBA recognizer: 46-bee / 56-template matching, empty-cell detection) with the browser adapter `recognize.ts`.
-- **`*.svelte.ts`** — Svelte 5 rune stores (`hives.svelte.ts`, `i18n.svelte.ts`, `toasts.svelte.ts`); **`src/components/*.svelte`** — Svelte UI components alongside the React components during migration.
+- **`*.svelte.ts`** — Svelte 5 rune stores (`hives.svelte.ts`, `i18n.svelte.ts`, `toasts.svelte.ts`); **`src/components/*.svelte`** — Svelte UI components.
 - **`src/data/`** — `bees.ts` (46 bees), `combos.json` (204 combos), `templates.json` (56 templates) + `templates.NOTICE.txt` provenance/attribution.
 - **Research & validation docs** — [`docs/recognition-benchmark.md`](docs/recognition-benchmark.md) (before/after recognizer accuracy and timing), [`docs/corpus/`](docs/corpus/README.md) (real hive screenshot corpus, labels and failure analysis), [`docs/hive-optimizer-plan.md`](docs/hive-optimizer-plan.md) (plan for optimal hive layouts and replacement suggestions).
-- **Build & deploy** — Vite 8 + `vite-plugin-singlefile` produce one offline `dist/index.html`; `.github/workflows/deploy.yml` runs lint, check, tests, build and a 600 KB gzip bundle-size budget, then publishes `dist/` to GitHub Pages on pushes to `main`.
+- **Build & deploy** — Vite 8 + `vite-plugin-singlefile` produce one offline `dist/index.html`; `.github/workflows/deploy.yml` runs lint, a scoped format check, check, tests, build and a 600 KB gzip bundle-size budget, then publishes `dist/` to GitHub Pages on pushes to `main`.
 - **Storage & privacy** — versioned `localStorage` key `hiveswap:v1` (plus `hiveswap:lang` for UI language); no backend required and no uploads, so hives and screenshots stay in your browser.
 
 ## Credits

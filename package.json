@@ -5,13 +5,16 @@
   "description": "HiveSwap — minimum Slot-Swapper swap planner for Bee Swarm Simulator (Hive Combos): RU/EN, screenshot import with color check, Natro Macro import, 204 combos.",
   "type": "module",
   "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "bun check",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "lint": "bun lint",
+    "lint": "node -e \"require('child_process').execFileSync('bun', ['lint', '--no-script'], {stdio: 'inherit'})\" --",
     "format": "bun fmt .",
     "format:check": "bun fmt --check .",
     "test": "bun test --coverage",
