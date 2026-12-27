@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
+  BEES,
+  MUTATION_GROUPS,
+  isBeeId,
+  isMutationId,
+  lookupBee,
+  lookupMutation,
+} from "../data/bees";
+import { findActiveCombos } from "./combos";
+import { buildDemo } from "./demo";
+import {
   COLS,
   EMPTY_KEY,
   HIVE_SIZES,
@@ -7,6 +17,7 @@ import {
   MAX_SIZE,
   cellCenter,
   cellKey,
+  cellsForSize,
   cloneCell,
   cloneCells,
   colRow,
@@ -85,6 +96,94 @@ describe("cloneCell / cloneCells", () => {
     expect(out.length).toBe(MAX_SIZE);
     expect(out[0]).toEqual(src[0]);
     expect(out[MAX_SIZE - 1]).toEqual(src[MAX_SIZE - 1]);
+  });
+});
+
+describe("cellsForSize (HTTP publish-length contract)", () => {
+  test("50-length input produces an exact-size output for every HIVE_SIZES entry", () => {
+    const full = Array.from({ length: MAX_SIZE }, (_, i) =>
+      i % 3 === 0 ? null : bee("Bee" + i, i % 2 === 0, i % 5 === 0 ? "Attack" : null),
+    );
+    for (const size of HIVE_SIZES) {
+      const out = cellsForSize(full, size);
+      expect(out.length).toBe(size);
+      expect(out).toEqual(full.slice(0, size));
+      expect(out[1]).not.toBe(full[1]);
+      expect(out[2]).not.toBe(full[2]);
+    }
+  });
+
+  test("pads short inputs with nulls and ignores hidden tail", () => {
+    const short = [bee("Basic"), bee("Vector", true, "Attack")];
+    const out = cellsForSize(short, 25);
+    expect(out.length).toBe(25);
+    expect(out.slice(0, 2)).toEqual(short);
+    expect(out.slice(2).every((c) => c === null)).toBe(true);
+    expect(out[0]).not.toBe(short[0]);
+  });
+
+  test("rejects unsupported sizes with RangeError", () => {
+    const full = emptyCells();
+    for (const size of [0, 24, 26, 51, -25, NaN, 7.5]) {
+      expect(() => cellsForSize(full, size)).toThrow(RangeError);
+    }
+  });
+});
+
+describe("identity lookups (prototype-safe)", () => {
+  test("null-prototype maps and lookup helpers reject inherited keys", () => {
+    for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"]) {
+      expect(lookupBee(key)).toBeUndefined();
+      expect(lookupMutation(key)).toBeUndefined();
+      expect(isBeeId(key)).toBe(false);
+      expect(isMutationId(key)).toBe(false);
+    }
+    expect(lookupBee("constructor")).toBeUndefined();
+    expect(lookupMutation("constructor")).toBeUndefined();
+  });
+
+  test("lookup helpers resolve every derived BeeId / MutationId", () => {
+    expect(BEES.length).toBe(46);
+    expect(MUTATION_GROUPS.length).toBe(8);
+    for (const b of BEES) {
+      expect(isBeeId(b.id)).toBe(true);
+      expect(lookupBee(b.id)).toBe(b);
+    }
+    for (const m of MUTATION_GROUPS) {
+      expect(isMutationId(m.id)).toBe(true);
+      expect(lookupMutation(m.id)).toBe(m);
+    }
+  });
+});
+
+describe("demo hive invariants", () => {
+  const demo = buildDemo();
+  const multiset = (cells: Cell[]) => {
+    const m = new Map<string, number>();
+    for (const c of cells) if (c) m.set(cellKey(c), (m.get(cellKey(c)) ?? 0) + 1);
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
+  };
+
+  test("preserves the full cell multiset between current and target", () => {
+    expect(demo.current.length).toBe(MAX_SIZE);
+    expect(demo.target.length).toBe(MAX_SIZE);
+    expect(multiset(demo.current)).toEqual(multiset(demo.target));
+    for (const c of demo.current) if (c) expect(isBeeId(c.bee)).toBe(true);
+  });
+
+  test("keeps 0 active combos in current and 8 in target", () => {
+    expect(findActiveCombos(demo.current, MAX_SIZE)).toHaveLength(0);
+    expect(findActiveCombos(demo.target, MAX_SIZE)).toHaveLength(8);
+    expect(demo.combos).toHaveLength(8);
+  });
+
+  test("exercises gifted and mutation cells (including a gifted+mutation combo)", () => {
+    const all = [...demo.current, ...demo.target];
+    expect(all.some((c) => c?.gifted)).toBe(true);
+    expect(all.some((c) => c?.mutation !== null && c?.mutation !== undefined)).toBe(true);
+    expect(all.some((c) => c?.gifted && c?.mutation)).toBe(true);
+    const active = findActiveCombos(demo.target, MAX_SIZE);
+    expect(active.some((a) => a.combo.slots.some((s) => s.gifted) && a.combo.mutation)).toBe(true);
   });
 });
 

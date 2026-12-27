@@ -25,8 +25,20 @@ export function cloneCell(c: Cell): Cell {
 
 /** Clones a cell array, normalising its length to MAX_SIZE (pad nulls, truncate extras). */
 export function cloneCells(cells: Cell[]): Cell[] {
-  const out = new Array<Cell>(MAX_SIZE).fill(null);
-  const limit = Math.min(cells.length, MAX_SIZE);
+  return cellsForSize(cells, MAX_SIZE);
+}
+
+/**
+ * Returns a fresh, deep-cloned Cell[] of exactly `size` slots for the HTTP
+ * publish boundary: the active prefix [0, size) is kept, the hidden tail above
+ * `size` is dropped, and short arrays are padded with nulls. Unlike cloneCells
+ * (which always normalises to MAX_SIZE = 50), this satisfies the server's
+ * `cells.length === size` contract. Throws RangeError for unsupported sizes.
+ */
+export function cellsForSize(cells: readonly Cell[], size: number): Cell[] {
+  rowsForSize(size);
+  const out = new Array<Cell>(size).fill(null);
+  const limit = Math.min(cells.length, size);
   for (let i = 0; i < limit; i++) out[i] = cloneCell(cells[i]);
   return out;
 }
@@ -81,14 +93,15 @@ export function parseKey(key: string): { bee: string; gifted: boolean; mutation:
   if (key === EMPTY_KEY) return null;
   try {
     const parsed: unknown = JSON.parse(key);
+    const mut: unknown = Array.isArray(parsed) ? parsed[2] : undefined;
     if (
       Array.isArray(parsed) &&
       parsed.length === 3 &&
       typeof parsed[0] === 'string' &&
       (parsed[1] === 0 || parsed[1] === 1) &&
-      (parsed[2] === null || typeof parsed[2] === 'string')
+      (mut === null || typeof mut === 'string')
     ) {
-      return { bee: parsed[0], gifted: parsed[1] === 1, mutation: parsed[2] };
+      return { bee: parsed[0], gifted: parsed[1] === 1, mutation: mut };
     }
   } catch {
     // Legacy format below.

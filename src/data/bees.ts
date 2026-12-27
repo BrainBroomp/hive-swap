@@ -2,7 +2,7 @@
 export type Rarity = "Common" | "Rare" | "Epic" | "Legendary" | "Mythic" | "Event";
 export type BeeColor = "None" | "Blue" | "Red";
 export interface Bee { id: string; ru: string; rarity: Rarity; rarityRu: string; color: BeeColor; colorRu: string; giftedDesc: string; abilities: string[]; }
-export const BEES: Bee[] = [
+const BEES_DATA = [
   {"id": "Basic", "ru": "Базовая", "rarity": "Common", "rarityRu": "Обычная", "color": "None", "colorRu": "Бесцветная", "giftedDesc": "x1.2 Pollen", "abilities": []},
   {"id": "Bomber", "ru": "Бомбер", "rarity": "Rare", "rarityRu": "Редкая", "color": "None", "colorRu": "Бесцветная", "giftedDesc": "x1.1 Bomb Pollen", "abilities": ["Buzz Bomb"]},
   {"id": "Brave", "ru": "Храбрая", "rarity": "Rare", "rarityRu": "Редкая", "color": "None", "colorRu": "Бесцветная", "giftedDesc": "+1 Bee Attack", "abilities": []},
@@ -49,10 +49,25 @@ export const BEES: Bee[] = [
   {"id": "Tabby", "ru": "Табби", "rarity": "Event", "rarityRu": "Ивентовая", "color": "None", "colorRu": "Бесцветная", "giftedDesc": "+50% Critical Power", "abilities": ["Scratch", "Tabby Love"]},
   {"id": "Vicious", "ru": "Злобная", "rarity": "Event", "rarityRu": "Ивентовая", "color": "Blue", "colorRu": "Синяя", "giftedDesc": "-15% Monster Respawn Times", "abilities": ["Impale", "Blue Bomb+"]},
   {"id": "Windy", "ru": "Ветреная", "rarity": "Event", "rarityRu": "Ивентовая", "color": "None", "colorRu": "Бесцветная", "giftedDesc": "+15% Instant White Conversion, x2 Boosts From Clouds", "abilities": ["White Boost", "Rain Cloud", "Tornado"]},
-];
-export const BEE_BY_ID: Record<string, Bee> = Object.fromEntries(BEES.map(b => [b.id, b]));
+] as const satisfies readonly Bee[];
+
+/** Union of all bee ids, derived from BEES_DATA (no hand-maintained duplicate list). */
+export type BeeId = (typeof BEES_DATA)[number]['id'];
+
+/** Widened to readonly Bee[] so consumers keep string-typed ids and cannot mutate the table. */
+export const BEES: readonly Bee[] = BEES_DATA;
+
+/**
+ * Null-prototype lookup maps: inherited keys such as "constructor" or
+ * "__proto__" never resolve to Object.prototype members.
+ */
+export const BEE_BY_ID: Readonly<Record<string, Bee>> = Object.assign(
+  Object.create(null) as Record<string, Bee>,
+  Object.fromEntries(BEES.map(b => [b.id, b])),
+);
+
 export interface MutationGroup { id: string; ru: string; en: string; short: string; }
-export const MUTATION_GROUPS: MutationGroup[] = [
+const MUTATION_GROUPS_DATA = [
   {"id": "Convert Rate", "ru": "Скорость конвертации", "en": "Convert Rate", "short": "CVT"},
   {"id": "Attack", "ru": "Атака", "en": "Attack", "short": "ATK"},
   {"id": "Gather Amount", "ru": "Сбор", "en": "Gather Amount", "short": "GTH"},
@@ -61,6 +76,33 @@ export const MUTATION_GROUPS: MutationGroup[] = [
   {"id": "Movespeed", "ru": "Скорость передвижения", "en": "Movespeed", "short": "SPD"},
   {"id": "Critical Chance", "ru": "Шанс крита", "en": "Critical Chance", "short": "CRT"},
   {"id": "Ability Rate", "ru": "Скорость способностей", "en": "Ability Rate", "short": "ABL"},
-];
-export const MUTATION_BY_ID: Record<string, MutationGroup> = Object.fromEntries(MUTATION_GROUPS.map(m => [m.id, m]));
+] as const satisfies readonly MutationGroup[];
+
+/** Union of all mutation group ids, derived from MUTATION_GROUPS_DATA. */
+export type MutationId = (typeof MUTATION_GROUPS_DATA)[number]['id'];
+
+export const MUTATION_GROUPS: readonly MutationGroup[] = MUTATION_GROUPS_DATA;
+
+export const MUTATION_BY_ID: Readonly<Record<string, MutationGroup>> = Object.assign(
+  Object.create(null) as Record<string, MutationGroup>,
+  Object.fromEntries(MUTATION_GROUPS.map(m => [m.id, m])),
+);
+
+/** Prototype-safe lookup helpers — prefer these over raw map indexing. */
+export function lookupBee(id: string): Bee | undefined {
+  return Object.hasOwn(BEE_BY_ID, id) ? BEE_BY_ID[id] : undefined;
+}
+
+export function lookupMutation(id: string): MutationGroup | undefined {
+  return Object.hasOwn(MUTATION_BY_ID, id) ? MUTATION_BY_ID[id] : undefined;
+}
+
+export function isBeeId(id: string): id is BeeId {
+  return Object.hasOwn(BEE_BY_ID, id);
+}
+
+export function isMutationId(id: string): id is MutationId {
+  return Object.hasOwn(MUTATION_BY_ID, id);
+}
+
 export const RARITY_ORDER: Rarity[] = ["Common","Rare","Epic","Legendary","Mythic","Event"];
