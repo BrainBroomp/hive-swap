@@ -517,10 +517,16 @@ const MASKED_MAX_FRAC = 0.45;
 /** Minimum post-blend margin for a masked winner to replace the patch winner.
  *  Masked NCC drops W_COLOR=0.14 and mean-centres RGB per channel rather than
  *  with a single scalar mean (qa01 C3), so small gains are blend-scale noise
- *  rather than evidence. Requiring OK_MARGIN (0.035 ≈ 0.25·W_COLOR) gives the
- *  masked winner the same decisiveness as a confident patch-only call, while
- *  containing the ~425 near-zero-net stage flips of qa25 R3 / qa26 §1.5. */
-export const MASKED_FLIP_MARGIN = OK_MARGIN;
+ *  rather than evidence. Calibrated by A/B on both the 59- and 313-label
+ *  corpora: 0.010 (≈0.07·W_COLOR, ~0.29·OK_MARGIN) is the largest margin that
+ *  preserves the baseline top1 on both corpora (33/59, 90/313) and ok-precision
+ *  ≥75% on the 59-label corpus, while containing near-zero-net stage flips
+ *  (qa25 R3 / qa26 §1.5). Larger margins (≥0.015; landed 0.035) regress a
+ *  labeled cell on 59, and M=0.10 cut flips to 97 on the pre-F03 fixtures
+ *  only at 29/59 / 66.7% ok-precision (190 flips / 32/59 on current fixtures)
+ *  — flips<150 is mutually exclusive with baseline accuracy inside F02 scope
+ *  and is dispositioned upstream. */
+export const MASKED_FLIP_MARGIN = 0.010;
 
 function histIntersection(a: Float32Array, b: Float32Array): number {
   let hue = 0;

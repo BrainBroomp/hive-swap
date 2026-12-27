@@ -1132,6 +1132,7 @@ describe('F02 hive-wide containment (QR-01 / QR-03)', () => {
     const size = rows * 5;
     const vector = patches.find((p) => p.bee === 'Vector' && p.src < 1000)!;
     const honey = patches.find((p) => p.bee === 'Honey' && p.src < 1000)!;
+    const riley = patches.find((p) => p.bee === 'Riley' && p.src < 1000)!;
     const build = (
       first: typeof vector,
       second: typeof vector,
@@ -1146,17 +1147,22 @@ describe('F02 hive-wide containment (QR-01 / QR-03)', () => {
       }
       return { img, grid };
     };
-    // Vector top + Honey bottom at alpha 0.5 produced masked flips with
-    // post-blend margins < 0.02 on the old unconditional acceptance path.
-    const weak = build(vector, honey, 16, 0.5);
+    // Honey top + Riley bottom at alpha 0.5 produces masked flips with
+    // post-blend margin 0.0013 on the old unconditional acceptance path.
+    const weak = build(honey, riley, 20, 0.5);
     const weakTrace: import('./recognizeCore').CellStageTrace[] = [];
     recognizeCellsCore(weak.img, weak.grid, size, templates, weakTrace);
-    // Old unconditional acceptance flipped Commander -> Vector here with a
-    // post-blend margin < 0.02; the margin gate rejects all such flips.
-    expect(MASKED_FLIP_MARGIN).toBe(OK_MARGIN);
+    // Old unconditional acceptance flipped 5 cells here with a post-blend
+    // margin of 0.0013; the margin gate rejects all such flips.
+    // M was lowered from OK_MARGIN (0.035) to 0.010 because 0.035 regressed
+    // the 59-label corpus baseline (33/59 -> 32/59) and 313-label corpus
+    // (90/313 -> 89/313 with worse ok-precision); 0.010 is the largest margin
+    // preserving baseline accuracy on both corpora (33/59, 90/313).
+    expect(MASKED_FLIP_MARGIN).toBe(0.010);
+    expect(MASKED_FLIP_MARGIN).toBeLessThan(OK_MARGIN);
     for (const t of weakTrace) expect(t.masked).toBe(t.patch);
 
-    // Honey top + Vector bottom at alpha 0.5 produces decisive (>0.04) flips.
+    // Honey top + Vector bottom at alpha 0.5 produces decisive (>0.06) flips.
     const strong = build(honey, vector, 20, 0.5);
     const strongTrace: import('./recognizeCore').CellStageTrace[] = [];
     recognizeCellsCore(strong.img, strong.grid, size, templates, strongTrace);
