@@ -6,6 +6,7 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
   import { t } from '../lib/i18n.svelte';
   import BoardCell from './BoardCell.svelte';
   import BoardHints from './BoardHints.svelte';
+  import ComboOutlines from './ComboOutlines.svelte';
   import type { SwapHint } from '../lib/uiTypes';
 
   const BASE_CELL_W = 124;
@@ -127,6 +128,98 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
     new Map(combos.map((c, i) => [c.code, i])),
   );
 
+  // Territorial outlines: union perimeter of each combo's hex cells, plus one
+  // badge cell per connected component (topmost-leftmost member).
+  const comboTerritory = $derived.by(() => {
+    const centers = Array.from({ length: size }, (_, idx) =>
+      cellCenter(idx, rows, GRID),
+    );
+    // Flat-top hex vertices relative to the center (matches hex-clip in app.css).
+    const vtx = [
+      [-BASE_CELL_W / 4, -BASE_CELL_H / 2],
+      [BASE_CELL_W / 4, -BASE_CELL_H / 2],
+      [BASE_CELL_W / 2, 0],
+      [BASE_CELL_W / 4, BASE_CELL_H / 2],
+      [-BASE_CELL_W / 4, BASE_CELL_H / 2],
+      [-BASE_CELL_W / 2, 0],
+    ] as const;
+    const neighborCache = new Map<number, number | null>();
+    function neighborAcross(idx: number, edge: number): number | null {
+      const key = idx * 6 + edge;
+      const cached = neighborCache.get(key);
+      if (cached !== undefined) return cached;
+      const c = centers[idx];
+      const a = vtx[edge];
+      const b = vtx[(edge + 1) % 6];
+      // Mirror the center across the edge midpoint: the exact neighbor center
+      // in this tiling (off-board when no center lands there).
+      const tx = c.x + a[0] + b[0];
+      const ty = c.y + a[1] + b[1];
+      let best: number | null = null;
+      let bestD = Infinity;
+      for (let j = 0; j < size; j++) {
+        if (j === idx) continue;
+        const d = Math.hypot(centers[j].x - tx, centers[j].y - ty);
+        if (d < bestD) {
+          bestD = d;
+          best = j;
+        }
+      }
+      const result = bestD < 1 ? best : null;
+      neighborCache.set(key, result);
+      return result;
+    }
+    const outlines: {
+      index: number;
+      code: string;
+      segments: [number, number, number, number][];
+    }[] = [];
+    const badgeCells = new Set<number>();
+    combos.forEach((combo, index) => {
+      const members = combo.cells.filter(
+        (i) => comboByCell.get(i)?.code === combo.code,
+      );
+      const segments: [number, number, number, number][] = [];
+      for (const idx of members) {
+        const c = centers[idx];
+        for (let k = 0; k < 6; k++) {
+          const n = neighborAcross(idx, k);
+          if (n != null && comboByCell.get(n)?.code === combo.code) continue;
+          const a = vtx[k];
+          const b = vtx[(k + 1) % 6];
+          segments.push([c.x + a[0], c.y + a[1], c.x + b[0], c.y + b[1]]);
+        }
+      }
+      outlines.push({ index, code: combo.code, segments });
+      const seen = new Set<number>();
+      for (const start of members) {
+        if (seen.has(start)) continue;
+        const stack = [start];
+        seen.add(start);
+        let rep = start;
+        while (stack.length) {
+          const cur = stack.pop()!;
+          const cc = centers[cur];
+          const rc = centers[rep];
+          if (cc.y < rc.y || (cc.y === rc.y && cc.x < rc.x)) rep = cur;
+          for (let k = 0; k < 6; k++) {
+            const n = neighborAcross(cur, k);
+            if (
+              n != null &&
+              comboByCell.get(n)?.code === combo.code &&
+              !seen.has(n)
+            ) {
+              seen.add(n);
+              stack.push(n);
+            }
+          }
+        }
+        badgeCells.add(rep);
+      }
+    });
+    return { outlines, badgeCells };
+  });
+
   const hl = $derived(new Set(highlight ?? []));
 
   function cellTopLeft(idx: number, rowsCount: number): { x: number; y: number } {
@@ -231,6 +324,7 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
         comboIndex={comboByCell.get(idx)
           ? comboIndexByCode.get(comboByCell.get(idx)!.code)
           : undefined}
+        showComboBadge={comboTerritory.badgeCells.has(idx)}
         isSelected={selected === idx}
         isHl={hl.has(idx)}
         hintRole={hint && hint.a === idx ? "a" : hint && hint.b === idx ? "b" : null}
@@ -284,6 +378,20 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
       {/each}
     {/if}
 
+    <ComboOutlines
+      outlines={comboTerritory.outlines.map((o) => ({
+        index: o.index,
+        segments: o.segments,
+        state:
+          emphasizeCombo == null
+            ? 'normal'
+            : emphasizeCombo === o.code
+              ? 'emphasized'
+              : 'dimmed',
+      }))}
+      boardW={BASE_BOARD_W}
+      boardH={baseH}
+    />
     <BoardHints {arrow} boardW={BASE_BOARD_W} boardH={baseH} />
   </div>
 </div>

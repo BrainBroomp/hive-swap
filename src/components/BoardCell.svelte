@@ -12,6 +12,8 @@
     combo: ActiveCombo | undefined;
     /** Position of this cell's combo in the board's active list (badge number = index + 1). */
     comboIndex?: number;
+    /** Render the combo number badge (one representative cell per cluster). */
+    showComboBadge?: boolean;
     isSelected: boolean;
     isHl: boolean;
     hintRole: "a" | "b" | null;
@@ -43,6 +45,7 @@
     cell,
     combo,
     comboIndex,
+    showComboBadge = false,
     isSelected,
     isHl,
     hintRole,
@@ -99,9 +102,6 @@
       <span
         aria-hidden="true"
         class="hex-clip absolute {combo && !hintRole ? 'inset-[3px]' : 'inset-[2px]'} {cell?.gifted && combo && !hintRole ? 'bg-gold' : isEmpty ? 'bg-bg-2' : 'bg-panel-3'}"
-        style:box-shadow={combo && comboHue && !preview
-          ? `inset 0 0 0 2px ${comboHue.bg}`
-          : undefined}
       ></span>
       <span
         class="hex-clip absolute flex items-center justify-center overflow-hidden transition-[filter] duration-[120ms]
@@ -151,7 +151,7 @@
             <path d="M12 5v14M5 12h14" />
           </svg>
         {/if}
-        {#if combo && comboIndex != null && comboHue && !preview}
+        {#if combo && comboIndex != null && comboHue && !preview && showComboBadge}
           <span
             aria-hidden="true"
             class="pointer-events-none absolute top-[11%] right-[15%] z-[6] grid size-[21px] place-items-center rounded-full text-[12px] leading-none font-extrabold tabular-nums"
