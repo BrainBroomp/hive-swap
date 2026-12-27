@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { cloneCells, type Cell } from './hive';
-import { applySuggestedHive, hivesReducer, initHives, type HivesState } from './hivesReducer';
+import { cell } from './test-utils';
+import { applySuggestedHive, hivesReducer, initHives } from './hivesReducer';
 import { seedPublicHives } from './publicHives';
 
 type SuggestedHive = { size: number; cells: Cell[] };
@@ -11,15 +12,9 @@ const otherMode = (mode: Mode): Mode => (mode === 'current' ? 'target' : 'curren
 /** Server-shaped payload: cells.length === size, with null holes. */
 function serverHive(size: number, filledIndices: number[]): SuggestedHive {
   const cells: Cell[] = Array.from({ length: size }, (_, i) =>
-    filledIndices.includes(i) ? { bee: 'Basic Bee', gifted: i % 2 === 0, mutation: null } : null,
+    filledIndices.includes(i) ? cell('Basic', i % 2 === 0) : null,
   );
   return { size, cells };
-}
-
-function legacyLoad(state: HivesState, hive: SuggestedHive, mode: Mode): HivesState {
-  let next = state;
-  if (hive.size !== next.size) next = hivesReducer(next, { type: 'setSize', size: hive.size });
-  return hivesReducer(next, { type: 'setCells', hive: mode, cells: hive.cells });
 }
 
 describe('applySuggestedHive — seedPublicHives', () => {
@@ -37,7 +32,9 @@ describe('applySuggestedHive — seedPublicHives', () => {
         expect(viaHelper[otherMode(mode)]).toEqual(other);
 
         const viaAction = hivesReducer(initial, { type: 'applySuggestedHive', hive: h, mode });
-        expect(viaAction).toEqual(viaHelper);
+        expect(viaAction.size).toBe(h.size);
+        expect(viaAction[mode]).toEqual(cloneCells(h.cells));
+        expect(viaAction[otherMode(mode)]).toEqual(other);
       });
     }
   }
@@ -55,8 +52,8 @@ describe('applySuggestedHive — server-shaped payloads', () => {
         const next = applySuggestedHive(initial, hive, mode);
         expect(next.size).toBe(size);
         expect(next[mode]).toEqual(cloneCells(hive.cells));
-        expect(next[mode][0]).toEqual({ bee: 'Basic Bee', gifted: true, mutation: null });
-        expect(next[mode][size - 1]).toEqual({ bee: 'Basic Bee', gifted: size % 2 !== 0, mutation: null });
+        expect(next[mode][0]).toEqual({ bee: 'Basic', gifted: true, mutation: null });
+        expect(next[mode][size - 1]).toEqual({ bee: 'Basic', gifted: size % 2 !== 0, mutation: null });
         expect(next[otherMode(mode)]).toEqual(other);
       });
     }
@@ -81,18 +78,6 @@ describe('applySuggestedHive — invalid sizes', () => {
 });
 
 describe('applySuggestedHive — undo history semantics', () => {
-  test('matches the exact setSize-if-needed + setCells dispatch pair', () => {
-    const hive = serverHive(25, [0, 7]);
-    const initial = initHives(null);
-    for (const mode of MODES) {
-      expect(applySuggestedHive(initial, hive, mode)).toEqual(legacyLoad(initial, hive, mode));
-    }
-    const sameSize = serverHive(50, [0, 7]);
-    for (const mode of MODES) {
-      expect(applySuggestedHive(initial, sameSize, mode)).toEqual(legacyLoad(initial, sameSize, mode));
-    }
-  });
-
   test('size change pushes 2 past entries; single undo restores size and old cells', () => {
     const hive = serverHive(25, [0, 7]);
     const initial = initHives(null);

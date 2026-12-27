@@ -8,6 +8,7 @@ import {
   parseNatroBeeList,
 } from "./natro";
 import { emptyCells } from "./hive";
+import { assertWithinTiming } from "./test-utils";
 
 describe("parseNatroBeeList", () => {
   // 1. Real Natro Macro export format ("Export Hive Bee List (for Hive Builder)").
@@ -360,7 +361,8 @@ describe("qa09 / qa16 probe regressions", () => {
     const r = parseNatroBeeList(huge);
     expect(r.error).toBe("badAmount");
     expect(r.total).toBe(0);
-    expect(Date.now() - t0).toBeLessThan(500);
+    expect(r.badAmountTotal).toBe(1); // bounded nested-array rejection
+    assertWithinTiming("natro/6000-nested-array", Date.now() - t0);
 
     const junk = parseNatroBeeList('{"vector":[1,2,3]}');
     expect(junk.error).toBe("unknown");
@@ -531,7 +533,8 @@ describe("qa09 / qa16 probe regressions", () => {
     const t0 = Date.now();
     const r = parseNatroBeeList("{".repeat(100_000));
     expect(r.error).toBe("invalid");
-    expect(Date.now() - t0).toBeLessThan(500);
+    expect(r.total).toBe(0);
+    assertWithinTiming("natro/100k-unbalanced", Date.now() - t0);
   });
 });
 

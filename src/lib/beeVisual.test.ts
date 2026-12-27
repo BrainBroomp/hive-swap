@@ -23,7 +23,6 @@ describe('beeVisual', () => {
   });
 
   test('cellBackground returns a string for an unknown bee', () => {
-    expect(typeof cellBackground('NoSuchBee')).toBe('string');
     expect(cellBackground('NoSuchBee')).toBe(cellBackground(''));
     expect(cellBackground('NoSuchBee')).toBe(
       'linear-gradient(160deg,#ffe78f,#ffd257)',

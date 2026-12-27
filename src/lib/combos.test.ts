@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { describe, expect, it as bunIt } from 'bun:test';
+import { hc312PlainHive, hc369PlainHive, hc471PartialHive, lcg, sameMultiset, multiset } from './test-utils';
 import { BEES, MUTATION_GROUPS } from '../data/bees';
 import {
   BUILT_COMBOS,
@@ -25,31 +27,20 @@ import { buildDemo } from './demo';
 import { COLS, MAX_ROWS, cellKey, cloneCells, countBees, emptyCells, parseKey } from './hive';
 import type { Cell } from './hive';
 
-let failures = 0;
+// Per-test failure counter carried via ALS so --concurrent cannot mix
+// check() results between tests.
+const failureScope = new AsyncLocalStorage<{ count: number }>();
+const it: typeof bunIt = ((name: string, fn: () => void | Promise<void>) =>
+  bunIt(name, () => failureScope.run({ count: 0 }, () => fn()))) as typeof bunIt;
 function check(cond: boolean, msg: string) {
   if (!cond) {
-    failures++;
+    const scope = failureScope.getStore();
+    if (scope) scope.count++;
     console.error('FAIL:', msg);
   }
 }
 function expectNoFailures() {
-  expect(failures).toBe(0);
-}
-
-function multiset(cells: Cell[]): Map<string, number> {
-  const m = new Map<string, number>();
-  for (const c of cells) {
-    if (!c) continue;
-    const k = cellKey(c);
-    m.set(k, (m.get(k) ?? 0) + 1);
-  }
-  return m;
-}
-
-function sameMultiset(a: Map<string, number>, b: Map<string, number>): boolean {
-  if (a.size !== b.size) return false;
-  for (const [k, v] of a) if (b.get(k) !== v) return false;
-  return true;
+  expect(failureScope.getStore()?.count ?? 0).toBe(0);
 }
 
 const demo = buildDemo();
@@ -57,7 +48,6 @@ const demo = buildDemo();
 describe('combos', () => {
   // 1) Every combo stamped into an empty 50-slot hive must become active at its placement.
   it('activates every combo right after stamping into an empty hive', () => {
-    failures = 0;
     for (const b of BUILT_COMBOS) {
       const res = applyComboToCells(emptyCells(), b.combo, 50);
       check(!!res, `${b.combo.code} stamp returned null`);
@@ -78,7 +68,6 @@ describe('combos', () => {
   // 2) Demo target: stamping every combo buildable from the demo bees must
   //    preserve the multiset, so the swap plan stays feasible.
   it('preserves the demo multiset when stamping buildable combos', () => {
-    failures = 0;
     const before = multiset(demo.target);
     let buildableChecked = 0;
     for (const b of BUILT_COMBOS) {
@@ -114,7 +103,6 @@ describe('combos', () => {
 
   // 3) Re-apply twice is idempotent-ish (combo already there → all matched).
   it('matches all slots when re-applying an existing combo', () => {
-    failures = 0;
     const b = BUILT_COMBOS.find((x) => x.combo.code === 'HC301')!;
     const first = applyComboToCells(demo.target, b.combo, 50)!;
     const second = applyComboToCells(first.cells, b.combo, 50)!;
@@ -125,7 +113,6 @@ describe('combos', () => {
 
   // 4) Size filtering: all 204 shapes are small enough for the 25-slot hive.
   it('fits all combos in 25 slots', () => {
-    failures = 0;
     const size = 25;
     let fitsCount = 0;
     for (const c of COMBOS) if (comboFitsSize(c, size)) fitsCount++;
@@ -135,7 +122,6 @@ describe('combos', () => {
 
   // 5) Count sanity on demo.
   it('has expected bee and combo counts on demo', () => {
-    failures = 0;
     check(countBees(demo.current, 50) === 50, 'demo current should have 50 bees');
     check(countBees(demo.target, 50) === 50, 'demo target should have 50 bees');
     check(findActiveCombos(demo.current, 50).length === 0, 'demo current should have no combos');
@@ -145,7 +131,6 @@ describe('combos', () => {
 
   // 6) Cloning safety: stamping must not mutate the input array.
   it('does not mutate its input array when stamping', () => {
-    failures = 0;
     const snapshot = cloneCells(demo.target);
     const b = BUILT_COMBOS[10];
     applyComboToCells(demo.target, b.combo, 50);
@@ -155,7 +140,6 @@ describe('combos', () => {
 
   // 7) "Combos from my bees" — buildable from the existing bees only (no bees added or removed).
   it('counts only combos buildable from existing bees', () => {
-    failures = 0;
     check(countBuildableCombos(emptyCells(), 50) === 0, 'empty hive should have no buildable combos');
 
     // A hive made of one plain combo's bees: that combo is buildable, and every
@@ -251,12 +235,10 @@ describe('combos', () => {
       return { buildable: missing.length === 0, missing, haveSlots: bestCount, totalSlots: n };
     };
 
-    let seed = 0x5eed1234;
-    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const rand = lcg(0x5eed1234);
     const pick = <T,>(arr: readonly T[]) => arr[Math.floor(rand() * arr.length)];
     const beeIds = BEES.map((b) => b.id);
     const mutIds = MUTATION_GROUPS.map((m) => m.id);
-    failures = 0;
     let mixedCases = 0;
     for (let t = 0; t < 2000; t++) {
       const size = 8 + Math.floor(rand() * 8);
@@ -378,12 +360,8 @@ describe('combos', () => {
   //     gifted combo upgradeable (not buildable, not needs-bees), and the
   //     assignment is injective with distinct sources for duplicate slots.
   it('classifies plain species matches as upgradeable and missing only absent species', () => {
-    failures = 0;
     const byCode = (code: string) => COMBOS.find((c) => c.code === code)!;
-    const cells = emptyCells();
-    cells[0] = { bee: 'Fuzzy', gifted: false, mutation: null };
-    cells[1] = { bee: 'Rage', gifted: false, mutation: null };
-    cells[2] = { bee: 'Lion', gifted: false, mutation: null };
+    const cells = hc369PlainHive();
     const hc369 = byCode('HC369');
     const av = comboAvailability(hc369, cells, 50);
     check(av.status === 'upgradeable', `HC369 plain should be upgradeable, got ${av.status}`);
@@ -393,18 +371,13 @@ describe('combos', () => {
 
     // Gifted combo with plain bees: upgradeable via Star Treat.
     const hc312 = byCode('HC312');
-    const giftedCells = emptyCells();
-    ['Stubborn', 'Exhausted', 'Tabby'].forEach((bee, i) => {
-      giftedCells[i] = { bee, gifted: false, mutation: null };
-    });
+    const giftedCells = hc312PlainHive();
     const gav = comboAvailability(hc312, giftedCells, 50);
     check(gav.status === 'upgradeable' && gav.upgradeSteps === 3 && gav.missing.length === 0, 'HC312 plain should be upgradeable with 3 gift steps');
 
     // Duplicate slots get distinct sources; absent species reported once aggregated.
     const hc471 = byCode('HC471');
-    const dupCells = emptyCells();
-    dupCells[0] = { bee: 'Tadpole', gifted: false, mutation: 'Gather Amount' };
-    dupCells[1] = { bee: 'Bomber', gifted: false, mutation: 'Gather Amount' };
+    const dupCells = hc471PartialHive();
     const dav = comboAvailability(hc471, dupCells, 50);
     check(dav.status === 'needs-bees', 'HC471 with 1 of 3 Tadpoles should need bees');
     check(dav.missing.length === 1 && dav.missing[0].bee === 'Tadpole' && dav.missing[0].count === 2, `HC471 missing wrong: ${JSON.stringify(dav.missing)}`);
@@ -412,7 +385,6 @@ describe('combos', () => {
 
     check(countReachableCombos(emptyCells(), 50) === 0, 'empty hive reaches no combos');
     check(countReachableCombos(cells, 50) > countBuildableCombos(cells, 50), 'reachable count must include upgradeable combos');
-    check(countReachableCombos(cells, 50) >= countBuildableCombos(cells, 50), 'reachable >= buildable');
     expectNoFailures();
   });
 
@@ -449,12 +421,10 @@ describe('combos', () => {
       return best;
     };
     const UNMATCHABLE_COST = 1_000_000;
-    let seed = 0x1234abcd;
-    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const rand = lcg(0x1234abcd);
     const pick = <T,>(arr: readonly T[]) => arr[Math.floor(rand() * arr.length)];
     const beeIds = ['Fuzzy', 'Rage', 'Lion', 'Vector', 'Tadpole'];
     const mutIds = MUTATION_GROUPS.map((m) => m.id);
-    failures = 0;
     for (let t = 0; t < 600; t++) {
       const size = 4 + Math.floor(rand() * 5);
       const cells: Cell[] = Array.from({ length: size }, () =>
@@ -512,7 +482,6 @@ describe('combos', () => {
 
   // 10) Data integrity of the 204 combo definitions + activation in both hive sizes.
   it('has valid bee ids, mutations, coordinates and connected shapes', () => {
-    failures = 0;
     const beeIds = new Set(BEES.map((b) => b.id));
     const mutIds = new Set(MUTATION_GROUPS.map((m) => m.id));
     // Doubled row coordinate matching combos.ts W(): even 1-based cols shift by +1.
@@ -574,10 +543,7 @@ describe('combos', () => {
   // 11) Sequential step plans for mutation / gift / obtain / reroll / swap.
   it('plans 3 Bitterberry steps for plain HC369 bees', () => {
     const combo = COMBOS.find((c) => c.code === 'HC369')!;
-    const cells = emptyCells();
-    ['Fuzzy', 'Rage', 'Lion'].forEach((bee, i) => {
-      cells[i] = { bee, gifted: false, mutation: null };
-    });
+    const cells = hc369PlainHive();
     const plan = buildComboPlan(combo, cells, 50);
     expect(plan.steps.length).toBe(3);
     expect(plan.steps.map((s) => s.order)).toEqual([1, 2, 3]);
@@ -593,10 +559,7 @@ describe('combos', () => {
 
   it('plans 3 Star Treat steps for plain HC312 bees', () => {
     const combo = COMBOS.find((c) => c.code === 'HC312')!;
-    const cells = emptyCells();
-    ['Stubborn', 'Exhausted', 'Tabby'].forEach((bee, i) => {
-      cells[i] = { bee, gifted: false, mutation: null };
-    });
+    const cells = hc312PlainHive();
     const plan = buildComboPlan(combo, cells, 50);
     expect(plan.steps.length).toBe(3);
     for (const s of plan.steps) {
@@ -626,9 +589,7 @@ describe('combos', () => {
 
   it('uses distinct sources for duplicate slots and emits obtain steps for absent species', () => {
     const combo = COMBOS.find((c) => c.code === 'HC471')!;
-    const cells = emptyCells();
-    cells[0] = { bee: 'Tadpole', gifted: false, mutation: 'Gather Amount' };
-    cells[1] = { bee: 'Bomber', gifted: false, mutation: 'Gather Amount' };
+    const cells = hc471PartialHive();
     const plan = buildComboPlan(combo, cells, 50);
     const assigned = plan.assignment.filter((c) => c !== null);
     expect(new Set(assigned).size).toBe(assigned.length);
@@ -1014,8 +975,7 @@ describe('combos', () => {
         );
       });
 
-    let seed = 0xc0ffee;
-    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const rand = lcg(0xc0ffee);
     const bees = [...new Set(COMBOS.flatMap((c) => c.slots.map((s) => s.bee)))];
     const muts = ['Attack', 'Convert Rate', 'Gather Amount', null];
     for (let t = 0; t < 300; t++) {

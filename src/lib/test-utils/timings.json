@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "unit": "ms",
+  "note": "Warmed single-test baselines measured on Bun 1.5.0; assert with generous margins (20x + 100ms floor) so only runaway regressions fail.",
+  "tests": {
+    "solver/16-key-p95": 9,
+    "solver/16-key-max": 25,
+    "natro/6000-nested-array": 1,
+    "natro/100k-unbalanced": 5
+  }
+}

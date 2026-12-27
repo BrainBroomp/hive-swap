@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import type { Cell } from './hive';
 import { MAX_SIZE } from './hive';
 import {
   HISTORY_LIMIT,
@@ -12,7 +11,7 @@ import {
   type HivesState,
 } from './hivesReducer';
 
-const bee = (id: string, gifted = false, mutation: string | null = null): Cell => ({ bee: id, gifted, mutation });
+import { cell as bee } from './test-utils';
 
 function run(state: HivesState, ...actions: HivesAction[]): HivesState {
   return actions.reduce(hivesReducer, state);

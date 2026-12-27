@@ -33,15 +33,8 @@ import {
   type Cell,
 } from "./hive";
 
-const bee = (
-  name: string,
-  gifted = false,
-  mutation: string | null = null,
-): Cell => ({
-  bee: name,
-  gifted,
-  mutation,
-});
+import { cell as bee } from './test-utils';
+
 
 describe("constants and empty board", () => {
   test("grid constants match the in-game honeycomb", () => {

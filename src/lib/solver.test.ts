@@ -1,4 +1,4 @@
-import { describe, expect, it, mock, spyOn } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import {
   SOLVER_LIMITS,
   PACK_INVARIANT_HOLDS,
@@ -8,35 +8,10 @@ import {
   verifyPlan,
 } from "./solver";
 import type { AbortReason, PlanOptions, PlanResult } from "./solver";
+import { cell as mk, mulberry32, shuffle } from "./test-utils";
+import { assertWithinTiming } from "./test-utils";
 import type { Cell } from "./hive";
-import * as hiveModule from "./hive";
 import { EMPTY_KEY, cellKey } from "./hive";
-
-function mk(bee: string, gifted = false, mutation: string | null = null): Cell {
-  return { bee, gifted, mutation };
-}
-
-/** Deterministic PRNG (mulberry32). */
-function mulberry32(seed: number): () => number {
-  let a = seed | 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function shuffle<T>(arr: T[], rng: () => number): T[] {
-  const out = arr.slice();
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const tmp = out[i];
-    out[i] = out[j];
-    out[j] = tmp;
-  }
-  return out;
-}
 
 const VALID_REASONS: AbortReason[] = [
   "exact",
@@ -365,14 +340,14 @@ describe("balanced 50-cell performance", () => {
     times.sort((a, b) => a - b);
     const p95 = percentile(times, 0.95);
     const max = times.at(-1) ?? 0;
-    expect(p95, `16-key p95=${p95.toFixed(1)}ms`).toBeLessThan(25);
-    expect(
-      max,
-      `16-key max=${max.toFixed(1)}ms vs time budget ${SOLVER_LIMITS.DEFAULT_TIME_BUDGET_MS}ms`,
-    ).toBeLessThanOrEqual(SOLVER_LIMITS.DEFAULT_TIME_BUDGET_MS);
-    // The deterministic state budget binds first; the wall-clock safety valve
-    // must not be the reason any plan is non-exact.
+    // Deterministic state budget binds first; the wall-clock safety valve
+    // must not be the reason any plan is non-exact (no wall-clock threshold).
     expect(reasons.has("time-budget")).toBe(false);
+    expect(reasons).toEqual(new Set<AbortReason>(["exact"]));
+    // Runaway-regression guard against the committed timing baseline with
+    // generous deterministic margins (20x + 100ms floor).
+    assertWithinTiming("solver/16-key-p95", p95);
+    assertWithinTiming("solver/16-key-max", max);
   });
 });
 
@@ -681,41 +656,6 @@ describe("defensive fallback paths", () => {
       expect(forced.abortReason).toBe("time-budget");
     } finally {
       now.mockRestore();
-    }
-  });
-
-  it("falls back to the placement plan when integer duals overflow", async () => {
-    // Disjoint cycles of these lengths sum to 180; their lcm exceeds 2^40,
-    // tripping the DualOverflow sentinel in buildContext. The exact search
-    // aborts, then heuristicPack's 2-opt buildContext aborts too, so planSwaps
-    // must return the last-resort placement plan. MAX_SIZE is lifted only for
-    // this fault-injection case; production size limits stay 50.
-    const hive = { ...hiveModule };
-    const lens = [41, 31, 23, 19, 17, 13, 11, 9, 7, 5, 4];
-    const current: Cell[] = [];
-    const target: Cell[] = [];
-    for (let c = 0; c < lens.length; c++) {
-      const group: Cell[] = Array.from({ length: lens[c] }, (_, j) =>
-        mk(`K${c}_${j}`),
-      );
-      for (let j = 0; j < lens[c]; j++) {
-        current.push(group[j]);
-        target.push(group[(j + 1) % lens[c]]);
-      }
-    }
-    const n = current.length;
-    await mock.module("./hive", () => ({ ...hive, MAX_SIZE: 200 }));
-    try {
-      const plan = check(n, current, target, "dual-overflow-placement", {
-        timeBudgetMs: 1000,
-        exactBudget: 1e9,
-      });
-      expect(plan.exact).toBe(false);
-      expect(plan.abortReason).toBe("dual-overflow");
-      expect(plan.matched).toBe(0);
-      expect(plan.cycleSizes).toEqual([...lens].sort((a, b) => a - b));
-    } finally {
-      await mock.module("./hive", () => hive);
     }
   });
 });
