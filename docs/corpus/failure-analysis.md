@@ -215,3 +215,67 @@ UI, Blessing balloon occluding corner, levels 14/15):
    templates, or explicitly reject the image as out-of-distribution with a
    "straight-on Hive View screenshot required" warning. Never fold perspective
    board results into flat Hive View labeled accuracy.
+
+## R5 merged recognizer remeasurement (final)
+
+Five staged core commits (plus this docs remeasurement) landed the merged
+subset of the three blind oracles. All guardrails held at every commit and in
+the final tree:
+
+| Guardrail | Threshold | Final |
+|---|---:|---:|
+| Corpus manual-grid labeled top1 | >=33/59 | **33/59 (55.9%)** |
+| Corpus ok precision | >=75% | **16/20 (80.0%)** |
+| Real-shot auto-detect top1 (39) | >=36/39 | **36/39 (92.3%)** |
+| Real-shot hive-wide top1 (39) | >=36/39 | **37/39 (94.9%)** |
+| LOO synth→real transfer | >=19/22 | **19/22 (86.4%)** |
+| B synth→real transfer | >=8/12 | **8/12 (66.7%)** |
+| Per-cell median speed | <=6 ms | **~3.1–4.4 ms/cell** |
+
+Stage summary:
+
+1. **EM prior gating + pruned-score pollution fix**: pruned bees get
+   `min(full)-eps`; high-confidence patch-only `ok` cells are frozen and are the
+   only cluster anchors; pairwise EM log-prior swing clamped to <=0.06;
+   EM-changed winners capped at `check`. Corpus flips 346→296, ok precision
+   21/25 (84%) → 16/20 (80%) at top1 33/59. Dominant flip source is
+   `maskedRescoreTop3` (404 stage flips), not EM.
+2. **Mutation ROI + gifted ring**: upper-left digit-stroke ROI with
+   dark-outline stroke detection and `GAME_MUTATION_COLORS` hue mapping
+   (corpus mutation>=0.5 dropped ~80%→46/885 = 5.2%; image15 9/50, image10
+   4/50, image18 0/50). Gifted ring multi-radius 0.95/1.0/1.05,
+   `GIFTED_MIN_CH` 40→28, bimodal split on gold-bevel skins, saturated
+   non-gold border suppression. Fewer than 10 confident visual gifted labels
+   exist in images 15+18, so gifted probabilities are distribution sanity only
+   (max prob 0.349, zero >=0.85 false positives on skin hives).
+3. **Descriptor weighting A/B (reverted) + skin-robust pruning**: spatial
+   bottom-band weighting (0.3 / 0.5, RGB-only variant) regressed LOO
+   19→17/18 and real-shot auto 36→32/35, so it was reverted per guardrail.
+   Robust box sampling (trimmed median of edge strips excluding near-white
+   digits and gold bevel), skin-adaptive inner-only fallback when
+   `maxBox < 0.35`, and cheap-rank-of-label diagnostics shipped
+   (inner@24 55/59, union@24 57/59 recall on labeled cells).
+4. **Recognition-scored grid hypotheses + shift refinement**:
+   `autoDetectGridWithDiagnosticsCore` ranks gold-CC shape hypotheses and
+   scale variants by cheap recognition score (mean patch score + 0.5×relative
+   margin + row prior), applies icon-centroid least-squares shift refinement to
+   the top 2, and falls back to `defaultGrid` on low confidence.
+   `bench-corpus.ts --auto` grid match on the 18 manual grids improved from
+   4/18 (shape-only baseline) to **6/18**; perspective/cropped shots remain
+   the dominant auto-grid failure mode, so manual grid remains the benchmark
+   default.
+5. **Perspective detect-and-warn + conservative empty**:
+   `perspectiveWarnCore` measures icon-centroid row-spacing gradient and
+   lattice residual; flagged hives cap `ok`→`check` and surface additive
+   `perspectiveFlagged` on each cell (no rectification/homography sampling).
+   `PALE_BEE_SCORE_MIN` lowered 0.85→0.55 so flat-fill cells are only
+   declared empty when no bee scores >=0.55.
+
+### Explicitly deferred (not implemented)
+
+- Combo-outline prior; harvesting real templates from corpus cells;
+  transductive cluster extension beyond patch-ok anchors; widening masked
+  rescoring beyond top-3; ML classifier; synth digit/border augmentation.
+- Perspective rectification / homography warp: rejected by
+  `docs/corpus/perspective-experiment.md` (warped image16 top1 4/23 = 17.4%,
+  bottom-half okFrac 4.0%; mild-case 01 also worsened 4/45→0/40 ok).

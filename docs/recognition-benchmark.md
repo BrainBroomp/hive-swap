@@ -25,9 +25,9 @@ Image: 1600×1000, aspect 1.6000 (16:9 = 1.7778). Default grid: cx=627.8 cy=207.
 
 | Algorithm / grid | Grid params | ≈defaultGrid? | top1 (39) | top3 (39) | ok (labeled) | ok precision | check | none | empty | unknown ok (11) | ms/cell median | ms/50 cells |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| NEW autoDetectGridCore | cx=530.6 cy=313.7 cw=35.1 ch=33.5 | no | 36/39 (92.3%) | 37/39 (94.9%) | 26 | 25/26 (96.2%) | 23 | 1 | 0 | 0 | 3.73 | 189.4 |
-| OLD autoDetectGridCore | cx=252.1 cy=270.7 cw=41.6 ch=39.2 | no | 1/39 (2.6%) | 2/39 (5.1%) | 2 | 0/2 (0.0%) | 48 | 0 | n/a | 0 | 5.54 | 282.6 |
-| OLD on NEW auto grid (shared grid) | cx=530.6 cy=313.7 cw=35.1 ch=33.5 | no | 37/39 (94.9%) | 37/39 (94.9%) | 25 | 25/25 (100.0%) | 25 | 0 | n/a | 0 | 5.81 | 295.7 |
+| NEW autoDetectGridCore | cx=530.6 cy=313.7 cw=35.1 ch=33.5 | no | 36/39 (92.3%) | 37/39 (94.9%) | 26 | 25/26 (96.2%) | 23 | 1 | 0 | 0 | 4.39 | 220.2 |
+| OLD autoDetectGridCore | cx=252.1 cy=270.7 cw=41.6 ch=39.2 | no | 1/39 (2.6%) | 2/39 (5.1%) | 2 | 0/2 (0.0%) | 48 | 0 | n/a | 0 | 6.24 | 320.3 |
+| OLD on NEW auto grid (shared grid) | cx=530.6 cy=313.7 cw=35.1 ch=33.5 | no | 37/39 (94.9%) | 37/39 (94.9%) | 25 | 25/25 (100.0%) | 25 | 0 | n/a | 0 | 6.58 | 331.1 |
 
 Confusions (expected→got on the 39 labeled cells, max 15 per run):
 
@@ -39,7 +39,7 @@ Supplementary — NEW hive-wide `recognizeCellsCore` (masked rescoring + EM prio
 
 | Grid | top1 (39) | top3 (39) | ok precision |
 | --- | --- | --- | --- |
-| cx=530.6 cy=313.7 cw=35.1 ch=33.5 | 36/39 (92.3%) | 36/39 (92.3%) | 34/36 (94.4%) |
+| cx=530.6 cy=313.7 cw=35.1 ch=33.5 | 35/39 (89.7%) | 36/39 (92.3%) | 30/31 (96.8%) |
 
 ## B. Synth-composite → real transfer (proxy for synthesized templates)
 
@@ -67,7 +67,7 @@ Flip diagnosis (cheap-score rank out of 46 bees, full-score rank, masked rescori
 | Bee | NEW got | cheap rank (pruned?) | full rank | true / winner score | mask winner (true blended) | EM winner | cause |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Tadpole | Buoyant | 3 (no) | 4 | 0.609 / 0.725 | Diamond (0.609) | Buoyant | full-score descriptor mismatch (face/box vs real crop) |
-| Riley | Rage | 7 (no) | 18 | 0.355 / 0.473 | Rage (0.355) | Rage | full-score descriptor mismatch (face/box vs real crop) |
+| Riley | Rage | 7 (no) | 7 | 0.355 / 0.473 | Rage (0.355) | Rage | full-score descriptor mismatch (face/box vs real crop) |
 | Basic | Gummy | 1 (no) | 3 | 0.534 / 0.615 | Gummy (0.624) | Gummy | full-score descriptor mismatch (face/box vs real crop) |
 | Digital | Festive | 2 (no) | 7 | 0.554 / 0.615 | Puppy (0.554) | Puppy | full-score descriptor mismatch (face/box vs real crop) |
 
@@ -108,15 +108,15 @@ Self-match upper bound (each era classified on its own template patches):
 
 ## E. Gifted ring & mutation digit (NEW only, descriptive — no ground truth)
 
-Grid used: cx=530.6 cy=313.7 cw=35.1 ch=33.5 (NEW autoDetectGridCore — scaled TRUE_GRID unavailable due to aspect mismatch). Hive median `goldFrac` = 0.146.
+Grid used: cx=530.6 cy=313.7 cw=35.1 ch=33.5 (NEW autoDetectGridCore — scaled TRUE_GRID unavailable due to aspect mismatch). Hive median `goldFrac` = 0.205.
 
 | Metric | Count (of 50) | Note |
 | --- | --- | --- |
 | giftedProb ≥ 0.85 | 0 | adapter threshold GIFTED_PROB_THRESHOLD |
 | giftedProb 0.40–0.85 | 0 | uncertain band |
-| mutationProb ≥ 0.5 | 49 | descriptive threshold; no ground truth |
+| mutationProb ≥ 0.5 | 0 | descriptive threshold; no ground truth |
 
-Mutation hint groups (among `mutationProb ≥ 0.5`): Gather Amount: 19, Convert Rate: 13, Instant Conversion: 10, Critical Chance: 4, Energy: 3.
+Mutation hint groups (among `mutationProb ≥ 0.5`): none.
 
 Note: the detected grid has ch=33.5 < GIFTED_MIN_CH (40), so `giftedProbFromFeatures` returns 0 for every cell by the resolution guard; the mutation ROI is likewise sampled at a much smaller scale than the 1920×1080 reference capture, so the high `mutationProb` count is not trustworthy. **Unvalidated counts:** no ground truth for gifted status or mutation digits exists for this screenshot; these are descriptive outputs of the current heuristics only.
 
@@ -146,8 +146,8 @@ LOO failure causes (cheap rank / full-score rank of the true bee in the LOO temp
 | Bee | src | got | cheap rank (pruned?) | full rank | true / top1 score |
 | --- | --- | --- | --- | --- | --- |
 | Basic | 26 | Looker | 1 (no) | 2 | 0.569 / 0.691 (Looker) |
-| Riley | 13 | Demon | 6 (no) | 8 | 0.374 / 0.578 (Demon) |
-| Vector | 4 | Photon | 29 (yes) | 23 | 0.262 / 0.448 (Photon) |
+| Riley | 13 | Demon | 6 (no) | 4 | 0.374 / 0.578 (Demon) |
+| Vector | 4 | Photon | 29 (yes) | 25 | 0.123 / 0.448 (Photon) |
 
 At the original PRUNE_TOP_K=14, three LOO misses (Bomber 36, Vector 10, Vector 19; cheap ranks 16–21) were caused by pruning and are recovered at PRUNE_TOP_K=24. The remaining misses (Basic 26, Riley 13, Vector 4) are full-score descriptor mismatches between real crops and flat synth composites (Vector 4 is also outside the top-24 cheap); masked rescoring and EM do not rescue them.
 
