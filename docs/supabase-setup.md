@@ -1,0 +1,113 @@
+# Supabase setup for HiveSwap Explore
+
+HiveSwap Explore works **offline in local mode** by default (localStorage seeds, publishes and votes).
+To enable a shared community backend with Google sign-in, follow the steps below. Nothing here is
+required for local development or for the static GitHub Pages build until you paste your own values.
+
+## 1. Create a Supabase project
+
+1. Sign in at <https://supabase.com/dashboard> and click **New project**.
+2. Choose an organization, a project name (e.g. `hiveswap`), a strong database password, and a region.
+3. Wait for provisioning. Note the **Project Ref** (the subdomain in `https://<ref>.supabase.co`) —
+   you will need it in step 2.
+
+## 2. Google Cloud: OAuth consent screen + OAuth client
+
+1. Open <https://console.cloud.google.com/apis/credentials> and select/create a project.
+2. **OAuth consent screen**: choose **External**, fill in the app name (e.g. `HiveSwap`), user support
+   email, and developer contact email. Save and continue through the scopes and test users screens.
+   For a personal/demo deployment you can leave the app in **Testing** and add your own Google account
+   as a test user; for public sign-in, click **Publish app** (a Google verification may be required if
+   you request sensitive scopes — the default `openid/email/profile` scopes usually do not need it).
+3. **Credentials → Create credentials → OAuth client ID → Web application**.
+4. Under **Authorized redirect URIs**, add **exactly**:
+
+   ```
+   https://<ref>.supabase.co/auth/v1/callback
+   ```
+
+   Replace `<ref>` with your Supabase Project Ref from step 1 (no trailing slash).
+5. Copy the **Client ID** and **Client secret**.
+
+## 3. Supabase: enable the Google provider
+
+1. In Supabase Dashboard go to **Authentication → Providers → Google**.
+2. Toggle **Enable Sign in with Google** on.
+3. Paste the Google **Client ID** and **Client secret** from step 2 and save.
+
+## 4. Supabase: Auth URL configuration
+
+1. Go to **Authentication → URL Configuration**.
+2. Set **Site URL** to:
+
+   ```
+   https://brainbroomp.github.io/hive-swap/
+   ```
+
+3. Add the same URL (and `http://localhost:5173/**` for local dev) to **Redirect URLs**.
+   Supabase uses these allowlists after the Google callback to redirect back to the app.
+
+## 5. Run the schema
+
+1. In Supabase Dashboard go to **SQL Editor → New query**.
+2. Paste the entire contents of [`supabase/schema.sql`](../supabase/schema.sql) and click **Run**.
+3. It is safe to re-run: policies, triggers and indexes are dropped/recreated idempotently.
+   It creates `public.hives` and `public.votes`, counter-sync triggers, indexes for `top`/`new`
+   sorting and `color`/`size` filters, and enables RLS so only the author of a hive (or owner of a
+   vote) can modify their rows.
+
+## 6. Copy Project URL + anon key and wire the build
+
+1. In Supabase Dashboard go to **Project Settings → API** (or **Connect → API Keys**).
+2. Copy **Project URL** (looks like `https://<ref>.supabase.co`) and the **anon / publishable key**
+   (starts with `eyJ...` in older projects or `sb_publishable_...` in newer ones).
+3. Provide them at build time as environment variables:
+
+   ```bash
+   VITE_HIVESWAP_SUPABASE_URL='https://<ref>.supabase.co' \
+   VITE_HIVESWAP_SUPABASE_ANON_KEY='<anon-or-publishable-key>' \
+   bun run build
+   ```
+
+   For local dev you can put the same two lines in a git-ignored `.env.local` file.
+   `vite.config.ts` defines `__HIVESWAP_SUPABASE_URL__` and `__HIVESWAP_SUPABASE_ANON_KEY__`
+   from these env vars; `getHiveApi()` selects the Supabase adapter only when **both** are non-empty.
+   With neither set (or with only one set), the app falls back to the existing HTTP/local adapters
+   unchanged — no cloud project needed.
+
+4. **GitHub Actions TODO:** the deploy workflow (`.github/workflows/*`) is owned by a separate lane
+   and is **not modified here**. After that lane lands, add the two values as repository secrets
+   (e.g. `VITE_HIVESWAP_SUPABASE_URL`, `VITE_HIVESWAP_SUPABASE_ANON_KEY`) and pass them as build
+   `env:` in the deploy job so GitHub Pages builds with the Supabase adapter enabled. Until then,
+   builds from GitHub Actions stay in local mode unless the secrets/env wiring is added.
+
+## Security notes
+
+- The **anon / publishable key is public-safe ONLY because RLS is enabled** on every table
+  (`supabase/schema.sql`). It is embedded in the static bundle by design; it is not a secret.
+- **Never** put the **service_role / secret key** in the repo, the client bundle, or `VITE_*` env vars.
+  It bypasses RLS and grants full database access.
+- RLS rules: `hives` is readable by anyone, writable only when `author_id = auth.uid()`;
+  `votes` is readable by anyone, writable only when `user_id = auth.uid()`. Vote counters are
+  maintained by a `SECURITY DEFINER` trigger on `votes`, so users cannot forge like counts by
+  updating `hives` directly.
+- If you later restrict access to a specific origin, configure **Authentication → URL Configuration**
+  and consider Supabase's rate limiting / captcha for sign-ups.
+
+## Local development alternative (Supabase CLI / Docker)
+
+If you want to test the Supabase adapter without a cloud project:
+
+```bash
+# Requires Docker; install the Supabase CLI (https://supabase.com/docs/guides/local-development)
+supabase init
+supabase start                      # starts Postgres, GoTrue, PostgREST, Studio locally
+supabase db reset                   # applies supabase/*.sql (copy schema.sql into supabase/migrations/)
+```
+
+Then copy the local **API URL** and **anon key** printed by `supabase status` into
+`.env.local` as `VITE_HIVESWAP_SUPABASE_URL` and `VITE_HIVESWAP_SUPABASE_ANON_KEY`.
+For local Google OAuth, create a second Google OAuth client with the local callback
+`http://127.0.0.1:54321/auth/v1/callback` and configure it in `supabase/config.toml`,
+or use the CLI's built-in local OAuth/Mail auth for development. Note that local GoTrue
+redirects to `http://localhost:5173`, which must be in the local Site URL / Redirect URLs.
