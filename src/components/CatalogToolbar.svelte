@@ -111,6 +111,9 @@
         <option value="default">{t("catalog.sortByCode")}</option>
         <option value="size">{t("catalog.sortLargest")}</option>
         <option value="name">{t("catalog.sortByName")}</option>
+        <option value="shape">{t("catalog.sortByShape")}</option>
+        <option value="color">{t("catalog.sortByColor")}</option>
+        <option value="stat">{t("catalog.sortByStat")}</option>
       </select>
     </div>
 

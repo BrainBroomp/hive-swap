@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import {
   BUILT_COMBOS,
+  COMBO_COLORS,
   COMBOS,
   comboNeeds,
   summarizeAvailability,
@@ -11,6 +12,7 @@ import { buildDemo } from "./demo";
 import {
   anyFilterActive,
   buildComboIndex,
+  comboStatCategory,
   consumeCatalogCommand,
   defaultCatalogFilters,
   filterAndSortCombos,
@@ -20,6 +22,7 @@ import {
   resetCatalogUiState,
   saveCatalogFilters,
   saveCatalogScrollTop,
+  shapeSignature,
   summarizeBanner,
   type CatalogFilters,
 } from "./comboCatalogModel";
@@ -121,7 +124,9 @@ describe("comboCatalogModel", () => {
     expect(anyFilterActive({ ...base, giftedFilter: "yes" })).toBe(true);
     expect(anyFilterActive({ ...base, mutationFilter: "no" })).toBe(true);
     expect(anyFilterActive({ ...base, onlyBuildable: true })).toBe(true);
-    expect(anyFilterActive({ ...base, sort: "name" })).toBe(true);
+    for (const sort of ["name", "shape", "color", "stat"] as const) {
+      expect(anyFilterActive({ ...base, sort })).toBe(true);
+    }
   });
 
   it("defaults onlyBuildable from preset mode and current-hive presence", () => {
@@ -206,6 +211,7 @@ describe("comboCatalogModel", () => {
     const base = defaultCatalogFilters();
     const def = filterAndSortCombos(index, realAvailability, base);
     expect(def.map((e) => e.built.index)).toEqual([...def.keys()]);
+    expect(def.map((e) => e.combo.code)).toEqual(COMBOS.map((c) => c.code));
     const bySize = filterAndSortCombos(index, realAvailability, {
       ...base,
       sort: "size",
@@ -214,6 +220,9 @@ describe("comboCatalogModel", () => {
       expect(bySize[i - 1].built.slotCount).toBeGreaterThanOrEqual(
         bySize[i].built.slotCount,
       );
+      if (bySize[i - 1].built.slotCount === bySize[i].built.slotCount) {
+        expect(bySize[i - 1].built.index).toBeLessThan(bySize[i].built.index);
+      }
     }
     const byName = filterAndSortCombos(index, realAvailability, {
       ...base,
@@ -221,6 +230,152 @@ describe("comboCatalogModel", () => {
     });
     const names = byName.map((e) => e.combo.name);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  });
+
+  it("sorts by shape signature, grouping identical shapes adjacently", () => {
+    const index = buildComboIndex("en");
+    const byShape = filterAndSortCombos(index, realAvailability, {
+      ...defaultCatalogFilters(),
+      sort: "shape",
+    });
+    expect(byShape.length).toBe(COMBOS.length);
+    const sigs = byShape.map((e) => shapeSignature(e.built.steps));
+    expect(sigs).toEqual([...sigs].sort());
+    const seen = new Set<string>();
+    for (let i = 0; i < byShape.length; ) {
+      let j = i + 1;
+      while (j < byShape.length && sigs[j] === sigs[i]) j++;
+      expect(seen.has(sigs[i])).toBe(false);
+      seen.add(sigs[i]);
+      for (let k = i + 1; k < j; k++) {
+        expect(byShape[k - 1].built.slotCount).toBeGreaterThanOrEqual(
+          byShape[k].built.slotCount,
+        );
+        if (byShape[k - 1].built.slotCount === byShape[k].built.slotCount) {
+          expect(byShape[k - 1].combo.code < byShape[k].combo.code).toBe(true);
+        }
+      }
+      i = j;
+    }
+    expect(seen.size).toBeGreaterThan(10);
+    // Synthetic tie-break: same signature, slotCount desc then code asc.
+    const sample = index[0];
+    const synth = (code: string, slotCount: number) => ({
+      ...sample,
+      built: { ...sample.built, slotCount },
+      combo: { ...sample.combo, code },
+    });
+    const synthetic = [synth("HC999", 3), synth("HC500", 5), synth("HC100", 5)];
+    expect(
+      filterAndSortCombos(synthetic, realAvailability, {
+        ...defaultCatalogFilters(),
+        sort: "shape",
+      }).map((e) => e.combo.code),
+    ).toEqual(["HC100", "HC500", "HC999"]);
+  });
+
+  it("sorts by color palette position, then code", () => {
+    const index = buildComboIndex("en");
+    const byColor = filterAndSortCombos(index, realAvailability, {
+      ...defaultCatalogFilters(),
+      sort: "color",
+    });
+    expect(byColor.length).toBe(COMBOS.length);
+    const positions = byColor.map((e) => COMBO_COLORS.indexOf(e.built.color));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(positions[0]).toBe(0);
+    expect(positions[positions.length - 1]).toBe(COMBO_COLORS.length - 1);
+    for (let i = 1; i < byColor.length; i++) {
+      if (positions[i] === positions[i - 1]) {
+        expect(byColor[i - 1].combo.code < byColor[i].combo.code).toBe(true);
+      }
+    }
+  });
+
+  it("derives primary stat categories from mutations, effect keywords, or none", () => {
+    const byCode = new Map(
+      buildComboIndex("en").map((e) => [e.combo.code, e.combo]),
+    );
+    const pinned: Record<string, string | null> = {
+      // Mutation group canonical EN name wins over effect text.
+      HC311: "Energy",
+      HC368: "Convert Rate",
+      HC374: "Attack",
+      HC416: "Gather Amount",
+      HC426: "Critical Chance",
+      HC452: "Movespeed",
+      HC469: "Instant Conversion",
+      HC445: "Ability Rate",
+      // Effect lexicon (first keyword in effect order).
+      HC301: "Attack Speed",
+      HC302: "Lob Bounce",
+      HC303: "Max Stacks",
+      HC306: "Gather Amount",
+      HC313: "Instant Conversion",
+      HC318: "Honey",
+      HC323: "Critical Power",
+      HC328: "Duration",
+      HC342: "Capacity",
+      HC344: "Collector Speed",
+      HC399: "Attack",
+      HC404: "Loot Luck",
+      HC497: "Ability Token Lifespan",
+      // Pure mechanic combos with no stat keyword.
+      HC304: null,
+      HC307: null,
+      HC321: null,
+      HC489: null,
+    };
+    for (const [code, category] of Object.entries(pinned)) {
+      expect(comboStatCategory(byCode.get(code)!)).toBe(category);
+    }
+  });
+
+  it("sorts by stat category asc with none trailing, then code", () => {
+    const index = buildComboIndex("en");
+    const byStat = filterAndSortCombos(index, realAvailability, {
+      ...defaultCatalogFilters(),
+      sort: "stat",
+    });
+    expect(byStat.length).toBe(COMBOS.length);
+    const cats = byStat.map((e) => comboStatCategory(e.combo));
+    const named = cats.filter((c): c is string => c !== null);
+    expect(named).toEqual([...named].sort());
+    const firstNone = cats.indexOf(null);
+    expect(firstNone).toBeGreaterThan(0);
+    expect(cats.slice(firstNone).every((c) => c === null)).toBe(true);
+    for (let i = 1; i < byStat.length; i++) {
+      if (cats[i] === cats[i - 1]) {
+        expect(byStat[i - 1].combo.code < byStat[i].combo.code).toBe(true);
+      }
+    }
+    // Full coverage audit: every category's combo count (sum = 204).
+    const counts: Record<string, number> = {};
+    for (const c of cats) {
+      const key = c ?? "none";
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    expect(counts).toEqual({
+      "Ability Rate": 11,
+      "Ability Token Lifespan": 1,
+      Attack: 9,
+      "Attack Speed": 2,
+      Capacity: 16,
+      "Collector Speed": 1,
+      "Convert Rate": 13,
+      "Critical Chance": 5,
+      "Critical Power": 3,
+      Duration: 2,
+      Energy: 3,
+      "Gather Amount": 53,
+      Honey: 5,
+      "Instant Conversion": 12,
+      "Lob Bounce": 8,
+      "Loot Luck": 1,
+      "Max Stacks": 7,
+      Movespeed: 5,
+      none: 47,
+    });
   });
 
   it("computes banner counts from the filtered subset, not the whole catalog", () => {
@@ -284,6 +439,10 @@ describe("comboCatalogModel", () => {
     // Mutating the returned copy must not change persisted state.
     loaded!.query = "other";
     expect(loadCatalogUiState()?.query).toBe("vector");
+    for (const sort of ["shape", "color", "stat"] as const) {
+      saveCatalogFilters({ ...defaultCatalogFilters(), sort });
+      expect(loadCatalogUiState()?.sort).toBe(sort);
+    }
 
     expect(consumeCatalogCommand(0, 0)).toBeNull();
     expect(consumeCatalogCommand(1, 0)).toBe("preset");

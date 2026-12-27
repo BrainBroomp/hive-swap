@@ -1,5 +1,6 @@
 import {
   BUILT_COMBOS,
+  COMBO_COLORS,
   comboNeeds,
   type AvailabilitySummary,
   type BuiltCombo,
@@ -11,7 +12,13 @@ import { searchHaystack, type Lang } from "./i18n/index";
 
 export type GiftedFilter = "all" | "yes" | "no";
 export type MutationFilter = "all" | "yes" | "no";
-export type CatalogSort = "default" | "size" | "name";
+export type CatalogSort =
+  | "default"
+  | "size"
+  | "name"
+  | "shape"
+  | "color"
+  | "stat";
 
 export interface CatalogFilters {
   query: string;
@@ -122,6 +129,76 @@ export function defaultCatalogFilters(
   };
 }
 
+function compareAscii(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Translation-invariant shape key: relative [dc, dw] offsets from the first
+ * slot, sorted so slot order does not affect the key. Rotation-equivalent
+ * shapes are not unified (v1).
+ */
+export function shapeSignature(
+  steps: readonly (readonly [number, number])[],
+): string {
+  return steps
+    .map(([dc, dw]) => `${dc},${dw}`)
+    .sort()
+    .join(";");
+}
+
+/**
+ * Stat keyword lexicon, ordered specific → general. Categories are canonical
+ * EN mutation group names where one exists, otherwise canonical EN stat names
+ * taken from combo.effect values. Each effect string is scanned in order and
+ * the first matching keyword determines the combo's primary stat category.
+ */
+const STAT_LEXICON: readonly (readonly [string, RegExp])[] = [
+  ["Ability Rate", /ability rate/i],
+  ["Ability Token Lifespan", /ability token lifespan|ability token duration/i],
+  ["Attack Speed", /attack speed/i],
+  ["Critical Chance", /critical chance|super crit chance/i],
+  ["Critical Power", /critical power|super-crit power/i],
+  ["Convert Rate", /convert rate/i],
+  ["Instant Conversion", /instant .*conversion/i],
+  ["Movespeed", /movespeed/i],
+  ["Collector Speed", /collector speed/i],
+  ["Attack", /\battack\b|damage to/i],
+  ["Energy", /\benergy\b/i],
+  ["Capacity", /capacity/i],
+  ["Loot Luck", /loot luck/i],
+  ["Honey", /honey (from|at|per)/i],
+  ["Duration", /duration/i],
+  ["Max Stacks", /max .*stacks/i],
+  ["Lob Bounce", /lob .*bounce/i],
+  ["Gather Amount", /pollen/i],
+];
+
+/**
+ * Primary stat category: the canonical EN name of the combo's mutation group
+ * when present, else the first lexicon keyword found in combo.effect, else
+ * null (the trailing "none" group).
+ */
+export function comboStatCategory(combo: Combo): string | null {
+  if (combo.mutation) {
+    const mut = lookupMutation(combo.mutation);
+    if (mut) return mut.en;
+  }
+  for (const effect of combo.effect) {
+    for (const [category, pattern] of STAT_LEXICON) {
+      if (pattern.test(effect)) return category;
+    }
+  }
+  return null;
+}
+
+function compareStatCategory(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return compareAscii(a, b);
+}
+
 /** Pure filter + sort over the precomputed index and single-pass availability summary. */
 export function filterAndSortCombos(
   index: readonly IndexedCombo[],
@@ -152,6 +229,36 @@ export function filterAndSortCombos(
     );
   } else if (filters.sort === "name") {
     list.sort((a, b) => a.combo.name.localeCompare(b.combo.name));
+  } else if (filters.sort === "shape") {
+    const keyed = list.map((entry) => ({
+      entry,
+      sig: shapeSignature(entry.built.steps),
+    }));
+    keyed.sort(
+      (a, b) =>
+        compareAscii(a.sig, b.sig) ||
+        b.entry.built.slotCount - a.entry.built.slotCount ||
+        compareAscii(a.entry.combo.code, b.entry.combo.code),
+    );
+    return keyed.map((k) => k.entry);
+  } else if (filters.sort === "color") {
+    list.sort(
+      (a, b) =>
+        COMBO_COLORS.indexOf(a.built.color) -
+          COMBO_COLORS.indexOf(b.built.color) ||
+        compareAscii(a.combo.code, b.combo.code),
+    );
+  } else if (filters.sort === "stat") {
+    const keyed = list.map((entry) => ({
+      entry,
+      cat: comboStatCategory(entry.combo),
+    }));
+    keyed.sort(
+      (a, b) =>
+        compareStatCategory(a.cat, b.cat) ||
+        compareAscii(a.entry.combo.code, b.entry.combo.code),
+    );
+    return keyed.map((k) => k.entry);
   }
   return list;
 }
