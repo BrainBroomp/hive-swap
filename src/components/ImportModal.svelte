@@ -79,6 +79,8 @@
   let progress = $state({ done: 0, total: 0 });
   let dirty = $state(false);
   let gridDirty = $state(false);
+  // Whether the grid placement came from auto-detect/snap or the user's hand.
+  let gridSource = $state<'auto' | 'manual'>('auto');
   let templatesReady = $state(false);
   let dragOver = $state(false);
   let confirmClose = $state(false);
@@ -135,6 +137,7 @@
     progress = { done: 0, total: 0 };
     dirty = false;
     gridDirty = false;
+    gridSource = 'auto';
     templatesReady = false;
     dragOver = false;
     confirmClose = false;
@@ -229,6 +232,7 @@
       progress = { done: 0, total: 0 };
       dirty = false;
       gridDirty = false;
+      gridSource = 'auto';
       confirmClose = false;
       confirmRerun = false;
       statusMsg = "";
@@ -711,14 +715,29 @@
             {grid}
             {rows}
             {busy}
+            gridState={gridSource}
             onGridChange={(g) => {
               gridDirty = true;
+              gridSource = 'manual';
               grid = g;
             }}
             onSnap={() => {
               if (img && grid) {
+                const before = grid;
+                const refined = refineGrid(img, rows, before);
+                const delta = Math.max(
+                  Math.abs(refined.cx - before.cx),
+                  Math.abs(refined.cy - before.cy),
+                  Math.abs(refined.cw - before.cw),
+                  Math.abs(refined.ch - before.ch),
+                );
+                if (delta < 0.5) {
+                  notify(t('importModal.snapNoChange'), 'info');
+                  return;
+                }
                 gridDirty = true;
-                grid = refineGrid(img, rows, grid);
+                gridSource = 'auto';
+                grid = refined;
               }
             }}
             onAutoDetect={async () => {
@@ -734,10 +753,12 @@
               }
               if (seq !== loadSeq || !img) return;
               gridDirty = true;
+              gridSource = 'auto';
               grid = autoDetectGrid(img, rows);
             }}
             onCenter={() => {
               gridDirty = true;
+              gridSource = 'manual';
               grid = defaultGrid(natural.w, natural.h, rows);
             }}
             onRun={runRecognition}

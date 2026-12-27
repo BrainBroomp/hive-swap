@@ -15,6 +15,8 @@
     grid: GridParams;
     rows: number;
     busy: boolean;
+    /** 'auto' = machine-placed grid (seed/snap), 'manual' = user-adjusted. */
+    gridState?: 'auto' | 'manual';
     onGridChange: (g: GridParams) => void;
     onSnap: () => void;
     onAutoDetect: () => void;
@@ -28,6 +30,7 @@
     grid,
     rows,
     busy,
+    gridState = 'auto',
     onGridChange,
     onSnap,
     onAutoDetect,
@@ -47,6 +50,9 @@
   let natural = $state({ w: 0, h: 0 });
   let aspectLocked = $state(true);
   let imageOpen = $state(true);
+  let showBorders = $state(true);
+  let showCenters = $state(true);
+  let frameEl: HTMLDivElement | undefined = $state();
 
   interface DragState {
     pointerId: number;
@@ -142,6 +148,7 @@
     if (busy || e.button !== 0 || !svgEl || natural.w <= 0 || natural.h <= 0) return;
     const rect = svgEl.getBoundingClientRect();
     svgEl.setPointerCapture(e.pointerId);
+    frameEl?.focus();
     drag = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -177,12 +184,63 @@
     commit({ ...grid, cx: grid.cx + dx * step, cy: grid.cy + dy * step });
   }
 
+  /** Scale cells around their centers, preserving the current cw/ch ratio. */
+  function resizeBy(deltaPx: number, e?: MouseEvent | KeyboardEvent) {
+    if (grid.ch <= 0) return;
+    const step = (e?.shiftKey ? 4 : 1) * deltaPx;
+    const k = (grid.ch + step) / grid.ch;
+    if (!(k > 0)) return;
+    commit({ ...grid, cw: grid.cw * k, ch: grid.ch + step });
+  }
+
+  // Arrow keys nudge, +/- resize — only while the canvas frame is focused.
+  function onCanvasKey(e: KeyboardEvent) {
+    if (busy) return;
+    const step = e.shiftKey ? 10 : 1;
+    switch (e.key) {
+      case 'ArrowLeft':
+        commit({ ...grid, cx: grid.cx - step });
+        break;
+      case 'ArrowRight':
+        commit({ ...grid, cx: grid.cx + step });
+        break;
+      case 'ArrowUp':
+        commit({ ...grid, cy: grid.cy - step });
+        break;
+      case 'ArrowDown':
+        commit({ ...grid, cy: grid.cy + step });
+        break;
+      case '+':
+      case '=':
+        resizeBy(1, e);
+        break;
+      case '-':
+      case '_':
+        resizeBy(-1, e);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+
 </script>
 
 <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_318px]">
   <div class="flex min-w-0 flex-col items-center gap-2">
     {#if imageOpen}
-    <div class={importScreenshotFrameCls('calibrate')}>
+    <!-- Canvas frame is the keyboard-nudge target (arrows/+/-); pointer drag stays on the svg. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      bind:this={frameEl}
+      class={importScreenshotFrameCls('calibrate') +
+        ' outline-none focus-visible:outline-2 focus-visible:outline-gold'}
+      tabindex={busy ? -1 : 0}
+      role="application"
+      aria-label={t('importModal.nudgeGridAria')}
+      onkeydown={onCanvasKey}
+    >
       <img
         bind:this={imgEl}
         src={imgUrl}
@@ -205,21 +263,32 @@
       >
         {#each overlayCells as { idx, points, x, y } (idx)}
           <g>
-            <polygon
-              {points}
-              fill="rgba(255, 216, 74, 0.10)"
-              stroke="rgba(255,255,255,0.92)"
-              stroke-width={2}
-              vector-effect="non-scaling-stroke"
-              stroke-linejoin="round"
-            />
+            {#if showBorders}
+              <polygon
+                {points}
+                fill="none"
+                stroke="rgba(18,14,6,0.88)"
+                stroke-width={5}
+                vector-effect="non-scaling-stroke"
+                stroke-linejoin="round"
+              />
+              <polygon
+                {points}
+                fill="rgba(255, 216, 74, 0.10)"
+                stroke="rgba(255,255,255,0.95)"
+                stroke-width={2}
+                vector-effect="non-scaling-stroke"
+                stroke-linejoin="round"
+              />
+            {/if}
+            {#if showCenters}
             <circle
               cx={x}
               cy={y}
               r={Math.max(2, grid.ch * 0.045)}
               fill="var(--color-gold)"
-              stroke="var(--color-bg)"
-              stroke-width={1}
+              stroke="#120e06"
+              stroke-width={2.5}
               vector-effect="non-scaling-stroke"
             />
             <text
@@ -236,6 +305,7 @@
             >
               {idx + 1}
             </text>
+            {/if}
           </g>
         {/each}
       </svg>
@@ -243,6 +313,22 @@
     {/if}
     <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs leading-[1.4] text-muted">
       <button type="button" class={btnGhostSm} onclick={() => (imageOpen = !imageOpen)} aria-expanded={imageOpen} disabled={busy}>{imageOpen ? t('import.hideScreenshot') : t('import.showScreenshot')}</button>
+      <button
+        type="button"
+        class="chip [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-text"
+        data-active={showBorders}
+        aria-pressed={showBorders}
+        disabled={busy}
+        onclick={() => (showBorders = !showBorders)}
+      >{t('importModal.guidesBorders')}</button>
+      <button
+        type="button"
+        class="chip [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-text"
+        data-active={showCenters}
+        aria-pressed={showCenters}
+        disabled={busy}
+        onclick={() => (showCenters = !showCenters)}
+      >{t('importModal.guidesCenters')}</button>
       {#if natural.w > 0}
         <span>{natural.w}×{natural.h} px</span>
       {/if}
@@ -253,6 +339,13 @@
   </div>
 
   <aside class="flex min-w-0 flex-col gap-3">
+    <div
+      class="flex items-center gap-1.5 text-[11.5px] font-semibold {gridState === 'auto' ? 'text-gold-soft' : 'text-muted'}"
+      aria-live="polite"
+    >
+      <span class="size-[7px] flex-none rounded-full {gridState === 'auto' ? 'bg-gold' : 'bg-faint'}"></span>
+      {gridState === 'auto' ? t('importModal.gridAutoSeeded') : t('importModal.gridManual')}
+    </div>
     <div class=" rounded-[13px] border border-gold/40 bg-panel-2 px-3 py-2.5 text-[12.5px] leading-[1.5] text-text">
       {t('importModal.calibrationLead')}<b class="text-gold-soft">{t('importModal.calibrationEmphasis')}</b>{t('importModal.calibrationTail')}
     </div>
@@ -338,6 +431,22 @@
           title={t('importModal.nudgeDownTitle')}
           onclick={(e) => nudge(0, 1, e)}
         >↓</button>
+        <button
+          type="button"
+          class={nudgeBtn}
+          disabled={busy}
+          aria-label={t('importModal.cellSmallerAria')}
+          title={t('importModal.fineNudgeHint')}
+          onclick={(e) => resizeBy(-1, e)}
+        >−</button>
+        <button
+          type="button"
+          class={nudgeBtn}
+          disabled={busy}
+          aria-label={t('importModal.cellBiggerAria')}
+          title={t('importModal.fineNudgeHint')}
+          onclick={(e) => resizeBy(1, e)}
+        >+</button>
       </div>
       <span class="text-[11.5px] text-muted">
         {t('importModal.fineNudgeHint')}
