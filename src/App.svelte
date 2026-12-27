@@ -385,18 +385,27 @@
   }
 
   function loadSuggested(h: PublicHive, mode: "current" | "target"): void {
-    if (h.size !== size) hivesStore.dispatch({ type: "setSize", size: h.size });
-    hivesStore.dispatch({ type: "setCells", hive: mode, cells: h.cells });
-    setSelected(null);
-    tool = "brush";
-    switchTab("planner");
-    pushToast(
-      tr(
-        `«${h.name}» загружен в ${mode === "current" ? "текущий" : "целевой"} хайв (${h.size} слотов)`,
-        `Loaded "${h.name}" into your ${mode === "current" ? "current" : "target"} hive (${h.size} slots)`,
-      ),
-      "ok",
-    );
+    try {
+      hivesStore.dispatch({ type: "applySuggestedHive", hive: h, mode });
+      setSelected(null);
+      tool = "brush";
+      switchTab("planner");
+      pushToast(
+        tr(
+          `«${h.name}» загружен в ${mode === "current" ? "текущий" : "целевой"} хайв (${h.size} слотов)`,
+          `Loaded "${h.name}" into your ${mode === "current" ? "current" : "target"} hive (${h.size} slots)`,
+        ),
+        "ok",
+      );
+    } catch {
+      pushToast(
+        tr(
+          `Не удалось загрузить «${h.name}» в ${mode === "current" ? "текущий" : "целевой"} хайв`,
+          `Could not load "${h.name}" into ${mode === "current" ? "current" : "target"} hive`,
+        ),
+        "error",
+      );
+    }
   }
 
   function copyCurrentToTarget(): void {

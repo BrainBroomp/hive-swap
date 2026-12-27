@@ -39,6 +39,7 @@ export type HivesAction =
   | { type: 'swap'; a: number; b: number }
   | { type: 'copyCurrentToTarget' }
   | { type: 'setSize'; size: number }
+  | { type: 'applySuggestedHive'; hive: { size: number; cells: Cell[] }; mode: 'current' | 'target' }
   | { type: 'loadDemo'; cells: DemoCells; size?: number }
   | { type: 'loadDemo'; current: Cell[]; target: Cell[]; size?: number }
   | { type: 'resetAll' }
@@ -101,6 +102,24 @@ export function initHives(persisted?: PersistedState | null): HivesState {
     past: [],
     future: [],
   };
+}
+
+/**
+ * Load a suggested hive into one slot, validating its size before any state change.
+ *
+ * Mirrors the setSize-if-needed + setCells dispatch pair exactly: when the size
+ * changes, two snapshots are pushed to `past`; otherwise one. Throws RangeError
+ * for sizes outside HIVE_SIZES without mutating `state`.
+ */
+export function applySuggestedHive(
+  state: HivesState,
+  hive: { size: number; cells: Cell[] },
+  mode: 'current' | 'target',
+): HivesState {
+  const size = normalizeSize(hive.size);
+  let next = state;
+  if (size !== next.size) next = hivesReducer(next, { type: 'setSize', size });
+  return hivesReducer(next, { type: 'setCells', hive: mode, cells: hive.cells });
 }
 
 export function hivesReducer(state: HivesState, action: HivesAction): HivesState {
@@ -184,6 +203,8 @@ export function hivesReducer(state: HivesState, action: HivesAction): HivesState
       if (size === state.size) return state;
       return commit(state, { size, current: state.current, target: state.target });
     }
+    case 'applySuggestedHive':
+      return applySuggestedHive(state, action.hive, action.mode);
     case 'loadDemo': {
       const cells = 'cells' in action ? action.cells : { current: action.current, target: action.target };
       const size = normalizeSize(action.size ?? 50);
