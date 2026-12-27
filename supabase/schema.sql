@@ -73,6 +73,7 @@ create table if not exists public.votes (
 create or replace function public.hiveswap_set_updated_at()
 returns trigger
 language plpgsql
+set search_path = public, pg_catalog
 as $$
 begin
   new.updated_at := now();
@@ -94,7 +95,7 @@ create or replace function public.hiveswap_sync_vote_counts()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_catalog
 as $$
 declare
   target uuid := coalesce(new.hive_id, old.hive_id);
@@ -139,17 +140,17 @@ create policy hives_select_public on public.hives
 
 drop policy if exists hives_insert_own on public.hives;
 create policy hives_insert_own on public.hives
-  for insert to authenticated with check (author_id = auth.uid());
+  for insert to authenticated with check (author_id = (select auth.uid()));
 
 drop policy if exists hives_update_own on public.hives;
 create policy hives_update_own on public.hives
   for update to authenticated
-  using (author_id = auth.uid())
-  with check (author_id = auth.uid());
+  using (author_id = (select auth.uid()))
+  with check (author_id = (select auth.uid()));
 
 drop policy if exists hives_delete_own on public.hives;
 create policy hives_delete_own on public.hives
-  for delete to authenticated using (author_id = auth.uid());
+  for delete to authenticated using (author_id = (select auth.uid()));
 
 -- Votes: public read (for transparency / debugging); own rows only for writes.
 drop policy if exists votes_select_public on public.votes;
@@ -158,17 +159,17 @@ create policy votes_select_public on public.votes
 
 drop policy if exists votes_insert_own on public.votes;
 create policy votes_insert_own on public.votes
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = (select auth.uid()));
 
 drop policy if exists votes_update_own on public.votes;
 create policy votes_update_own on public.votes
   for update to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid());
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
 
 drop policy if exists votes_delete_own on public.votes;
 create policy votes_delete_own on public.votes
-  for delete to authenticated using (user_id = auth.uid());
+  for delete to authenticated using (user_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------
 -- Grants (idempotent; anon gets read-only, authenticated gets writes gated by RLS)
@@ -177,3 +178,6 @@ grant usage on schema public to anon, authenticated;
 grant select on public.hives, public.votes to anon, authenticated;
 grant insert, update, delete on public.hives, public.votes to authenticated;
 -- No grants to anon for writes; service_role bypasses RLS and must stay server-side only.
+-- Trigger function is not directly callable by anon/authenticated (linter 0028/0029);
+-- trigger invocation itself does not require EXECUTE grants on the DML caller.
+revoke execute on function public.hiveswap_sync_vote_counts() from public, anon, authenticated;
