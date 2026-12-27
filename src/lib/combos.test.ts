@@ -10,13 +10,17 @@ import {
   buildComboPlan,
   comboAvailability,
   comboFitsSize,
+  comboNeeds,
   countBuildableCombos,
-  comboNeedsLabel,
   countReachableCombos,
   findActiveCombos,
+  findActiveCombosDetailed,
+  slotFit,
   slotUpgradeCost,
+  summarizeAvailability,
+  validateCombos,
 } from './combos';
-import type { Combo, ComboNeed, ComboSlot } from './combos';
+import type { Combo, ComboNeed, ComboPlan, ComboPlacement, ComboSlot, ComboStampStats } from './combos';
 import { buildDemo } from './demo';
 import { COLS, MAX_ROWS, cellKey, cloneCells, countBees, emptyCells, parseKey } from './hive';
 import type { Cell } from './hive';
@@ -479,7 +483,7 @@ describe('combos', () => {
       for (let s = 0; s < n; s++) {
         const c = av.assignment[s];
         if (c === null) total += UNMATCHABLE_COST;
-        else total += slotUpgradeCost(combo.slots[s], cells[c]!, combo.mutation ?? null)!;
+        else total += slotUpgradeCost(combo.slots[s], cells[c], combo.mutation ?? null)!;
       }
       const expected = bruteCost(combo, cells, size);
       check(total === expected, `min-cost mismatch on case ${t}: got ${total}, expected ${expected}`);
@@ -487,20 +491,23 @@ describe('combos', () => {
     expectNoFailures();
   });
 
-  // 9) Stamp performance: lazy active detection must keep stamping fast.
-  //    Local target is mean < 1ms; generous CI limits below absorb slow runners.
-  it('stamps all 204 combos into the 50-cell demo quickly', () => {
-    for (let i = 0; i < 10; i++) applyComboToCells(demo.target, BUILT_COMBOS[i].combo, 50);
-    const times: number[] = [];
+  // 9) Deterministic pruning ratio: lazy active detection must inspect only a
+  //    small fraction of candidate placement plans (no wall-clock thresholds).
+  it('prunes active detection when stamping all 204 combos into demo target', () => {
+    const stats: ComboStampStats = { plansChecked: 0, activeChecks: 0 };
+    let stamped = 0;
     for (const b of BUILT_COMBOS) {
-      const t0 = performance.now();
-      applyComboToCells(demo.target, b.combo, 50);
-      times.push(performance.now() - t0);
+      if (applyComboToCells(demo.target, b.combo, 50, undefined, stats)) stamped++;
     }
-    const mean = times.reduce((a, b) => a + b, 0) / times.length;
-    const max = Math.max(...times);
-    expect(mean).toBeLessThan(2);
-    expect(max).toBeLessThan(20);
+    expect(stamped).toBe(COMBOS.length);
+    expect(stats.plansChecked).toBeGreaterThan(0);
+    expect(stats.activeChecks).toBeGreaterThan(0);
+    expect(stats.activeChecks / stats.plansChecked).toBeLessThan(0.1);
+    // Index pruning on the indexed active scan is likewise deterministic.
+    const scan = findActiveCombosDetailed(demo.target, 50);
+    expect(scan.totalPlacements).toBeGreaterThan(6000);
+    expect(scan.candidatesChecked / scan.totalPlacements).toBeLessThan(0.05);
+    expect(scan.active.length).toBe(8);
   });
 
   // 10) Data integrity of the 204 combo definitions + activation in both hive sizes.
@@ -867,12 +874,282 @@ describe('combos', () => {
     expectNoFailures();
   });
 
-  it('includes mutation group and gifted marker in comboNeedsLabel', () => {
-    expect(comboNeedsLabel({ bee: 'Fuzzy', count: 2, gifted: 1, mutation: 'Attack' })).toBe(
-      '2× Пушистая · 1 подарочная · Атака',
-    );
-    expect(comboNeedsLabel({ bee: 'Fuzzy', count: 2, gifted: 0, mutation: 'Convert Rate' })).toBe(
-      '2× Пушистая · Скорость конвертации',
-    );
+
+  // 14) Runtime validation of the combos JSON cast: fail loud on malformed data.
+  it('validates combos JSON at load and rejects malformed entries', () => {
+    expect(validateCombos(COMBOS).length).toBe(204);
+    const valid = { code: 'X1', slug: 'x1', name: 'X1', effect: ['+1'], slots: [{ col: 1, row: 1, bee: 'Fuzzy' }] };
+    expect(validateCombos([valid])).toEqual([valid]);
+    const bad: unknown[] = [
+      null,
+      'not-an-array',
+      [null],
+      [{ ...valid, code: 42 }],
+      [{ ...valid, code: '' }],
+      [valid, valid],
+      [{ ...valid, slug: 7 }],
+      [valid, { ...valid, code: 'X2' }],
+      [{ ...valid, name: null }],
+      [{ ...valid, effect: 'nope' }],
+      [{ ...valid, effect: [1] }],
+      [{ ...valid, mutation: 'Not A Mutation' }],
+      [{ ...valid, mutation: 5 }],
+      [{ ...valid, slots: [] }],
+      [{ ...valid, slots: 'nope' }],
+      [{ ...valid, slots: [null] }],
+      [{ ...valid, slots: [{ col: 1, row: 1, bee: 'UnknownBee' }] }],
+      [{ ...valid, slots: [{ col: 0, row: 1, bee: 'Fuzzy' }] }],
+      [{ ...valid, slots: [{ col: 6, row: 1, bee: 'Fuzzy' }] }],
+      [{ ...valid, slots: [{ col: 1, row: 11, bee: 'Fuzzy' }] }],
+      [{ ...valid, slots: [{ col: 1, row: 1, bee: 'Fuzzy', gifted: 'yes' }] }],
+    ];
+    for (const input of bad) {
+      expect(() => validateCombos(input)).toThrow(/combos\.json/);
+    }
+  });
+
+  // 15) Single slotFit predicate drives every slot-satisfaction decision.
+  it('derives all slot-fit decisions from one predicate', () => {
+    const slot: ComboSlot = { col: 1, row: 1, bee: 'Fuzzy', gifted: true };
+    const base = { bee: 'Fuzzy', gifted: true, mutation: 'Attack' };
+    expect(slotFit(slot, null, 'Attack')).toMatchObject({ status: 'none', species: false, exact: false, cost: null });
+    expect(slotFit(slot, { ...base, bee: 'Rage' }, 'Attack')).toMatchObject({ status: 'none', cost: null });
+    expect(slotFit(slot, base, 'Attack')).toMatchObject({ status: 'exact', species: true, exact: true, gift: false, mutation: null, cost: 0 });
+    expect(slotFit(slot, { ...base, gifted: false }, 'Attack')).toMatchObject({ status: 'gift', gift: true, mutation: null, cost: 4 });
+    expect(slotFit(slot, { ...base, mutation: null }, 'Attack')).toMatchObject({ status: 'mutate', gift: false, mutation: 'apply', cost: 8 });
+    expect(slotFit(slot, { ...base, mutation: 'Convert Rate' }, 'Attack')).toMatchObject({ status: 'reroll', mutation: 'reroll', cost: 10 });
+    expect(slotFit(slot, { ...base, gifted: false, mutation: null }, 'Attack')).toMatchObject({ status: 'gift+mutate', gift: true, mutation: 'apply', cost: 12 });
+    expect(slotFit(slot, { ...base, gifted: false, mutation: 'Convert Rate' }, 'Attack')).toMatchObject({ status: 'gift+reroll', gift: true, mutation: 'reroll', cost: 14 });
+    expect(slotFit(slot, { ...base, gifted: false, mutation: null }, null)).toMatchObject({ status: 'gift', cost: 4 });
+    expect(slotUpgradeCost(slot, undefined, 'Attack')).toBeNull();
+    expect(slotUpgradeCost(slot, { ...base, gifted: false, mutation: 'Convert Rate' }, 'Attack')).toBe(14);
+  });
+
+  it('aggregates comboNeeds by bee and gifted flag, sorted by count then bee', () => {
+    const combo: Combo = {
+      ...COMBOS[0],
+      slots: [
+        { col: 1, row: 1, bee: 'Lion', gifted: true },
+        { col: 1, row: 2, bee: 'Fuzzy' },
+        { col: 1, row: 3, bee: 'Fuzzy' },
+        { col: 1, row: 4, bee: 'Lion' },
+        { col: 1, row: 5, bee: 'Fuzzy', gifted: true },
+      ],
+    };
+    expect(comboNeeds(combo)).toEqual([
+      { bee: 'Fuzzy', count: 2, gifted: 0, mutation: null },
+      { bee: 'Fuzzy', count: 1, gifted: 1, mutation: null },
+      { bee: 'Lion', count: 1, gifted: 1, mutation: null },
+      { bee: 'Lion', count: 1, gifted: 0, mutation: null },
+    ]);
+  });
+
+  // 16) Single-pass availability summary matches per-combo availability and counts.
+  it('summarizes availability in one pass consistently with the count helpers', () => {
+    for (const [cells, size] of [[demo.target, 50], [demo.current, 25], [emptyCells(), 50]] as [Cell[], number][]) {
+      const s = summarizeAvailability(cells, size);
+      expect(s.byCode.size).toBe(COMBOS.length);
+      expect(s.fitsByCode.size).toBe(COMBOS.length);
+      let ready = 0;
+      let reachable = 0;
+      for (const c of COMBOS) {
+        const av = comboAvailability(c, cells, size);
+        expect(s.byCode.get(c.code)).toEqual(av);
+        expect(s.fitsByCode.get(c.code)).toBe(comboFitsSize(c, size));
+        if (s.fitsByCode.get(c.code)) {
+          if (av.status === 'ready') ready++;
+          if (av.status !== 'needs-bees') reachable++;
+        }
+      }
+      expect(s.readyCount).toBe(ready);
+      expect(s.reachableCount).toBe(reachable);
+      expect(s.upgradeableCount).toBe(reachable - ready);
+      expect(s.readyCount).toBe(countBuildableCombos(cells, size));
+      expect(s.reachableCount).toBe(countReachableCombos(cells, size));
+    }
+    // Empty slot list is handled safely by the assignment helper.
+    const emptyCombo: Combo = { ...COMBOS[0], slots: [] };
+    expect(comboAvailability(emptyCombo, emptyCells(), 50).assignment).toEqual([]);
+  });
+
+  // 17) Indexed active-combo scan preserves exact greedy BSS Tools ordering.
+  it('indexed findActiveCombos matches a full-scan reference on 300 seeded hives', () => {
+    const fullScan = (cells: Cell[], size: number) => {
+      const candidates: { b: (typeof BUILT_COMBOS)[number]; pl: ComboPlacement }[] = [];
+      for (const b of BUILT_COMBOS) {
+        for (const pl of b.placements) {
+          if (pl.cells.every((c) => c < size) && matchesReference(cells, b.combo, pl.cells)) {
+            candidates.push({ b, pl });
+          }
+        }
+      }
+      candidates.sort(
+        (x, y) =>
+          y.b.slotCount - x.b.slotCount ||
+          x.b.index - y.b.index ||
+          x.pl.row - y.pl.row ||
+          x.pl.col - y.pl.col,
+      );
+      const usedCells = new Set<number>();
+      const usedCombos = new Set<string>();
+      const active = [];
+      for (const { b, pl } of candidates) {
+        if (usedCombos.has(b.combo.code) || pl.cells.some((c) => usedCells.has(c))) continue;
+        usedCombos.add(b.combo.code);
+        pl.cells.forEach((c) => usedCells.add(c));
+        active.push({ combo: b.combo, code: b.combo.code, color: b.color, cells: pl.cells });
+      }
+      return active;
+    };
+    const matchesReference = (cells: Cell[], combo: Combo, indexes: number[]) =>
+      indexes.length === combo.slots.length &&
+      indexes.every((idx, i) => {
+        const cell = cells[idx];
+        const slot = combo.slots[i];
+        return (
+          !!cell &&
+          cell.bee === slot.bee &&
+          (!slot.gifted || cell.gifted) &&
+          (!combo.mutation || cell.mutation === combo.mutation)
+        );
+      });
+
+    let seed = 0xc0ffee;
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const bees = [...new Set(COMBOS.flatMap((c) => c.slots.map((s) => s.bee)))];
+    const muts = ['Attack', 'Convert Rate', 'Gather Amount', null];
+    for (let t = 0; t < 300; t++) {
+      const size = rand() < 0.5 ? 25 : 50;
+      const cells: Cell[] = Array.from({ length: size }, () =>
+        rand() < 0.3
+          ? null
+          : { bee: bees[Math.floor(rand() * bees.length)], gifted: rand() < 0.3, mutation: muts[Math.floor(rand() * muts.length)] },
+      );
+      const expected = fullScan(cells, size);
+      const got = findActiveCombosDetailed(cells, size);
+      expect(got.active).toEqual(expected);
+      expect(got.totalPlacements).toBe(BUILT_COMBOS.reduce((n, b) => n + b.placements.length, 0));
+      expect(got.candidatesChecked).toBeLessThanOrEqual(got.totalPlacements);
+    }
+  });
+
+  // 18) QR-24 regression: cyclic assignments must be emitted as executable
+  //    temp-buffer swaps; step-by-step simulation lands every slot correctly.
+  function simulatePlan(cells: Cell[], plan: ComboPlan, combo: Combo, placement: ComboPlacement): Cell[] {
+    const work = cells.map((c) => (c ? { ...c } : null));
+    for (const step of plan.steps) {
+      const si = step.sourceCellIdx!;
+      if (step.action === 'obtain') {
+        work[placement.cells[step.slotIdx]] = {
+          bee: step.bee,
+          gifted: !!combo.slots[step.slotIdx].gifted,
+          mutation: combo.mutation ?? null,
+        };
+      } else if (step.action === 'gift') {
+        work[si] = { ...work[si]!, gifted: true };
+      } else if (step.action === 'apply-mutation' || step.action === 'reroll-mutation') {
+        work[si] = { ...work[si]!, mutation: step.to };
+      } else if (step.action === 'swap') {
+        const ti = step.targetCellIdx!;
+        const tmp = work[si];
+        work[si] = work[ti];
+        work[ti] = tmp;
+      }
+    }
+    return work;
+  }
+
+  it('executes 3-cycle + 2-cycle + self assignments without overwriting any bee', () => {
+    const species = ['Fuzzy', 'Rage', 'Lion', 'Vector', 'Tadpole', 'Bomber'];
+    const combo: Combo = {
+      code: 'TEST-CYCLES',
+      slug: 'test-cycles',
+      name: 'Test Cycles',
+      effect: [],
+      slots: species.map((bee, i) => ({ col: 1, row: i + 1, bee })),
+      mutation: null,
+    };
+    const placement: ComboPlacement = { col: 1, row: 1, cells: [0, 1, 2, 3, 4, 5] };
+    const cells = emptyCells();
+    ['Lion', 'Fuzzy', 'Rage', 'Tadpole', 'Vector', 'Bomber'].forEach((bee, i) => {
+      cells[i] = { bee, gifted: false, mutation: null };
+    });
+    cells[6] = { bee: 'Bubble', gifted: false, mutation: null };
+    const before = multiset(cells);
+
+    const plan = buildComboPlan(combo, cells, 50, placement);
+    expect(plan.assignment).toEqual([1, 2, 0, 4, 3, 5]);
+    const swaps = plan.steps.filter((s) => s.action === 'swap');
+    expect(swaps.length).toBe(7); // (3+1) + (2+1) + 0 self
+    expect(swaps.every((s) => s.treat === null && s.sourceCellIdx !== null && s.targetCellIdx !== null)).toBe(true);
+    expect(plan.steps.map((s) => s.order)).toEqual(Array.from({ length: plan.steps.length }, (_, i) => i + 1));
+
+    // Simulate step by step: no intermediate step may lose or duplicate a bee.
+    const work = cells.map((c) => (c ? { ...c } : null));
+    for (const step of plan.steps) {
+      if (step.action === 'swap') {
+        const si = step.sourceCellIdx!;
+        const ti = step.targetCellIdx!;
+        const tmp = work[si];
+        work[si] = work[ti];
+        work[ti] = tmp;
+      }
+      expect(sameMultiset(multiset(work), before)).toBe(true);
+    }
+    expect(work.slice(0, 6).map((c) => c?.bee)).toEqual(species);
+    expect(work[6]?.bee).toBe('Bubble'); // temp buffer restored
+    expect(simulatePlan(cells, plan, combo, placement).slice(0, 6).map((c) => c?.bee)).toEqual(species);
+  });
+  it('executes the HC369 3-cycle repro from QA lane 04', () => {
+    const combo: Combo = { ...COMBOS.find((c) => c.code === 'HC369')!, mutation: null };
+    const placement: ComboPlacement = { col: 1, row: 1, cells: [0, 1, 2] };
+    const cells = emptyCells();
+    ['Lion', 'Fuzzy', 'Rage'].forEach((bee, i) => {
+      cells[i] = { bee, gifted: false, mutation: null };
+    });
+    const plan = buildComboPlan(combo, cells, 50, placement);
+    expect(plan.assignment).toEqual([1, 2, 0]);
+    expect(plan.steps.filter((s) => s.action === 'swap').length).toBe(4);
+    const final = simulatePlan(cells, plan, combo, placement);
+    expect(final.slice(0, 3).map((c) => c?.bee)).toEqual(['Fuzzy', 'Rage', 'Lion']);
+    expect(sameMultiset(multiset(final), multiset(cells))).toBe(true);
+  });
+
+  it('rejects malformed placements in buildComboPlan', () => {
+    const combo = COMBOS.find((c) => c.code === 'HC369')!;
+    const cells = emptyCells();
+    expect(() => buildComboPlan(combo, cells, 50, { col: 1, row: 1, cells: [0, 1] })).toThrow(RangeError);
+    expect(() => buildComboPlan(combo, cells, 50, { col: 1, row: 1, cells: [0, 1, 50] })).toThrow(RangeError);
+  });
+
+  // 19) QR-26: preferred placement is matched by value, not reference identity.
+  it('honors a value-equal preferred placement in applyComboToCells', () => {
+    const combo = COMBOS.find((c) => c.code === 'HC369')!;
+    const pl = builtCombo('HC369')!.placements[0];
+    const copy: ComboPlacement = { col: pl.col, row: pl.row, cells: [...pl.cells] };
+    expect(copy).not.toBe(pl);
+    const byRef = applyComboToCells(demo.target, combo, 50, pl)!;
+    const byValue = applyComboToCells(demo.target, combo, 50, copy)!;
+    expect(byValue).toEqual(byRef);
+    expect(byValue.placement).toBe(pl);
+  });
+
+  it('rotates cycles safely in a full hive using an occupied temp cell', () => {
+    const species = ['Fuzzy', 'Rage', 'Lion'];
+    const combo: Combo = { ...COMBOS.find((c) => c.code === 'HC369')!, mutation: null };
+    const placement: ComboPlacement = { col: 1, row: 1, cells: [0, 1, 2] };
+    const cells = emptyCells();
+    ['Lion', 'Fuzzy', 'Rage'].forEach((bee, i) => {
+      cells[i] = { bee, gifted: false, mutation: null };
+    });
+    // Fill every other cell so no empty temp buffer exists.
+    for (let i = 3; i < 50; i++) cells[i] = { bee: 'Bubble', gifted: false, mutation: null };
+    const before = multiset(cells);
+    const plan = buildComboPlan(combo, cells, 50, placement);
+    expect(plan.assignment).toEqual([1, 2, 0]);
+    const final = simulatePlan(cells, plan, combo, placement);
+    expect(final.slice(0, 3).map((c) => c?.bee)).toEqual(species);
+    expect(sameMultiset(multiset(final), before)).toBe(true);
+    expect(plan.steps.filter((s) => s.action === 'swap').every((s) => s.tempCellIdx !== undefined)).toBe(true);
   });
 });
