@@ -1,0 +1,32 @@
+{
+  "notes": "Visual labels for the perspective-warp experiment on 16-reddit-vfreobi8bz5g1.jpeg. Cell indices follow cellCenter(i, rows=10, {cx:220,cy:180,cw:280,ch:280}) on the rectified warped.png (scripts/bench-perspective.py). Only front-facing top-half cells (rows 5-10) are labeled; bottom rows and digit/beequip-occluded cells are deliberately left unlabeled. Labels are visual glyph matches against src/data/templates.json, never copied from recognizer predictions.",
+  "sourceImage": "16-reddit-vfreobi8bz5g1.jpeg",
+  "warp": "QUAD16_V2 -> 1500x2820, flat grid cx=220 cy=180 cw=280 ch=280 rows=10",
+  "labels": {
+    "warped16-manual": {
+      "21": { "bee": "Fuzzy", "source": "visual", "confidence": "high" },
+      "22": { "bee": "Frosty", "source": "visual", "confidence": "med" },
+      "23": { "bee": "Music", "source": "visual", "confidence": "high" },
+      "24": { "bee": "Precise", "source": "visual", "confidence": "high" },
+      "26": { "bee": "Crimson", "source": "visual", "confidence": "med" },
+      "27": { "bee": "Bumble", "source": "visual", "confidence": "high" },
+      "28": { "bee": "Tabby", "source": "visual", "confidence": "med" },
+      "30": { "bee": "Baby", "source": "visual", "confidence": "med" },
+      "31": { "bee": "Festive", "source": "visual", "confidence": "med" },
+      "32": { "bee": "Music", "source": "visual", "confidence": "high" },
+      "33": { "bee": "Gummy", "source": "visual", "confidence": "high" },
+      "34": { "bee": "Shy", "source": "visual", "confidence": "med" },
+      "35": { "bee": "Bumble", "source": "visual", "confidence": "med" },
+      "36": { "bee": "Bomber", "source": "visual", "confidence": "high" },
+      "37": { "bee": "Festive", "source": "visual", "confidence": "med" },
+      "38": { "bee": "Buoyant", "source": "visual", "confidence": "med" },
+      "39": { "bee": "Puppy", "source": "visual", "confidence": "med" },
+      "40": { "bee": "Fuzzy", "source": "visual", "confidence": "high" },
+      "41": { "bee": "Basic", "source": "visual", "confidence": "high" },
+      "42": { "bee": "Festive", "source": "visual", "confidence": "med" },
+      "43": { "bee": "Buoyant", "source": "visual", "confidence": "med" },
+      "44": { "bee": "Spicy", "source": "visual", "confidence": "high" },
+      "45": { "bee": "Baby", "source": "visual", "confidence": "med" }
+    }
+  }
+}
