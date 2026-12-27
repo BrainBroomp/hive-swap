@@ -58,16 +58,8 @@ print('fixtures:', len(meta))
 
 async function pythonEnv(): Promise<{ bin: string; env: Record<string, string | undefined> }> {
   const env: Record<string, string | undefined> = { ...process.env };
-  let zlib = '';
-  for (const p of new Bun.Glob('/nix/store/*-zlib-*/lib/libz.so.1').scanSync()) {
-    const head = Buffer.from(await Bun.file(p).slice(0, 6).arrayBuffer());
-    if (head[4] !== 2) continue; // 64-bit ELF only
-    zlib = p.slice(0, p.lastIndexOf('/'));
-    break;
-  }
-  if (zlib) env.LD_LIBRARY_PATH = zlib + (env.LD_LIBRARY_PATH ? ':' + env.LD_LIBRARY_PATH : '');
-  const venv = '/tmp/opencode/imgvenv/bin/python';
-  return { bin: Bun.file(venv).exists() ? venv : 'python3', env };
+  // Fixtures need python3 with Pillow (`pip install Pillow`); override via PYTHON_BIN if needed.
+  return { bin: env.PYTHON_BIN ?? 'python3', env };
 }
 
 async function ensureFixtures(): Promise<Meta[]> {

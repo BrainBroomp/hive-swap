@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Perspective-warp fixtures for the HiveSwap board-rectification experiment.
 
-  /tmp/opencode/imgvenv/bin/python scripts/bench-perspective.py
+  python3 scripts/bench-perspective.py (requires Pillow: pip install Pillow)
 
 Loads dev/corpus/16-reddit-vfreobi8bz5g1.jpeg (angled 3D board photo),
 rectifies the board plane with a 4-corner homography (Pillow PERSPECTIVE),
@@ -20,30 +20,13 @@ bounding quad) were refined visually against 100px/200px coordinate overlays:
 Also emits a mild-tilt control warp of 01-reddit-1x4wbxj.jpeg (photo of a
 flat screen, slight keystone) for comparison.
 """
-import ctypes
-import glob
 import json
 import os
-import sys
 
-# Pillow's _imaging needs libz.so.1; preload from the nix store when running
-# outside the devshell (same trick as scripts/bench-corpus.ts pythonEnv()).
-for _p in glob.glob('/nix/store/*-zlib-*/lib/libz.so.1'):
-    try:
-        ctypes.CDLL(_p)
-        break
-    except OSError:
-        pass
-
-# Locate Pillow in the nix store if bare python3 does not have it on sys.path.
 try:
     from PIL import Image, ImageDraw
-except ImportError:
-    for _p in sorted(glob.glob('/nix/store/*-pillow-*/lib/python*/site-packages')):
-        if os.path.isdir(_p):
-            sys.path.insert(0, _p)
-            break
-    from PIL import Image, ImageDraw
+except ImportError as e:
+    raise SystemExit('Pillow is required: pip install Pillow') from e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORPUS = os.path.join(ROOT, 'dev', 'corpus')
