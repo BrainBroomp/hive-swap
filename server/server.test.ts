@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   createApp,
   hiveColor,
@@ -1229,7 +1231,7 @@ describe("QR-49: security negatives", () => {
   });
 
   test("pre-existing DB without color column is migrated safely", async () => {
-    const path = `/tmp/opencode/hives-migration-${crypto.randomUUID()}.db`;
+    const path = join(tmpdir(), `hives-migration-${crypto.randomUUID()}.db`);
     const legacy = new (await import("bun:sqlite")).Database(path);
     try {
       legacy.exec(`
