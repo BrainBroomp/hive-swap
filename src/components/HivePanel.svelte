@@ -82,13 +82,13 @@
   const btnGold =
     'inline-flex items-center justify-center gap-1.5 rounded-md border border-gold bg-gold px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-[120ms] hover:bg-gold-2 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:min-h-8';
   const btnNatro =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text';
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:min-h-8';
   const iconBtn =
     'grid place-items-center size-11 md:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-35';
 </script>
 
 <section
-  class="panel-card relative flex min-w-0 scroll-mt-[86px] flex-col p-4 xl:h-full xl:min-h-0 {accent === 'current' ? '[grid-area:current]' : '[grid-area:target]'}"
+  class="panel-card relative flex min-w-0 scroll-mt-[86px] flex-col p-4 max-md:p-3 max-md:scroll-mt-[62px] xl:h-full xl:min-h-0 {accent === 'current' ? '[grid-area:current] max-md:order-1' : '[grid-area:target] max-md:order-2'}"
   id="{id}-hive-card"
   aria-label={title}
 >
@@ -204,7 +204,7 @@
     </div>
   </header>
 
-  <div class="mt-2 flex min-h-0 flex-1 flex-col justify-center xl:overflow-hidden">
+  <div class="mt-2 flex min-h-0 flex-1 flex-col justify-center max-md:mx-auto max-md:w-full max-md:max-w-[440px] xl:overflow-hidden">
     <HiveBoard
       {cells}
       {size}

@@ -184,6 +184,25 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* No sideways page scroll on phones from any stray wide child.
+       The clip value (not hidden) keeps position:sticky working. */
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  /* Touch targets: range sliders and chip pills are used one-handed on
+     phones — give them a comfortable minimum height on coarse pointers. */
+  @media (pointer: coarse) {
+    input[type='range'] {
+      min-height: 40px;
+    }
+    .chip {
+      min-height: 40px;
+    }
   }
 
   body {

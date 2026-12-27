@@ -322,7 +322,7 @@
         />
       </div>
       <select
-        class={inputCls + " min-w-[190px] cursor-pointer"}
+        class={inputCls + " min-w-[190px] cursor-pointer max-md:w-full"}
         bind:value={sort}
         aria-label={tr("Сортировка", "Sorting")}
       >
@@ -337,7 +337,7 @@
     <div class="flex flex-wrap items-start gap-x-[22px] gap-y-2.5">
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted"
+          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted max-md:text-[13px]"
           >{t("catalog.size")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -354,7 +354,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted"
+          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted max-md:text-[13px]"
           >{t("catalog.gifted")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -383,7 +383,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted"
+          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted max-md:text-[13px]"
           >{t("label.mutation")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -412,7 +412,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted"
+          class=" text-[20px] leading-none font-semibold whitespace-nowrap text-muted max-md:text-[13px]"
           >{tr("Наличие", "Availability")}</span
         >
         <div class="flex flex-wrap gap-[5px]">
@@ -547,7 +547,7 @@
     </div>
   {:else}
     <div
-      class="grid grid-cols-1 items-start gap-3 lg:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]"
+      class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]"
     >
       {#each filtered as b (b.combo.code)}
         {const c = $derived(b.combo)}

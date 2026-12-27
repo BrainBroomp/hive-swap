@@ -419,7 +419,7 @@
         </div>
       </div>
       <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted">
-        <input type="checkbox" class="size-4 accent-gold" bind:checked={onlyProblems} />
+        <input type="checkbox" class="size-5 flex-none accent-gold" bind:checked={onlyProblems} />
         {tr('подсветить только спорные', 'highlight only uncertain cells')}
       </label>
     </div>

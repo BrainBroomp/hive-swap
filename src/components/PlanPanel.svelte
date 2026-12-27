@@ -340,7 +340,7 @@
 </script>
 
 <aside
-  class="panel-card relative flex min-w-0 flex-col gap-3 p-4 text-text [grid-area:plan] md:sticky md:top-[92px] md:self-start md:max-h-[calc(100dvh-108px)] md:overflow-y-auto xl:h-full xl:min-h-0 xl:overflow-y-auto [&>*]:flex-none"
+  class="panel-card relative flex min-w-0 flex-col gap-3 p-4 text-text [grid-area:plan] max-md:order-3 max-md:p-3 md:sticky md:top-[92px] md:self-start md:max-h-[calc(100dvh-108px)] md:overflow-y-auto xl:h-full xl:min-h-0 xl:overflow-y-auto [&>*]:flex-none"
   aria-label={t("plan.swapPlan")}
 >
   
@@ -561,7 +561,7 @@
       <div
         class="flex flex-col gap-[7px] rounded-md border border-line-2 bg-panel-2 px-2.5 py-2.5 xl:order-5"
       >
-        <div class="pointer-events-none mx-auto w-full xl:w-[96px]">
+        <div class="pointer-events-none mx-auto w-full max-md:max-w-[240px] xl:w-[96px]">
           <HiveBoard
             cells={playerCells}
             {size}

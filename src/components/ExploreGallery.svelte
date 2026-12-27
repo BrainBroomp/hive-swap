@@ -129,7 +129,7 @@
   const btnPaper = btn + ' border-line-2 bg-panel-2 text-muted hover:border-gold hover:text-text';
   const btnGold = btn + ' border-gold bg-gold/10 text-gold-soft hover:bg-gold/20';
   const inputCls =
-    'rounded-control border-line bg-panel-2/90 text-text focus:border-gold-deep min-h-9 border px-2.5 text-[12.5px] font-semibold outline-none';
+    'rounded-control border-line bg-panel-2/90 text-text focus:border-gold-deep min-h-9 border px-2.5 text-[12.5px] font-semibold outline-none [@media(pointer:coarse)]:min-h-11';
 </script>
 
 <div class="mx-auto flex max-w-[1560px] flex-col gap-4 px-4 pt-4 pb-4 max-md:px-3">
@@ -147,8 +147,8 @@
       </button>
     </div>
 
-    <div class="mt-3 flex flex-wrap items-center gap-2">
-      <div class="flex flex-wrap items-center gap-1" role="group" aria-label={tr('Размер хайва', 'Hive size')}>
+    <div class="mt-3 flex flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-2 max-md:items-start max-md:[&>label]:flex-col max-md:[&>label]:items-start max-md:[&_input:not([type='checkbox'])]:w-full max-md:[&_select]:w-full">
+      <div class="flex flex-wrap items-center gap-1 max-md:col-span-2" role="group" aria-label={tr('Размер хайва', 'Hive size')}>
         <span class="text-muted text-[12px] font-bold">{tr('Размер:', 'Size:')}</span>
         <button
           type="button"
@@ -193,7 +193,7 @@
       </label>
 
       <label class="flex items-center gap-1.5 text-[12px] font-bold text-muted">
-        <input type="checkbox" bind:checked={giftedOnly} />
+        <input type="checkbox" class="size-5 flex-none accent-gold" bind:checked={giftedOnly} />
         {tr('Только подарочные', 'Gifted only')}
       </label>
 

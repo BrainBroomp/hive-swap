@@ -247,6 +247,11 @@
         ),
         "info",
       );
+      if (window.matchMedia("(max-width: 900px)").matches) {
+        document
+          .getElementById("hive-palette")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
       return;
     }
     paintCell(hive, idx, brush.bee);
@@ -619,7 +624,12 @@
   function buildManually(): void {
     setSelected({ hive: "current", idx: 0 });
     tool = "brush";
-    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    const palette = document.getElementById("hive-palette");
+    if (palette) {
+      palette.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    }
   }
 
   // --------------------------------------------------------------- keyboard
@@ -685,7 +695,7 @@
     class="sticky top-0 z-[300] border-b border-line bg-panel"
   >
     <div
-      class="mx-auto flex min-h-[52px] w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-1 max-md:flex-nowrap max-md:gap-x-3.5 max-md:px-3 max-xs:flex-wrap"
+      class="mx-auto flex min-h-[52px] w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-1 max-md:flex-nowrap max-md:gap-x-3.5 max-md:px-3 max-xs:flex-nowrap max-xs:gap-x-2"
     >
       <button
         type="button"
@@ -710,7 +720,7 @@
             />
           </svg>
         </span>
-        <span class="flex flex-col">
+        <span class="flex flex-col max-sm:hidden">
           <span
             class="text-[15px] leading-none font-semibold text-text"
           >
@@ -723,7 +733,7 @@
       </button>
 
       <div
-        class="max-xs:order-3 max-xs:w-full inline-flex gap-1 rounded-md border border-line-2 bg-bg p-1"
+        class="inline-flex gap-1 rounded-md border border-line-2 bg-bg p-1 max-xs:min-w-0 max-xs:flex-1"
         aria-label={t("app.sections")}
         role="tablist"
       >
@@ -734,14 +744,14 @@
             role="tab"
             aria-selected={tab === tb}
             data-active={tab === tb}
-            class="text-muted hover:text-text data-[active=true]:text-gold-ink max-xs:flex-1 max-xs:justify-center inline-flex items-center gap-1.5 rounded-md border-0 bg-transparent px-[13px] py-1.5 text-[13px] font-semibold transition-colors duration-[120ms] hover:bg-panel-3 max-md:min-h-11 data-[active=true]:bg-gold"
+            class="text-muted hover:text-text data-[active=true]:text-gold-ink inline-flex items-center gap-1.5 rounded-md border-0 bg-transparent px-[13px] py-1.5 text-[13px] font-semibold transition-colors duration-[120ms] hover:bg-panel-3 max-md:min-h-11 data-[active=true]:bg-gold max-sm:px-2 max-sm:text-[12px] max-xs:min-w-0 max-xs:flex-1 max-xs:justify-center"
             onclick={() => (tb === "combos" ? openCatalog() : switchTab(tb))}
             onkeydown={(e) => onTabKeydown(e, i)}
           >
             {tabLabel(tb)}
             {#if tb === "combos"}
               <span
-                class="rounded-md bg-text/15 px-1.5 py-px font-mono text-[10.5px] font-semibold tabular-nums"
+                class="rounded-md bg-text/15 px-1.5 py-px font-mono text-[10.5px] font-semibold tabular-nums max-sm:hidden"
               >
                 {COMBOS.length}
               </span>
@@ -795,12 +805,12 @@
 
   <main>
     {#if tab === "planner"}
-      <div class="mx-auto w-full max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3 xl:max-w-none xl:pt-3 xl:pb-3">
+      <div class="mx-auto w-full max-w-[1560px] px-4 pt-4 pb-4 max-md:px-3 max-md:pt-3 xl:max-w-none xl:pt-3 xl:pb-3">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0 flex-1">
             <div class="eyebrow xl:hidden">{t("app.eyebrow")}</div>
             <h1
-              class="mt-1 text-[clamp(24px,3vw,34px)] leading-tight font-semibold text-text xl:mt-0 xl:text-[20px]"
+              class="mt-1 text-[clamp(24px,3vw,34px)] leading-tight font-semibold text-text max-md:text-[23px] xl:mt-0 xl:text-[20px]"
             >
               {#if i18n.lang === "ru"}
                 Минимум свапов до <span
@@ -814,7 +824,7 @@
                 >
               {/if}
             </h1>
-            <p class="mt-2 max-w-[690px] text-sm leading-[1.55] text-muted xl:hidden">
+            <p class="mt-2 max-w-[690px] text-sm leading-[1.55] text-muted max-md:hidden xl:hidden">
               {tr(
                 "Слева — ваш хайв, справа — цель. Загрузите скриншоты или соберите вручную: HiveSwap покажет, какие слоты поменять местами, сколько использований Слот-Сваппера нужно и какие Hive Combo загорятся.",
                 "Left is your hive, right is the target. Upload screenshots or build them by hand: HiveSwap shows which slots to swap, how many Slot-Swapper uses you need and which Hive Combos will light up.",
@@ -822,7 +832,7 @@
             </p>
           </div>
 
-          <div class="flex flex-col items-end gap-2.5 max-md:items-start xl:flex-row xl:items-center">
+          <div class="flex flex-col items-end gap-2.5 max-md:items-start max-md:gap-1.5 xl:flex-row xl:items-center">
             <div
               class="flex flex-wrap items-center gap-2"
               role="group"
@@ -1152,7 +1162,7 @@
   {/if}
 
   <div
-    class="pointer-events-none fixed right-[18px] bottom-[18px] z-[2000] flex max-w-[min(430px,calc(100vw-36px))] flex-col gap-2 max-md:right-2.5"
+    class="pointer-events-none fixed right-[18px] bottom-[18px] z-[2000] flex max-w-[min(430px,calc(100vw-36px))] flex-col gap-2 max-md:right-2.5 max-md:bottom-[max(10px,env(safe-area-inset-bottom))]"
     aria-live="polite"
   >
     {#each toasts as tm (tm.id)}

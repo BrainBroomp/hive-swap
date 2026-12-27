@@ -296,7 +296,7 @@
 >
   <div
     bind:this={shellEl}
-    class="panel-card animate-modal-in relative flex max-h-[calc(100dvh-36px)] w-[min(720px,100%)] flex-col overflow-hidden"
+    class="panel-card animate-modal-in relative flex max-h-[calc(100dvh-36px)] w-[min(720px,100%)] flex-col overflow-hidden max-md:h-[calc(100dvh-16px)] max-md:max-h-[calc(100dvh-16px)]"
     role="dialog"
     aria-modal="true"
     aria-labelledby={titleId}

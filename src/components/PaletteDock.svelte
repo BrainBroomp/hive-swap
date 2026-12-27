@@ -87,7 +87,8 @@
 </script>
 
 <section
-  class="panel-card relative flex min-w-0 flex-col gap-3 overflow-hidden p-4 [grid-area:palette] md:sticky md:top-[92px] md:h-[calc(100dvh-108px)] md:self-start xl:static xl:h-full xl:min-h-0"
+  id="hive-palette"
+  class="panel-card relative flex min-w-0 flex-col gap-3 overflow-hidden p-4 [grid-area:palette] max-md:order-4 max-md:p-3 max-md:scroll-mt-[62px] md:sticky md:top-[92px] md:h-[calc(100dvh-108px)] md:self-start xl:static xl:h-full xl:min-h-0"
   aria-label={t('tool.paletteAndTools')}
 >
   <div class="flex items-baseline justify-between gap-2">
@@ -264,7 +265,7 @@
     </div>
   {/if}
 
-  <div class="min-h-0 flex-1 overflow-y-auto pr-0.5 max-md:max-h-[320px]">
+  <div class="min-h-0 flex-1 md:overflow-y-auto md:pr-0.5">
     <div
       class="grid grid-cols-3 gap-2 md:grid-cols-2"
       role="group"

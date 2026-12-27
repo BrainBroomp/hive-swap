@@ -415,7 +415,7 @@
   >
     <div
       bind:this={shellEl}
-      class="panel-card animate-modal-in relative flex max-h-[calc(100dvh-36px)] w-[min(1180px,100%)] flex-col overflow-hidden"
+      class="panel-card animate-modal-in relative flex max-h-[calc(100dvh-36px)] w-[min(1180px,100%)] flex-col overflow-hidden max-md:h-[calc(100dvh-16px)] max-md:max-h-[calc(100dvh-16px)]"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -445,13 +445,13 @@
             {stepTitle}
           </h2>
           <ol class="mt-2 flex items-center gap-1.5" aria-label={tr('Шаги импорта', 'Import steps')}>
-            <li class="flex items-center gap-1.5" aria-current={step === 'upload' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {step === 'upload' ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'upload' ? 'text-text' : 'text-muted'}">{t('import.stepUpload')}</span></li>
-            <li class="flex items-center gap-1.5" aria-current={step === 'calibrate' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {(step === 'calibrate' || step === 'review') ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'calibrate' ? 'text-text' : 'text-muted'}">{t('import.stepCalibrate')}</span></li>
-            <li class="flex items-center gap-1.5" aria-current={step === 'review' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {step === 'review' ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'review' ? 'text-text' : 'text-muted'}">{t('import.stepReview')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'upload' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {step === 'upload' ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'upload' ? 'text-text' : 'text-muted max-xs:hidden'}">{t('import.stepUpload')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'calibrate' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {(step === 'calibrate' || step === 'review') ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {(step === 'calibrate' || step === 'review') ? 'text-text' : 'text-muted max-xs:hidden'}">{t('import.stepCalibrate')}</span></li>
+            <li class="flex items-center gap-1.5" aria-current={step === 'review' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {step === 'review' ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'review' ? 'text-text' : 'text-muted max-xs:hidden'}">{t('import.stepReview')}</span></li>
           </ol>
         </div>
         <div class="flex items-center gap-2">
-          <span class="chip !cursor-default tabular-nums">
+          <span class="chip !cursor-default tabular-nums max-xs:hidden">
             {tr(
               size + " слотов · " + rows + " рядов",
               size + " slots · " + rows + " rows",
