@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ActiveCombo } from '../lib/combos';
-  import { hivePanelBtn as btn, hivePanelBtnGold as btnGold, hivePanelBtnNatro as btnNatro, hivePanelIconBtn as iconBtn } from '../lib/uiStyle';
+  import { hivePanelBtn as btn, hivePanelBtnNatro as btnNatro, hivePanelIconBtn as iconBtn } from '../lib/uiStyle';
   import type { Cell } from '../lib/hive';
   import { PLURAL_FORMS, formatCount, i18n, t } from '../lib/i18n.svelte';
   import type { HiveId, SwapHint } from '../lib/uiTypes';
@@ -9,7 +9,6 @@
 
   interface Props {
     id: HiveId;
-    eyebrow: string;
     title: string;
     accent: 'current' | 'target';
     cells: Cell[];
@@ -42,7 +41,6 @@
 
   let {
     id,
-    eyebrow,
     title,
     accent,
     cells,
@@ -97,7 +95,6 @@
 >
   <header class="flex flex-col gap-1.5">
     <div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-      <span class="eyebrow">{eyebrow}</span>
       <h2 class="text-[16px] leading-tight font-semibold text-text">{title}</h2>
       <div class="flex flex-wrap items-center gap-x-[7px] gap-y-0.5 font-mono text-[11px] tabular-nums text-faint">
         <span>{formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang])}</span>
@@ -105,16 +102,16 @@
         <span>{formatCount(i18n.lang, counts.filled, PLURAL_FORMS.bees[i18n.lang])}</span>
         {#if counts.gifted > 0}
           <span class="opacity-50">·</span>
-          <span class="font-extrabold text-gold">
+          <span class="font-semibold text-muted">
             {formatCount(i18n.lang, counts.gifted, PLURAL_FORMS.gifted[i18n.lang])}
           </span>
         {/if}
         {#if allGifted}
           <span class="opacity-50">·</span>
-          <span class="font-extrabold text-gold">{t('hive.allGifted')}</span>
+          <span class="font-semibold text-muted">{t('hive.allGifted')}</span>
         {/if}
         <span class="opacity-50">·</span>
-        <span class={activeCombos.length ? 'font-extrabold text-gold' : ''}>
+        <span class={activeCombos.length ? 'font-semibold text-text' : ''}>
           {formatCount(i18n.lang, activeCombos.length, PLURAL_FORMS.combos[i18n.lang])}
         </span>
       </div>
@@ -148,7 +145,7 @@
       </button>
       <button
         type="button"
-        class="{allGifted ? btnGold : btn} {allGifted ? 'border-gold/60' : ''}"
+        class="{btn} {allGifted ? 'border-line-strong bg-panel-3 text-text' : ''}"
         onclick={onGiftAll}
         disabled={counts.filled === 0}
         aria-pressed={allGifted}
@@ -204,7 +201,7 @@
     </div>
   </header>
 
-  <div class="mt-2 flex min-h-0 flex-1 flex-col justify-center max-md:mx-auto max-md:w-full max-md:max-w-[440px] xl:overflow-hidden">
+  <div class="mt-2 flex min-h-0 flex-1 flex-col justify-center transition-[filter] duration-200 max-md:mx-auto max-md:w-full max-md:max-w-[440px] xl:overflow-hidden {accent === 'current' ? 'saturate-[0.45] brightness-[0.82] hover:saturate-100 hover:brightness-100 focus-within:saturate-100 focus-within:brightness-100' : ''}">
     <HiveBoard
       {cells}
       {size}
@@ -236,7 +233,7 @@
       {#each activeCombos as c, i (c.code)}
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 px-0.5 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:text-gold-soft min-h-11 md:[@media(pointer:fine)]:min-h-6"
+          class="inline-flex items-center gap-1.5 px-0.5 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:text-text min-h-11 md:[@media(pointer:fine)]:min-h-6"
           onmouseenter={() => (hoverCombo = c.code)}
           onmouseleave={() => (hoverCombo = null)}
           onfocus={() => (hoverCombo = c.code)}

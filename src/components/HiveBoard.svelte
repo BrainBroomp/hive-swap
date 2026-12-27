@@ -57,7 +57,7 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
     selected = null,
     highlight,
     hint = null,
-    showNumbers = true,
+    showNumbers = false,
     maxScale = 1,
     preview = false,
     onCellClick,
@@ -339,7 +339,7 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
         cellH={BASE_CELL_H}
         {preview}
         {interactive}
-        {showNumbers}
+        showNumbers={showNumbers || (highlight?.length ?? 0) > 0 || hint != null}
         isFocusTabbable={interactive && activeFocusIdx === idx}
         isDragOver={dragOver === idx}
         bind:el={cellEls[idx]}

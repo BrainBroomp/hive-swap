@@ -56,6 +56,22 @@
     });
   });
 
+  // Progressive disclosure: rarity groups start collapsed; an active search
+  // query or rarity filter expands every group that has matches.
+  let openRarities = $state<Record<string, boolean>>({});
+  const searching = $derived(query.trim() !== '' || rarity !== 'all');
+  const groups = $derived.by(() =>
+    rarityFilters
+      .filter((r): r is { value: Rarity; label: string } => r.value !== 'all')
+      .map((r) => ({ ...r, bees: filtered.filter((b) => b.rarity === r.value) })),
+  );
+  function groupOpen(value: Rarity): boolean {
+    return searching || !!openRarities[value];
+  }
+  function toggleGroup(value: Rarity) {
+    openRarities = { ...openRarities, [value]: !groupOpen(value) };
+  }
+
   const brushBee = $derived(brush.bee ? BEE_BY_ID[brush.bee] : null);
   const selBee = $derived(selectedCell ? BEE_BY_ID[selectedCell.bee] : null);
   const selMut = $derived(selectedCell?.mutation ? MUTATION_COLORS[selectedCell.mutation] : undefined);
@@ -77,8 +93,7 @@
   class="panel-card relative flex min-w-0 flex-col gap-3 overflow-hidden p-4 [grid-area:palette] max-md:order-4 max-md:p-3 max-md:scroll-mt-[62px] md:sticky md:top-[92px] md:h-[calc(100dvh-108px)] md:self-start xl:static xl:h-full xl:min-h-0"
   aria-label={t('tool.paletteAndTools')}
 >
-  <div class="flex items-baseline justify-between gap-2">
-    <span class="eyebrow">{t('tool.hiveEditor')}</span>
+  <div class="flex justify-end">
     <span class="font-mono text-[11px] text-faint tabular-nums">{filtered.length} / {BEES.length}</span>
   </div>
 
@@ -186,7 +201,7 @@
   {#if selected}
     <div class="flex flex-col gap-2 rounded-md border border-line-2 bg-panel-2 p-2.5" role="group" aria-label={t('tool.selectedCell')}>
       <div class="flex flex-wrap items-center gap-2">
-        <span class="rounded-md border border-gold/60 bg-gold/15 px-1.5 py-px font-mono text-[11px] font-semibold tabular-nums text-gold-soft">
+        <span class="rounded-md border border-line-2 bg-panel-2 px-1.5 py-px font-mono text-[11px] font-semibold tabular-nums text-muted">
           {t('hive.slotLabel', { n: selected.idx + 1 })}
         </span>
         <span class="text-[12px] text-muted">{selectedHiveLabel}</span>
@@ -199,7 +214,7 @@
         {/if}
         <button
           type="button"
-          class="ml-auto grid size-11 flex-none place-items-center rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text md:[@media(pointer:fine)]:size-8"
+          class="ml-auto grid size-11 flex-none place-items-center rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-line-strong hover:text-text md:[@media(pointer:fine)]:size-8"
           onclick={onDeselect}
           title={t('palette.deselect')}
           aria-label={t('palette.deselect')}
@@ -245,26 +260,43 @@
   {/if}
 
   <div class="min-h-0 flex-1 md:overflow-y-auto md:pr-0.5">
-    <div
-      class="grid grid-cols-3 gap-2 md:grid-cols-2"
-      role="group"
-      aria-label={t('tool.hiveEditor')}
-    >
-      {#each filtered as b (b.id)}
-        <button
-          type="button"
-          class="relative flex min-h-11 min-w-0 flex-col items-center gap-0.5 rounded-md border border-line bg-panel-2 px-1 pt-2 pb-1.5 text-muted transition-[color,border-color,background-color] duration-[120ms] hover:border-line-strong hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold/10 data-[active=true]:text-text"
-          data-active={brush.bee === b.id}
-          aria-pressed={brush.bee === b.id}
-          onclick={() => pickBee(b.id)}
-          draggable="true"
-          ondragstart={(e) => handlePaletteDragStart(e, b.id)}
-          title="{beeName(b.id, i18n.lang)} ({b.id}) · {rarityLabel(b.rarity, i18n.lang)} · {b.giftedDesc}"
-        >
-          <BeeTile bee={b.id} alt={beeName(b.id, i18n.lang)} imgClass="bee-tile pointer-events-none size-[34px] rounded-md p-0.5 object-contain" />
-          <span class="w-full min-w-0 truncate text-[11px] font-semibold leading-[1.2]">{beeName(b.id, i18n.lang)}</span>
-          <span class="font-mono text-[8.5px] tracking-[0.1em] text-faint uppercase">{rarityLabel(b.rarity, i18n.lang)}</span>
-        </button>
+    <div class="flex flex-col gap-1.5">
+      {#each groups as g (g.value)}
+        {#if g.bees.length > 0}
+          <div>
+            <button
+              type="button"
+              class="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-line bg-panel-2 px-2.5 text-muted transition-colors duration-[120ms] hover:border-line-strong hover:text-text"
+              aria-expanded={groupOpen(g.value)}
+              onclick={() => toggleGroup(g.value)}
+            >
+              <span class="text-[11px] font-semibold tracking-[0.08em] uppercase">{g.label}</span>
+              <span class="flex items-center gap-1.5">
+                <span class="font-mono text-[10.5px] tabular-nums text-faint">{g.bees.length}</span>
+                <svg class="size-3.5 transition-transform duration-[120ms] {groupOpen(g.value) ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </span>
+            </button>
+            {#if groupOpen(g.value)}
+              <div class="grid grid-cols-3 gap-2 pt-2 md:grid-cols-2" role="group" aria-label={g.label}>
+                {#each g.bees as b (b.id)}
+                  <button
+                    type="button"
+                    class="relative flex min-h-11 min-w-0 flex-col items-center gap-0.5 rounded-md border border-line bg-panel-2 px-1 pt-2 pb-1.5 text-muted transition-[color,border-color,background-color] duration-[120ms] hover:border-line-strong hover:text-text data-[active=true]:border-line-strong data-[active=true]:bg-panel-3 data-[active=true]:text-text"
+                    data-active={brush.bee === b.id}
+                    aria-pressed={brush.bee === b.id}
+                    onclick={() => pickBee(b.id)}
+                    draggable="true"
+                    ondragstart={(e) => handlePaletteDragStart(e, b.id)}
+                    title="{beeName(b.id, i18n.lang)} ({b.id}) · {rarityLabel(b.rarity, i18n.lang)} · {b.giftedDesc}"
+                  >
+                    <BeeTile bee={b.id} alt={beeName(b.id, i18n.lang)} imgClass="bee-tile pointer-events-none size-[34px] rounded-md p-0.5 object-contain" />
+                    <span class="w-full min-w-0 truncate text-[11px] font-semibold leading-[1.2]">{beeName(b.id, i18n.lang)}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
       {/each}
     </div>
     {#if filtered.length === 0}

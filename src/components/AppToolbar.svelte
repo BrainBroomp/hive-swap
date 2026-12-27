@@ -52,11 +52,10 @@
 
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0 flex-1">
-            <div class="eyebrow xl:hidden">{t("app.eyebrow")}</div>
             <h1
               class="mt-1 text-[clamp(24px,3vw,34px)] leading-tight font-semibold text-text max-md:text-[23px] xl:mt-0 xl:text-[20px]"
             >
-              {t("app.heroLead")}<span class="text-gold"
+              {t("app.heroLead")}<span
                 >{t("app.heroTarget")}</span
               >
             </h1>

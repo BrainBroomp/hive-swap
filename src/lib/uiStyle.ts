@@ -13,13 +13,13 @@ export const appBtnBase =
 export const appBtnPrimary = appBtnBase + " border-gold bg-gold text-gold-ink";
 export const appBtnGhost =
   appBtnBase +
-  " border-line-2 bg-panel-2 text-muted hover:not-disabled:border-gold hover:not-disabled:text-text";
+  " border-line-2 bg-panel-2 text-muted hover:not-disabled:border-line-strong hover:not-disabled:text-text";
 export const appBtnDangerGhost =
   appBtnBase + " border-rose/40 text-rose-soft hover:not-disabled:border-rose";
 export const appBtnSm =
   " px-[11px] py-1.5 text-[12.5px] rounded-md [@media(pointer:coarse)]:min-h-11";
 export const appIconBtn =
-  "grid place-items-center size-11 md:[@media(pointer:fine)]:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:not-disabled:border-gold hover:not-disabled:text-text disabled:opacity-35";
+  "grid place-items-center size-11 md:[@media(pointer:fine)]:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:not-disabled:border-line-strong hover:not-disabled:text-text disabled:opacity-35";
 
 export const catalogBtnBase =
   "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
@@ -52,13 +52,13 @@ export const helpBtnGhost =
   helpBtnBase + " border-line-2 bg-panel-2 text-text hover:border-line-strong";
 
 export const hivePanelBtn =
-  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8";
+  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-line-strong hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8";
 export const hivePanelBtnGold =
   "inline-flex items-center justify-center gap-1.5 rounded-md border border-gold bg-gold px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-[120ms] hover:bg-gold-2 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8";
 export const hivePanelBtnNatro =
-  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:[@media(pointer:fine)]:min-h-8";
+  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-line-strong hover:text-text min-h-11 md:[@media(pointer:fine)]:min-h-8";
 export const hivePanelIconBtn =
-  "grid place-items-center size-11 md:[@media(pointer:fine)]:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-35";
+  "grid place-items-center size-11 md:[@media(pointer:fine)]:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-line-strong hover:text-text disabled:opacity-35";
 
 export const importBtnBase =
   "inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-[120ms] hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11";
@@ -98,19 +98,19 @@ export const natroBtnGhost =
 export const natroBtnGhostSm = natroBtnGhost + " px-2.5 py-1.5 text-[12px] rounded-md";
 
 export const paletteBtn =
-  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold data-[active=true]:text-gold-ink disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8";
+  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-line-strong hover:text-text data-[active=true]:border-line-strong data-[active=true]:bg-panel-3 data-[active=true]:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8";
 export const paletteChipBtn =
-  "inline-flex items-center rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft [@media(pointer:coarse)]:min-h-11";
+  "inline-flex items-center rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11px] font-semibold text-muted transition-colors duration-[120ms] hover:border-line-strong hover:text-text data-[active=true]:border-line-strong data-[active=true]:bg-panel-3 data-[active=true]:text-text [@media(pointer:coarse)]:min-h-11";
 export const paletteSelectCls =
   "min-h-11 min-w-0 flex-1 cursor-pointer rounded-md border border-line-2 bg-bg px-2 py-1.5 text-[12px] font-semibold text-text outline-none transition-colors duration-[120ms] focus:border-gold md:[@media(pointer:fine)]:min-h-8 [&>option]:bg-panel-2";
 export const paletteToolBtn =
-  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[5px] px-1 py-1.5 text-[12px] font-semibold whitespace-nowrap text-muted transition-colors duration-[120ms] hover:text-text data-[active=true]:bg-gold data-[active=true]:text-gold-ink md:[@media(pointer:fine)]:min-h-9";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[5px] px-1 py-1.5 text-[12px] font-semibold whitespace-nowrap text-muted transition-colors duration-[120ms] hover:text-text data-[active=true]:bg-panel-3 data-[active=true]:text-text md:[@media(pointer:fine)]:min-h-9";
 
 export const planBtnBase =
   "inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-[13px] font-semibold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
 export const planBtnPrimary = planBtnBase + " border-gold bg-gold text-gold-ink hover:bg-gold-2";
 export const planBtnGhost =
-  planBtnBase + " border-line-2 bg-panel-2 text-muted hover:border-gold hover:text-text";
+  planBtnBase + " border-line-2 bg-panel-2 text-muted hover:border-line-strong hover:text-text";
 export const planBtnGhostSm = planBtnGhost + " px-2.5 py-1.5 text-[12px] rounded-md";
 export const planBtnPrimarySm = planBtnPrimary + " px-2.5 py-1.5 text-[12px] rounded-md";
 

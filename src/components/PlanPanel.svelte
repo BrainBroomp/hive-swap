@@ -240,7 +240,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="text-muted hover:text-gold-soft inline-flex min-h-11 items-center gap-1.5 px-0.5 text-[12.5px] font-bold transition-colors duration-[120ms] md:[@media(pointer:fine)]:min-h-0"
+        class="text-muted hover:text-text inline-flex min-h-11 items-center gap-1.5 px-0.5 text-[12.5px] font-bold transition-colors duration-[120ms] md:[@media(pointer:fine)]:min-h-0"
         onclick={onOpenBuildable}
         title={t("plan.buildableTitle")}
       >
@@ -270,7 +270,7 @@
       class="rounded-card border-line bg-panel-2/60 flex flex-col items-start gap-[9px] border-2 border-dashed px-3 py-3"
     >
       <svg
-        class="text-gold-deep size-8"
+        class="text-faint size-8"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -286,9 +286,9 @@
         {t("plan.startWithHives")}
       </h3>
       <p class="text-muted text-[13px] leading-[1.55]">
-        {t("plan.startHivesLead")}<b class="text-gold"
+        {t("plan.startHivesLead")}<b class="text-text"
           >{t("plan.startHivesCurrent")}</b
-        >{t("plan.startHivesBetween")}<b class="text-gold"
+        >{t("plan.startHivesBetween")}<b class="text-text"
           >{t("plan.startHivesTarget")}</b
         >{t("plan.startHivesTail")}
       </p>
@@ -354,28 +354,28 @@
         class="border-line-2 bg-panel-2 flex flex-col items-center gap-px rounded-md border px-1 py-[7px] pb-1.5"
       >
         <span
-          class="text-text font-mono text-[16px] leading-[1.2] font-semibold tabular-nums"
+          class="text-muted font-mono text-[13px] leading-[1.2] font-semibold tabular-nums"
           >{plan.matched}</span
         >
-        <span class="text-muted text-[11px]">{t("plan.matched")}</span>
+        <span class="text-faint text-[11px]">{t("plan.matched")}</span>
       </div>
       <div
         class="border-line-2 bg-panel-2 flex flex-col items-center gap-px rounded-md border px-1 py-[7px] pb-1.5"
       >
         <span
-          class="text-text font-mono text-[16px] leading-[1.2] font-semibold tabular-nums"
+          class="text-muted font-mono text-[13px] leading-[1.2] font-semibold tabular-nums"
           >{plan.mismatched}</span
         >
-        <span class="text-muted text-[11px]">{t("plan.mismatched")}</span>
+        <span class="text-faint text-[11px]">{t("plan.mismatched")}</span>
       </div>
       <div
         class="border-line-2 bg-panel-2 flex flex-col items-center gap-px rounded-md border px-1 py-[7px] pb-1.5"
       >
         <span
-          class="text-text font-mono text-[16px] leading-[1.2] font-semibold tabular-nums"
+          class="text-muted font-mono text-[13px] leading-[1.2] font-semibold tabular-nums"
           >{plan.cycleCount}</span
         >
-        <span class="text-muted text-[11px]"
+        <span class="text-faint text-[11px]"
           >{plural(
             i18n.lang,
             plan.cycleCount,
@@ -389,7 +389,7 @@
       <div
         class="rounded-control border-green/40 bg-panel-2 text-text border px-[13px] py-[11px] text-[13px] leading-[1.45]"
       >
-        <b class="text-gold-soft">{t("plan.alreadyMatchesLead")}</b>{t(
+        <b class="text-text">{t("plan.alreadyMatchesLead")}</b>{t(
           "plan.alreadyMatchesTail",
         )}
       </div>
@@ -491,7 +491,7 @@
       open={stepsCount > 0 && stepsCount <= 12 && plan.abortReason === "exact"}
     >
       <summary
-        class="text-muted hover:text-gold-soft cursor-pointer text-[13px] font-bold select-none"
+        class="text-muted hover:text-text cursor-pointer text-[13px] font-bold select-none"
         >{plan.abortReason === "exact"
           ? t("plan.whyMinimal")
           : t("plan.whySoManySwaps")}</summary
@@ -514,7 +514,7 @@
           })}
         </p>
       {:else}
-        <p class="text-gold mt-1.5 font-semibold">{t("plan.budgetNote")}</p>
+        <p class="text-muted mt-1.5 font-semibold">{t("plan.budgetNote")}</p>
         <p class="mt-1 font-mono text-[11.5px]">
           {t("plan.stopReasonPrefix")}{plan.abortReason}
         </p>
@@ -530,7 +530,7 @@
         {t("plan.swapsAloneNo")}
       </div>
       <p>
-        {t("plan.infeasibleLead")}<b class="text-gold-soft"
+        {t("plan.infeasibleLead")}<b class="text-text"
           >{t("plan.infeasibleEmphasis")}</b
         >{t("plan.infeasibleTail")}
       </p>
@@ -567,7 +567,7 @@
                   >
                   {#if badges.gifted}
                     <span
-                      class="border-gold/40 bg-gold/10 text-gold-pale rounded-full border px-1.5 py-px text-[11px] font-bold"
+                      class="border-line-2 bg-panel-3 text-muted rounded-full border px-1.5 py-px text-[11px] font-bold"
                       title={t("hive.giftedBee")}
                       >{badges.gifted} {t("label.gifted")}</span
                     >
@@ -583,7 +583,7 @@
                   {/if}
                 </span>
                 <span
-                  class="text-gold-pale text-xs font-extrabold whitespace-nowrap tabular-nums"
+                  class="text-muted text-xs font-bold whitespace-nowrap tabular-nums"
                   >{formatDiffCount(m.count, kind, i18n.lang)}</span
                 >
               </div>
@@ -652,7 +652,7 @@
           <div class="flex flex-col gap-1.5">
             <div class="text-muted text-[12px] font-semibold">
               {group.title}
-              <span class="text-gold tabular-nums"
+              <span class="text-muted tabular-nums"
                 >{group.sign}{group.combos.length}</span
               >
             </div>

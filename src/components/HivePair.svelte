@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { ActiveCombo } from "../lib/combos";
   import type { Cell } from "../lib/hive";
-  import { t } from "../lib/i18n.svelte";
   import type { HiveId, SelectedCell, SwapHint } from "../lib/uiTypes";
   import HivePanel from "./HivePanel.svelte";
 
@@ -71,7 +70,6 @@
 {#each HIVES as hive (hive)}
   <HivePanel
     id={hive}
-    eyebrow={hive === "current" ? t("app.currentEyebrow") : t("app.targetEyebrow")}
     title={hive === "current" ? currentTitle : targetTitle}
     accent={hive}
     cells={hive === "current" ? current : target}

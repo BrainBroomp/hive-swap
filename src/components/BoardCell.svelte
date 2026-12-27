@@ -164,12 +164,11 @@
       {#if preview}
         <div
           aria-hidden="true"
-          class="hex-clip group absolute transition-[opacity,background-color] duration-[120ms] {hintRole === 'a' ? 'bg-gold z-[11]' : hintRole === 'b' ? 'bg-text z-[11]' : combo ? '' : cell?.gifted ? 'bg-gold' : isSelected ? 'bg-text' : 'bg-line-2'}"
+          class="hex-clip group absolute transition-[opacity,background-color] duration-[120ms] {hintRole === 'a' ? 'bg-gold z-[11]' : hintRole === 'b' ? 'bg-text z-[11]' : cell?.gifted ? 'bg-gold' : isSelected ? 'bg-text' : 'bg-line-2'}"
           style:left="{pos.x}px"
           style:top="{pos.y}px"
           style:width="{cellW}px"
           style:height="{cellH}px"
-          style:background={combo && !hintRole ? combo.color : undefined}
         >
           {@render cellInner()}
         </div>
@@ -185,7 +184,7 @@
           aria-label={cellAria(idx, cell, combo, i18n.lang)}
           title={cellTitle(idx, cell)}
           draggable={interactive && !isEmpty}
-          class="hex-clip group absolute transition-[opacity,background-color] duration-[120ms] {hintRole === 'a' ? 'bg-gold z-[11]' : hintRole === 'b' ? 'bg-text z-[11]' : isDragOver ? 'bg-gold z-[8]' : combo ? '' : cell?.gifted ? 'bg-gold' : isSelected ? 'bg-text' : 'bg-line-2'} {interactive ? 'cursor-pointer' : 'cursor-default'}
+          class="hex-clip group absolute transition-[opacity,background-color] duration-[120ms] {hintRole === 'a' ? 'bg-gold z-[11]' : hintRole === 'b' ? 'bg-text z-[11]' : isDragOver ? 'bg-gold z-[8]' : cell?.gifted ? 'bg-gold' : isSelected ? 'bg-text' : 'bg-line-2'} {interactive ? 'cursor-pointer' : 'cursor-default'}
             focus-visible:outline-none focus-visible:z-[9]
             {isHl ? 'z-[7]' : ''}
             {isSelected ? 'z-[6]' : ''}
@@ -194,7 +193,6 @@
           style:top="{pos.y}px"
           style:width="{cellW}px"
           style:height="{cellH}px"
-          style:background={combo && !hintRole && !isDragOver ? combo.color : undefined}
           onclick={(e) => { if (interactive) onCellClick?.(idx, e); }}
           oncontextmenu={(e) => { if (interactive) onCellContextMenu?.(idx, e); }}
           onfocus={() => {
