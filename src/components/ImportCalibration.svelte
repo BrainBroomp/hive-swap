@@ -70,14 +70,15 @@
     syncNatural();
   });
 
+  // Bounds match clampGrid() so extreme slider values never snap the thumb back.
   const cwRange = $derived({
-    min: Math.max(8, natural.w * 0.012),
-    max: Math.max(40, natural.w * 0.22),
+    min: Math.max(8, natural.w * 0.02),
+    max: Math.max(40, natural.w * 0.12),
     step: 0.5,
   });
   const chRange = $derived({
-    min: Math.max(8, natural.h * 0.018),
-    max: Math.max(40, natural.h * 0.28),
+    min: Math.max(8, natural.h * 0.03),
+    max: Math.max(40, natural.h * 0.2),
     step: 0.5,
   });
 
@@ -92,31 +93,47 @@
     return out;
   });
 
+  // Coalesce pointermove / slider input to one grid update per animation frame.
+  let pendingGrid: GridParams | null = null;
+  let rafId = 0;
+  function flushPending() {
+    rafId = 0;
+    const next = pendingGrid;
+    pendingGrid = null;
+    if (next) onGridChange(next);
+  }
+  function scheduleCommit(next: GridParams) {
+    pendingGrid = next;
+    if (!rafId) rafId = requestAnimationFrame(flushPending);
+  }
+  $effect(() => () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    pendingGrid = null;
+  });
+
   function commit(next: GridParams) {
-    onGridChange(natural.w > 0 && natural.h > 0 ? clampGrid(next, natural.w, natural.h) : next);
+    scheduleCommit(natural.w > 0 && natural.h > 0 ? clampGrid(next, natural.w, natural.h) : next);
   }
 
   function setSize(axis: 'cw' | 'ch', raw: number) {
+    const base = pendingGrid ?? grid;
     if (natural.w <= 0 || natural.h <= 0) {
-      onGridChange({ ...grid, [axis]: raw });
+      scheduleCommit({ ...base, [axis]: raw });
       return;
     }
     let next: GridParams;
     if (aspectLocked) {
       const ch = axis === 'ch' ? raw : raw / ASPECT;
-      const cw = ch * ASPECT;
-      next = clampGrid({ ...grid, cw, ch }, natural.w, natural.h);
-      // Re-assert cw = ASPECT * ch inside clampGrid's bounds after clamping.
-      const lo = Math.max(natural.h * 0.03, (natural.w * 0.02) / ASPECT);
-      const hi = Math.min(natural.h * 0.2, (natural.w * 0.12) / ASPECT);
-      if (lo <= hi) {
-        const lockedCh = Math.max(lo, Math.min(hi, ch));
-        next = clampGrid({ ...grid, ch: lockedCh, cw: lockedCh * ASPECT }, natural.w, natural.h);
-      }
+      // Clamp the locked aspect ratio inside the slider / clampGrid bounds once.
+      const lo = Math.max(chRange.min, cwRange.min / ASPECT);
+      const hi = Math.min(chRange.max, cwRange.max / ASPECT);
+      const lockedCh = Math.max(lo, Math.min(hi, ch));
+      next = clampGrid({ ...base, ch: lockedCh, cw: lockedCh * ASPECT }, natural.w, natural.h);
     } else {
-      next = clampGrid({ ...grid, [axis]: raw }, natural.w, natural.h);
+      next = clampGrid({ ...base, [axis]: raw }, natural.w, natural.h);
     }
-    onGridChange(next);
+    scheduleCommit(next);
   }
 
   function onPointerDown(e: PointerEvent) {
@@ -143,7 +160,14 @@
   }
 
   function onPointerUp(e: PointerEvent) {
-    if (drag?.pointerId === e.pointerId) drag = null;
+    if (drag?.pointerId === e.pointerId) {
+      drag = null;
+      // Flush the final drag position immediately instead of waiting a frame.
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        flushPending();
+      }
+    }
   }
 
   function nudge(dx: number, dy: number, e: MouseEvent) {

@@ -1,12 +1,45 @@
+<script lang="ts" module>
+  import { cloneCell } from '../lib/hive';
+  import type { Cell } from '../lib/hive';
+  import type { CellRecognition } from '../lib/recognize';
+
+  let seq = 0;
+
+  /**
+   * Pure accept-confident transform. Marks every non-manual 'ok' cell with a bee
+   * as manually accepted while PRESERVING auto-detected gifted/mutation metadata
+   * from the edited cell (QR-57 / F1). Exported for logic-level regression checks.
+   */
+  export function acceptConfidentCells(
+    recs: readonly (CellRecognition | null)[],
+    edited: readonly Cell[],
+    manual: readonly boolean[],
+    size: number,
+  ): { edited: Cell[]; manual: boolean[]; targets: number[] } {
+    const targets: number[] = [];
+    for (let i = 0; i < size; i++) {
+      const r = recs[i];
+      if (!manual[i] && r?.status === 'ok' && r.bee) targets.push(i);
+    }
+    const nextEdited = edited.slice();
+    const nextManual = manual.slice();
+    for (const i of targets) {
+      const bee = recs[i]?.bee;
+      nextEdited[i] = cloneCell(edited[i]) ?? (bee ? { bee, gifted: false, mutation: null } : null);
+      nextManual[i] = true;
+    }
+    return { edited: nextEdited, manual: nextManual, targets };
+  }
+</script>
+
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { BEES, BEE_BY_ID, MUTATION_BY_ID, MUTATION_GROUPS, RARITY_ORDER } from '../data/bees';
   import type { Rarity } from '../data/bees';
   import { BEE_ICON } from '../lib/beeAssets';
-  import { cellCenter, cloneCell, cloneCells, hexPoints } from '../lib/hive';
-  import type { Cell } from '../lib/hive';
+  import { cellCenter, cloneCells, hexPoints, rowsForSize } from '../lib/hive';
   import { COLOR_MID, COLOR_OK, colorCheckBucket } from '../lib/recognize';
-  import type { CellRecognition, ColorCheck, GridParams } from '../lib/recognize';
+  import type { ColorCheck, GridParams } from '../lib/recognize';
   import {
     beeName,
     formatPercent,
@@ -83,10 +116,11 @@
     ...RARITY_ORDER.map((r) => ({ value: r as Rarity | 'all', label: t(rarityFilterKey[r]) })),
   ]);
 
-  const rows = $derived(Math.round(size / 5));
+  const rows = $derived(rowsForSize(size));
+  const gateHintId = `import-review-gate-${++seq}`;
 
   let edited = $state<Cell[]>(untrack(() => cloneCells(initialEdited)));
-  let manual = $state<boolean[]>(new Array<boolean>(50).fill(false));
+  let manual = $state<boolean[]>(untrack(() => new Array<boolean>(size).fill(false)));
   let history = $state<Snapshot[]>([]);
 
   // 'empty' is a resolved state: never counted as uncertain and never auto-selected.
@@ -115,7 +149,7 @@
   function slotStatus(i: number): SlotStatus {
     if (manual[i]) return edited[i] ? 'ok' : 'empty';
     const st = recs[i]?.status;
-    if (st === 'ok') return 'ok';
+    if (st === 'ok') return edited[i] || recs[i]?.bee ? 'ok' : 'none';
     if (st === 'empty') return 'empty';
     if (st === 'check' && edited[i]) return 'check';
     return 'none';
@@ -134,6 +168,11 @@
       else none++;
     }
     return { ok, check, none, empty, problem: check + none, reviewed: ok + empty, total: size };
+  });
+
+  const firstCheckIdx = $derived.by(() => {
+    for (let i = 0; i < size; i++) if (slotStatus(i) === 'check') return i;
+    return null;
   });
 
   const dirty = $derived(manual.some(Boolean));
@@ -176,21 +215,14 @@
     setCell(selectedIdx, null);
   }
   function acceptConfident() {
-    const targets: number[] = [];
-    for (let i = 0; i < size; i++) {
-      const r = recs[i];
-      if (!manual[i] && r?.status === 'ok' && r.bee) targets.push(i);
-    }
-    if (!targets.length) {
+    const result = acceptConfidentCells(recs, edited, manual, size);
+    if (!result.targets.length) {
       pushToast(tr('Нет уверенных ячеек для принятия', 'No confident cells to accept'), 'info');
       return;
     }
     pushHistory();
-    for (const i of targets) {
-      const bee = recs[i]?.bee;
-      if (bee) edited[i] = { bee, gifted: false, mutation: null };
-      manual[i] = true;
-    }
+    edited = result.edited;
+    manual = result.manual;
   }
   function clearUncertain() {
     const targets: number[] = [];
@@ -250,20 +282,34 @@
       : tr('Сохранить как текущий хайв и выйти', 'Save as current hive & exit');
   }
   function apply() {
-    const out = cloneCells(edited);
-    for (let i = size; i < out.length; i++) out[i] = null;
-    onApply(out);
+    onApply(cloneCells(edited));
+  }
+
+  let reviewEl: HTMLDivElement | undefined = $state();
+
+  let overlayEl: SVGSVGElement | undefined = $state();
+  function onOverlayClick(e: MouseEvent) {
+    const g = (e.target as Element | null)?.closest('[data-idx]');
+    if (!g || !overlayEl?.contains(g)) return;
+    const idx = Number(g.getAttribute('data-idx'));
+    if (Number.isInteger(idx) && idx >= 0 && idx < size) selectedIdx = idx;
   }
 
   function onKey(e: KeyboardEvent) {
+    if (e.defaultPrevented) return;
     const el = e.target as HTMLElement | null;
+    // Ignore shortcuts when focus is on a control outside the review pane
+    // (e.g. modal header or an active confirmation banner), or while a banner is shown.
+    const inReview = !!reviewEl && (el === reviewEl || reviewEl.contains(el));
+    if (!inReview && el && el !== document.body && el !== document.documentElement) return;
+    if (document.querySelector(`[role="group"][aria-label="${tr('Подтверждение', 'Confirmation')}"]`)) return;
     const typing =
       !!el &&
       (el.tagName === 'INPUT' ||
         el.tagName === 'TEXTAREA' ||
         el.tagName === 'SELECT' ||
         el.isContentEditable);
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing) {
       if (history.length) {
         e.preventDefault();
         undo();
@@ -325,9 +371,51 @@
     });
   });
 
+  // Cache crop PNGs by (cellIdx, gridVersion) so rapid selection changes never
+  // regenerate the canvas/data URL for an already-visited cell (QR-60 / F17).
+  let cropCache = new Map<string, string | null>();
+  let gridVersion = 0;
+  let lastGrid: GridParams | null = null;
+  let lastImg: HTMLImageElement | null = null;
+  function cachedCropPreview(idx: number): string | null {
+    if (grid !== lastGrid || img !== lastImg) {
+      gridVersion++;
+      lastGrid = grid;
+      lastImg = img;
+      cropCache.clear();
+    }
+    const key = `${gridVersion}:${idx}`;
+    if (cropCache.has(key)) return cropCache.get(key) ?? null;
+    const preview = cropPreviewFor(idx);
+    cropCache.set(key, preview);
+    return preview;
+  }
+
+  // A rerun replaces recs/initialEdited/size with new arrays; reset all review
+  // state so stale edits, history and crop previews never leak (QR-58 part).
+  let lastRecs = untrack(() => recs);
+  let lastInitialEdited = untrack(() => initialEdited);
+  let lastSize = untrack(() => size);
+  $effect(() => {
+    if (recs === lastRecs && initialEdited === lastInitialEdited && size === lastSize) return;
+    lastRecs = recs;
+    lastInitialEdited = initialEdited;
+    lastSize = size;
+    untrack(() => {
+      edited = cloneCells(initialEdited);
+      manual = new Array<boolean>(size).fill(false);
+      history = [];
+      selectedIdx = firstProblem();
+      cropCache.clear();
+      gridVersion++;
+      lastGrid = grid;
+      lastImg = img;
+    });
+  });
+
   const selRec = $derived(selectedIdx != null ? recs[selectedIdx] ?? null : null);
   const selCell = $derived(selectedIdx != null ? edited[selectedIdx] ?? null : null);
-  const selPreview = $derived(selectedIdx == null ? null : cropPreviewFor(selectedIdx));
+  const selPreview = $derived(selectedIdx == null ? null : cachedCropPreview(selectedIdx));
 
   // Cap at 3 color checks per selected cell; the shell caches by (idx, bee).
   const colorChecks = $derived.by(() => {
@@ -393,7 +481,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="flex flex-col gap-3">
+<div bind:this={reviewEl} class="flex flex-col gap-3">
   <div class="flex flex-wrap items-center justify-between gap-2.5">
     <div class="flex min-w-0 flex-wrap items-center gap-2.5">
       <div
@@ -418,8 +506,8 @@
           <div class="h-full bg-gold transition-[width] duration-[120ms]" style="width:{size ? (summary.reviewed / size) * 100 : 0}%"></div>
         </div>
       </div>
-      <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted">
-        <input type="checkbox" class="size-5 flex-none accent-gold" bind:checked={onlyProblems} />
+      <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted [@media(pointer:coarse)]:min-h-11">
+        <input type="checkbox" class="size-5 flex-none accent-gold [@media(pointer:coarse)]:size-6" bind:checked={onlyProblems} />
         {tr('подсветить только спорные', 'highlight only uncertain cells')}
       </label>
     </div>
@@ -457,10 +545,13 @@
             class="pointer-events-none block h-auto max-h-[52vh] w-auto max-w-full select-none lg:max-h-[62vh] [@media(max-height:720px)]:max-h-[50vh]"
           />
           <svg
+            bind:this={overlayEl}
             class="absolute inset-0 h-full w-full"
             viewBox={`0 0 ${img.naturalWidth} ${img.naturalHeight}`}
             preserveAspectRatio="none"
-            aria-label={tr('Сетка слотов', 'Slot grid')}
+            aria-hidden="true"
+            role="presentation"
+            onclick={onOverlayClick}
           >
             {#each overlayCells as c (c.idx)}
               {const st = $derived(slotStatus(c.idx))}
@@ -475,19 +566,7 @@
                       ? 'var(--color-muted)'
                       : 'var(--color-danger)',
               )}
-              <g
-                class="cursor-pointer"
-                role="button"
-                tabindex="-1"
-                aria-label={tr(`Слот ${c.idx + 1}`, `Slot ${c.idx + 1}`)}
-                onclick={() => (selectedIdx = c.idx)}
-                onkeydown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    selectedIdx = c.idx;
-                  }
-                }}
-              >
+              <g class="cursor-pointer" data-idx={c.idx}>
                 <polygon
                   points={c.points}
                   fill={selected ? 'var(--color-text-bright)' : dimmed ? 'var(--color-bg)' : tone}
@@ -559,9 +638,12 @@
                   e.preventDefault();
                   if (slotList.length > 0) selectedIdx = slotList[0];
                 } else if (e.key === 'Escape') {
-                  e.stopPropagation();
-                  if (slotQuery) slotQuery = '';
-                  else e.currentTarget.blur();
+                  if (slotQuery) {
+                    e.stopPropagation();
+                    slotQuery = '';
+                  } else {
+                    e.currentTarget.blur();
+                  }
                 }
               }}
               placeholder={tr('Поиск: номер слота или пчёлка (Vector, Вектор)…', 'Find: slot number or bee (Vector, Вектор)…')}
@@ -848,8 +930,8 @@
             {tr('Очистить слот', 'Clear slot')}
           </button>
         </div>
-        <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted">
-          <input type="checkbox" class="size-4 accent-gold" bind:checked={autoNext} />
+        <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted [@media(pointer:coarse)]:min-h-11">
+          <input type="checkbox" class="size-4 accent-gold [@media(pointer:coarse)]:size-6" bind:checked={autoNext} />
           {tr('после выбора сразу переходить к следующей спорной ячейке', 'jump to the next uncertain cell right after picking')}
         </label>
       {/if}
@@ -883,9 +965,12 @@
                   e.preventDefault();
                   if (selectedIdx != null && paletteFiltered.length > 0) pickForSelected(paletteFiltered[0].id);
                 } else if (e.key === 'Escape') {
-                  e.stopPropagation();
-                  if (beeQuery) beeQuery = '';
-                  else e.currentTarget.blur();
+                  if (beeQuery) {
+                    e.stopPropagation();
+                    beeQuery = '';
+                  } else {
+                    e.currentTarget.blur();
+                  }
                 }
               }}
               placeholder={tr('Поиск пчёлки: Vector, Вектор, мифик…', 'Search bee: Vector, Вектор, mythic…')}
@@ -950,6 +1035,26 @@
   <div
     class="sticky bottom-0 z-10 -mx-3 border-t border-line bg-panel px-3 py-3 md:-mx-5 md:px-5"
   >
+    {#if summary.check > 0}
+      <div
+        id={gateHintId}
+        class="mb-2.5 flex flex-wrap items-center gap-2 rounded-control border border-hazard/50 bg-hazard/10 px-2.5 py-2 text-[12px] font-bold text-hazard-soft"
+        role="status"
+        aria-live="polite"
+      >
+        <span>
+          ⚠ {tr(
+            `${summary.check} ячеек требуют проверки — выберите или очистите каждую перед сохранением`,
+            `${summary.check} cells need review — confirm or clear each one before saving`,
+          )}
+        </span>
+        {#if firstCheckIdx != null}
+          <button type="button" class={btnGhostSm} onclick={() => (selectedIdx = firstCheckIdx)}>
+            {tr('К спорной ячейке', 'Review uncertain cell')}
+          </button>
+        {/if}
+      </div>
+    {/if}
     <div class="flex flex-wrap items-center gap-2.5">
       <p class="min-w-[210px] flex-1 text-[12.5px] leading-snug text-muted">
         {tr(
@@ -968,7 +1073,11 @@
         type="button"
         class={btnPrimary + ' min-h-11 px-5 py-2.5 text-[14px] max-md:order-1 max-md:w-full'}
         onclick={apply}
-        disabled={filledCount === 0}
+        disabled={filledCount === 0 || summary.check > 0}
+        aria-describedby={summary.check > 0 ? gateHintId : undefined}
+        title={summary.check > 0
+          ? tr('Сначала проверьте каждую спорную ячейку', 'Resolve every uncertain cell first')
+          : undefined}
       >
         {saveLabelText()} ({filledCount})
       </button>
