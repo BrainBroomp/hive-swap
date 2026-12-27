@@ -8,7 +8,9 @@ Attribution / provenance
   (c) Onett Studio / Roblox; used here as in-repo reference assets only.
 * Real 32x32 crop templates: src/data/templates.json (24 original crops
   from 2026 Hive View screenshots; 22 unquarantined crops kept verbatim and
-  first in output, 2 beequip-occluded crops quarantined — see QUARANTINE).
+  first in output, 2 beequip-occluded crops quarantined — see QUARANTINE)
+  plus 6 LOIO-validated 32x32 crops harvested from labeled cells of the
+  corpus screenshots (see HARVEST and src/data/templates.NOTICE.txt).
 * Bee metadata (id, rarity, colour class): src/data/bees.ts (BSS Tools,
   December 2026 Hive Combos update).
 * No new assets are downloaded. Background colours are measured directly from
@@ -28,7 +30,10 @@ Method
 3. Composite each of the 34 missing/quarantined bees' face webp onto a solid
    measured cluster RGB background (cluster means EXCLUDE quarantined crops)
    at that calibrated geometry, encode as a 32x32 PNG.
-4. Quality gate: report synthesis-vs-real alignment NCC, self-matching and
+4. Keep the 34 existing synth-slot entries verbatim (frozen validated
+   baseline) and apply the 6 LOIO-validated HARVEST real crops 1:1 to their
+   same bee slots (bundle-neutral: 56 entries, 32x32 each).
+5. Quality gate: report synthesis-vs-real alignment NCC, self-matching and
    the closest distinct-bee pairs by edge-NCC.
 
 Quarantine policy
@@ -121,6 +126,47 @@ BASELINE_ORDER: list[tuple[str, int]] = [
 assert set(QUARANTINE_CROPS) == set(QUARANTINE)
 assert len(BASELINE_ORDER) == 24 and set(BASELINE_ORDER) >= set(QUARANTINE)
 
+# LOIO-validated E-lite harvest (QR-09 / QA25 R4): 1:1 synth -> real crop
+# replacements on the same 34 synth slots. Each crop is a 32x32 patch sampled
+# at a labeled corpus cell (manual grid, exact samplePatch geometry) with
+# face-alignment edge-NCC >= 0.15 (the NOTICE quarantine criterion) and a
+# strictly positive leave-one-image-out top1 contribution on the 9 labeled
+# corpus images. Encoded explicitly so regeneration is byte-identical.
+# Source images are user screenshots of the game; no new assets downloaded.
+HARVEST: dict[str, dict] = {
+    "Ninja": {
+        "image": "11-reddit-1x33pvn.jpeg", "idx": 17,
+        "ncc": 0.2023, "loioGain": 3,
+        "data": "data:image/png;base64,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",
+    },
+    "Frosty": {
+        "image": "11-reddit-1x33pvn.jpeg", "idx": 18,
+        "ncc": 0.2668, "loioGain": 2,
+        "data": "data:image/png;base64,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",
+    },
+    "Vicious": {
+        "image": "11-reddit-1x33pvn.jpeg", "idx": 15,
+        "ncc": 0.1601, "loioGain": 1,
+        "data": "data:image/png;base64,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",
+    },
+    "Stubborn": {
+        "image": "13-reddit-1pv692p.png", "idx": 20,
+        "ncc": 0.1725, "loioGain": 1,
+        "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAFS0lEQVR42q1WXWgUVxT+ztnZmejaZFOXRBIhtYkh/iTEKIHWQn0qiKUqVGKfxELpaymtL/rQYil9EgqFPoqVFvVBK5aq9Se2VdAE0cZqjT8kG7VJuu5uYvYn7sy9pw93djObbLQFL7M7Z+bec745f9+9lErniAgAERGRiAgkxCEiJiIigIhAADzX5RCHwyEiACAGAb5s/jF3nKRUOleyPj09PTDwx8jISGdnV3Nzc9iyiMkoJpPJC73nMtnMxo2bGhqWEMFcoABMBYAckqlsKp1LT+QnJqcvX7m+6e0tS5cu2/n+h8Px0amMl8mqbE4/mXIPHTq2dt1rTU0tu/d8nsvrgiuuJ54ST4nSokW0VB5cwvI8b3IiPZFOP3063d93ZXh4WEQDAERp9ejvR7lstlB4evrUqYJbACCYCY5g3sHBBy0CIq0llUpdunRRKc+fEDEJUUrncrnk46QIIBCBGNvyPAARIebq6upoTZSZROTO4G3PU0ZVBMTMzESklBJ5xhdXAhAREDFRLBZrWb48EllkWRYRea7vATM3NjRWV1ebulJKBSGMPB+mZW6mAKLR2vXr37h7ZzCVSnV1rbMdGyARWFZoTVdXR0fHxES6paWlZLTonG9BKhUSPU5mqDhEJJ/P37t3d2pqqr29o7a2lolBRAQR3Lp1s6/vcmtrW3d394IFToUypUoAyVTW9EGpG8hvMIBMMwFEzDzbVqkV4MMA4DkIPH/GfF1zFwgqxTpYRUTPrKI58xI0R2Wvy9MrqDRZXkVaa9HarBCDN/Px8txSKfNmFoDWkkgk+vv7stms0rqcUkTKbVJgQml4nlbqOaiW53m9vee/O7C/c82aHTt2trWtED/FftlJuV0zlFJjY2PxkeG6uiXNza/aYaoQ41IfZDKZoaHhdDpdX7ektbUtxAF7VNKSkg8iSCaTP3x/8PQvp1etXLX3iy9ra6uZ5/GAiGKxxRwi13UnJtMjI/FIJMJMgVYSAFprZmZmgERkaOj+tevX4/H4k8nJ0dHRmpoZgPJ2c618PjcSj0OQyWSOHD5y7OhR27YjkUg+ny8UCgAZJjbREhERcIhFa8/zlFKZTObGjYHW1tZKXTwNfGuNj49fvXpVa4lGo7Zte56yLEsp7TiOU1UVtsImDyZSnueJiOM4lmUJkEgk3ELh5s0/t2zeAjtsPiOA8wj42Pr9t1/v37/nOE7P9vdisZjnerZtEzMRmNh2bEOizEzESnla66qqKsd2BDhx4vilixd7z597991t7atXhSwqj9I+AFZ/f1+h4La3r+7p2R6N1hruJGazGQdkLlEIMxETAdFozcMHD24PDh44sP/TT3Y1NNYHMrAdOAzAamtra2p65c0NG+rq6kOh0Cw6miOUHkGEtWvXvbN5q/XzT7ls9nEy2dBYX2yXrcCPvjw0PErEVVVOOBwO8t1cufgrMSFEkM1mE4mE4ziLF7+8cKHDbDh1BXAbAPAW/ZOY8nXnsOnMoYWIiMtJt4xNAxQ7SbSNcAYAsB76LFckmFkUK0HapLL3Qb4TgLC3aB3KPZP662tLimtnWlZkpn+NlkAIVug48bipQ9/nwGZAfpsPFBU/uHZ238LxPdaiyG7fRV+1uBJULGpfsKxDRKP/ZaMX7BL5ih/yypXwjx4v8NJ6j9JT+sZmuQC5AMaLHoLuk9/0YOw4FOCC/s8ZZ95x8KMQyN/0iXjT615NRECABp39zDJBp5n0gQKpCz6WNh3D/n6OObiAli9V0Ze08UU0rM5lnpk2BwImgMHBE0OAJ81WYawzldUPkX9AAgANEESDCP8C27zHW6wQUHYAAAAASUVORK5CYII=",
+    },
+    "Looker": {
+        "image": "14-reddit-1qbosqq.png", "idx": 0,
+        "ncc": 0.2144, "loioGain": 1,
+        "data": "data:image/png;base64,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",
+    },
+    "Windy": {
+        "image": "14-reddit-1qbosqq.png", "idx": 18,
+        "ncc": 0.2940, "loioGain": 1,
+        "data": "data:image/png;base64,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",
+    },
+}
+assert len(HARVEST) == 6
+
 
 # --------------------------------------------------------------------- helpers
 def parse_bees() -> dict[str, dict[str, str]]:
@@ -200,8 +246,9 @@ def face_color_class(bee: str) -> tuple[tuple[float, float, float], str]:
     im = Image.open(FACES_DIR / f"faces-{bee}.webp").convert("RGBA")
     px = im.load()
     rs = gs = bs = ws = 0.0
-    for y in range(128):
-        for x in range(128):
+    iw, ih = im.size
+    for y in range(ih):
+        for x in range(iw):
             r, g, b, a = px[x, y]
             if a < 128:
                 continue
@@ -455,18 +502,18 @@ def main() -> None:
     for bee, col, cls, mean in anomalies:
         print(f"    {bee}: bees.ts={col} face={cls} {fmt_rgb(mean)}")
 
-    # 4. Synthesize the 32 missing + 2 quarantined bees (34 total).
-    synth: list[dict] = []
-    synth_bg: dict[str, tuple[float, float, float]] = {}
-    for bee, meta in bees.items():
-        if bee in clean_by_bee:
-            continue
-        key = (meta["rarity"], meta["color"])
-        bg = rc_clusters.get(key, rarity_clusters[meta["rarity"]])
-        img = compose_face(bee, bg, cal_size, cal_offset)
-        synth_bg[bee] = bg
-        synth.append({"bee": bee, "src": SYNTH_SRC_BASE + len(synth), "data": encode_png(img)})
-    assert len(synth) == 34, f"expected 34 synthesized templates, got {len(synth)}"
+    # 4. Keep the 34 synth-slot entries verbatim (frozen, LOIO-validated
+    #    baseline) and apply the 6 harvested real crops 1:1 to their slots.
+    synth: list[dict] = [dict(t) for t in raw[len(real):]]
+    assert len(synth) == 34 and all(t["src"] >= SYNTH_SRC_BASE for t in synth)
+    assert {t["bee"] for t in synth} == set(bees) - set(clean_by_bee)
+    harvested = 0
+    for t in synth:
+        h = HARVEST.get(t["bee"])
+        if h is not None:
+            t["data"] = h["data"]
+            harvested += 1
+    assert harvested == len(HARVEST)
     out = real + synth
     assert len(out) == 56
     assert {t["bee"] for t in out} == set(bees), "46/46 bee coverage"
@@ -486,14 +533,17 @@ def main() -> None:
     for score, a, b in pairs[:10]:
         print(f"  {a:12s} <-> {b:12s} NCC={score:.3f}")
 
+    synth_only = [t for t in synth if t["bee"] not in HARVEST]
     synth_nearest = []
-    for t in synth:
+    for t in synth_only:
         e = sobel_edge(gray(decode_png(t["data"])))
         others = sorted(((dot(e, sobel_edge(gray(decode_png(o["data"])))), o["bee"])
                          for o in out if o["bee"] != t["bee"]), reverse=True)[:2]
         synth_nearest.append((sum(s for s, _ in others) / 2, t["bee"], [b for _, b in others]))
-    print(f"  synthesized mean edge-NCC vs 2 nearest other bees: "
+    print(f"  synthesized (28) mean edge-NCC vs 2 nearest other bees: "
           f"{sum(s for s, _, _ in synth_nearest) / len(synth_nearest):.3f}")
+    print(f"  harvested (6) alignment edge-NCC: "
+          f"{', '.join(f'{b}={HARVEST[b]["ncc"]:.3f}' for b in sorted(HARVEST))}")
 
     for bee in bee_list:
         own = max(dot(e, e) for e in edges[bee])
@@ -526,8 +576,10 @@ CONTENTS
 {len(real)} real 32x32 in-game Hive View screenshot crops (entries 0..{len(real)-1}, src = hive slot index),
 kept verbatim and in their original order, covering {len(clean_by_bee)} bees:
 {', '.join(sorted(clean_by_bee))}.
-{len(synth)} synthesized 32x32 templates (entries {len(real)}..{len(out)-1}, src = {SYNTH_SRC_BASE}+index),
-covering the remaining {len(synth)} bees (32 previously missing + 2 quarantined).
+{len(HARVEST)} LOIO-validated harvested real 32x32 crops (1:1 replacements in synth slots for
+{', '.join(sorted(HARVEST))}) and {len(synth) - len(HARVEST)} synthesized 32x32 templates
+(entries {len(real)}..{len(out)-1}, src = {SYNTH_SRC_BASE}+index), covering the remaining
+{len(synth)} bees (32 previously missing + 2 quarantined).
 Total {len(out)} entries, 46/46 bees. Schema unchanged:
 [{{"bee": str, "src": int, "data": "data:image/png;base64,..."}}].
 
@@ -577,13 +629,39 @@ Quarantined crops are REMOVED from templates.json and excluded from all
 cluster means; those bees receive synthesized templates instead. All other
 real crops are kept byte-identical.
 
+HARVEST PROVENANCE (QR-09 / QA25 R4 E-lite, LOIO-validated)
+----------------------------------------------------------
+6 synth-only bee slots were replaced 1:1 with real 32x32 crops harvested from
+labeled cells of the user-supplied corpus screenshots (manual grids from
+docs/corpus/labels.json; exact samplePatch geometry at shift (0, 0)). Every
+crop passes the face-alignment quarantine criterion above (edge-NCC >= 0.15
+against the HiveUtils face composited on the crop's measured box colour) and
+has a strictly positive leave-one-image-out (LOIO) top1 contribution on the
+9 labeled corpus images: for each held-out image H, templates harvested from
+images != H improved top1 vs the frozen synthetic templates (79 -> 88, +9).
+Slots without a LOIO-positive real crop keep their synthetic template.
+
+  bee        source image                     idx  face NCC  LOIO gain
+""" + "\n".join(
+        f"  {b:10s} {HARVEST[b]['image']:32s} {HARVEST[b]['idx']:3d}  "
+        f"{HARVEST[b]['ncc']:7.3f}   +{HARVEST[b]['loioGain']}"
+        for b in sorted(HARVEST)
+    ) + """
+
+License basis: these crops are derived from user screenshots of the game
+(Bee Swarm Simulator); game art (c) Onett Studio / Roblox. No new assets were
+downloaded. Crops are stored as lossless 32x32 RGB PNG data URIs; template
+count (56) and dimensions (32x32) are unchanged (bundle-neutral).
+
 SOURCES / ATTRIBUTION
 ---------------------
-- Face silhouettes: src/assets/bees/faces-<Bee>.webp, transparent 128x128
+- Face silhouettes: src/assets/bees/faces-<Bee>.webp, transparent 64x64
   HiveUtils silhouettes (https://hiveutils.github.io/). Game art (c) Onett
   Studio / Roblox. No new assets were downloaded for this generation.
 - Real crop templates: the 24 pre-existing entries of src/data/templates.json
-  (2026 Hive View screenshots), minus the 2 quarantined entries above.
+  (2026 Hive View screenshots), minus the 2 quarantined entries above, plus
+  the 6 LOIO-validated harvested crops listed above (user screenshots of the
+  game; game art (c) Onett Studio / Roblox).
 - Bee ids, rarities and colour classes: src/data/bees.ts (BSS Tools,
   December 2026 Hive Combos update).
 - The wiki rarity palette was used only as a hypothesis to test against the
@@ -630,7 +708,7 @@ red ~(244,73,45); {len(anomalies)} colour-class anomalies; neutral-gray rather t
 dark faces: Looker ~(133,133,133), Carpenter ~(144,144,144), both colorless bees).
 Geometry calibration: YES, Bear was in the original 14-bee calibration set
 (as were Bumble and Digital). Recalibrated without the 2 quarantined bees on
-the 12 retained real bees: 128x128 webp resized to {cal_size}x{cal_size} (LANCZOS)
+the 12 retained real bees: 64x64 webp resized to {cal_size}x{cal_size} (LANCZOS)
 and composited at offset {cal_offset} on the 32x32 patch. Geometry is unchanged
 from the original fit ({orig_size}x{orig_size}, {orig_offset}), but mean edge-NCC
 rose from {orig_ncc:.3f} to {cal_ncc:.3f} (delta {cal_ncc - orig_ncc:+.3f}), confirming the
@@ -648,7 +726,7 @@ QUALITY GATE
 Synthesis-vs-real alignment edge-NCC (same geometry, real bees' measured box
 colour): all 14 mean {sum(all_ncc)/len(all_ncc):.3f}, median {sorted(all_ncc)[len(all_ncc)//2]:.3f};
 retained 12 mean {sum(kept_ncc)/len(kept_ncc):.3f}, median {sorted(kept_ncc)[len(kept_ncc)//2]:.3f}.
-Mean edge-NCC of synthesized templates vs their 2 nearest other bees:
+Mean edge-NCC of the 28 synthesized templates vs their 2 nearest other bees:
 {sum(s for s, _, _ in synth_nearest) / len(synth_nearest):.3f}.
 Top 10 closest distinct bee pairs by edge-NCC (confusion risk):
 """ + "\n".join(f"  {a:12s} <-> {b:12s} {score:.3f}" for score, a, b in pairs[:10]) + f"""
@@ -657,11 +735,11 @@ Self-match sanity: PASS (46/46).
 
 KNOWN RISKS
 -----------
-- Synth-vs-real transfer is UNPROVEN until the R3 leave-one-out test: the
-  alignment NCC above measures how well a synthesized face composite matches
-  a real crop's edge signature, not end-to-end recognition accuracy on
-  unseen real screenshots. Bear and Bumble now depend entirely on synthesized
-  templates (no real anchor remains for either bee).
+- Synth-vs-real transfer for the 28 remaining synthesized templates is
+  still only proxied by the alignment NCC above (frozen LOO 19/22 on the
+  synthcomp fixtures); 6 synth-only slots now have LOIO-validated real crops
+  from the labeled corpus. Bear and Bumble still depend entirely on
+  synthesized templates (no real anchor remains for either bee).
 - Digital is retained despite a partial beequip visor over its lower face
   (NCC {dict((r[0], r[2]) for r in audit)['Digital']:.3f}); its edge signature includes beequip
   edges and should be watched in R3.

@@ -37,6 +37,77 @@ const OUT_JSON = ROOT + 'docs/corpus/decision-logs.json';
 const OUT_MD = ROOT + 'docs/corpus/decision-logs.md';
 const ROWS_TO_TRY = [10, 9, 8, 7, 6, 5];
 const AUTO_MODE = process.argv.includes('--auto');
+const LOIO_MODE = process.argv.includes('--loio');
+
+/** E-lite harvest provenance (QR-09 / QA25 R4): bee -> labeled corpus source cell.
+ *  Used only by --loio to exclude same-image crops from each held-out evaluation. */
+const HARVEST_SOURCES: Record<string, { image: string; idx: number; ncc: number; gain: number }> = {
+  Frosty: { image: '11-reddit-1x33pvn.jpeg', idx: 18, ncc: 0.2668, gain: 2 },
+  Looker: { image: '14-reddit-1qbosqq.png', idx: 0, ncc: 0.2144, gain: 1 },
+  Ninja: { image: '11-reddit-1x33pvn.jpeg', idx: 17, ncc: 0.2023, gain: 3 },
+  Stubborn: { image: '13-reddit-1pv692p.png', idx: 20, ncc: 0.1725, gain: 1 },
+  Vicious: { image: '11-reddit-1x33pvn.jpeg', idx: 15, ncc: 0.1601, gain: 1 },
+  Windy: { image: '14-reddit-1qbosqq.png', idx: 18, ncc: 0.294, gain: 1 },
+};
+
+/** Additive leave-one-image-out harvest validation; never writes decision logs. */
+async function runLoio(): Promise<void> {
+  const meta = await ensureFixtures();
+  const baseline: C.GameTemplate[] = C.buildTemplatesFromPatches(
+    (fixtures as { bee: string; src: number; rgbaB64: string; kind?: string }[])
+      .filter((f) => f.kind !== 'synthcomp')
+      .map((f) => ({ bee: f.bee, src: f.src, rgba: new Uint8ClampedArray(Buffer.from(f.rgbaB64, 'base64')) })),
+  );
+  // Regenerate each harvested 32x32 crop from its labeled source cell using
+  // the exact samplePatch geometry of the harvest (no PNG decode needed).
+  const harvestByBee = new Map<string, Uint8ClampedArray>();
+  for (const [bee, h] of Object.entries(HARVEST_SOURCES)) {
+    const m = meta.find((x) => x.image === h.image)!;
+    const data = new Uint8ClampedArray(await Bun.file(FIX + '/' + m.raw).arrayBuffer());
+    const img: C.RgbaImage = { width: m.width, height: m.height, data };
+    const rows = L.rows?.[m.image] ?? 10;
+    const grid = C.clampGrid(L.grid[m.image], m.width, m.height);
+    const { x, y } = cellCenter(h.idx, rows, grid);
+    harvestByBee.set(bee, C.samplePatch(img, x, y, grid.ch, 0, 0));
+  }
+  const labeledImages = meta.filter((m) => Object.keys(L.labels?.[m.image] ?? {}).length > 0);
+  const evalTop1 = async (m: Meta, tpls: C.GameTemplate[]): Promise<{ correct: number; labeled: number }> => {
+    const data = new Uint8ClampedArray(await Bun.file(FIX + '/' + m.raw).arrayBuffer());
+    const img: C.RgbaImage = { width: m.width, height: m.height, data };
+    const rows = L.rows?.[m.image] ?? 10;
+    const grid = C.clampGrid(L.grid[m.image], m.width, m.height);
+    const recs = C.recognizeCellsCore(img, grid, rows * 5, tpls, []);
+    const labs = L.labels?.[m.image] ?? {};
+    let correct = 0, labeled = 0;
+    for (let i = 0; i < rows * 5; i++) {
+      const lab = labs[String(i)];
+      if (!lab) continue;
+      labeled++;
+      if (recs[i].bee === lab.bee) correct++;
+    }
+    return { correct, labeled };
+  };
+  const rows: string[] = [];
+  let baseTotal = 0, harvTotal = 0;
+  for (const m of labeledImages) {
+    const b = await evalTop1(m, baseline);
+    const active = baseline.map((t) => {
+      const h = HARVEST_SOURCES[t.bee];
+      return h && h.image !== m.image && harvestByBee.has(t.bee)
+        ? { ...t, rgba: harvestByBee.get(t.bee)! } : t;
+    });
+    const h = await evalTop1(m, C.buildTemplatesFromPatches(active));
+    baseTotal += b.correct; harvTotal += h.correct;
+    rows.push(`| ${m.image} | ${b.correct}/${b.labeled} | ${h.correct}/${h.labeled} | ${h.correct - b.correct >= 0 ? '+' : ''}${h.correct - b.correct} |`);
+  }
+  console.log('# LOIO harvest validation (--loio, additive)');
+  console.log('Held-out labeled image: synthetic baseline vs harvest from OTHER images only.');
+  console.log('| Held-out image | Synth top1 | Harvest top1 | Delta |');
+  console.log('|---|---:|---:|---:|');
+  console.log(rows.join('\n'));
+  console.log(`LOIO total: synth ${baseTotal} -> harvest ${harvTotal} (delta ${harvTotal - baseTotal >= 0 ? '+' : ''}${harvTotal - baseTotal})`);
+}
+
 
 const PY_FIXTURES = `
 import glob, json, os, sys
@@ -244,6 +315,7 @@ function errorWhy(
 }
 
 async function main(): Promise<void> {
+  if (LOIO_MODE) { await runLoio(); return; }
   const meta = await ensureFixtures();
   const imageLogs: ImageLog[] = [];
   const allCells: CellLog[] = [];

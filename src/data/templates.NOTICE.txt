@@ -1,5 +1,5 @@
 templates.json — provenance and generation notice
-Generated: 2026-12-26
+Generated: 2026-12-27
 Generator: scripts/gen_templates.py (Pillow; pure Python)
 
 CONTENTS
@@ -7,8 +7,10 @@ CONTENTS
 22 real 32x32 in-game Hive View screenshot crops (entries 0..21, src = hive slot index),
 kept verbatim and in their original order, covering 12 bees:
 Basic, Bomber, Bubble, Digital, Hasty, Honey, Music, Photon, Precise, Riley, Tadpole, Vector.
-34 synthesized 32x32 templates (entries 22..55, src = 1000+index),
-covering the remaining 34 bees (32 previously missing + 2 quarantined).
+6 LOIO-validated harvested real 32x32 crops (1:1 replacements in synth slots for
+Frosty, Looker, Ninja, Stubborn, Vicious, Windy) and 28 synthesized 32x32 templates
+(entries 22..55, src = 1000+index), covering the remaining
+34 bees (32 previously missing + 2 quarantined).
 Total 56 entries, 46/46 bees. Schema unchanged:
 [{"bee": str, "src": int, "data": "data:image/png;base64,..."}].
 
@@ -21,20 +23,20 @@ leave-one-out (LOO) Euclidean distance from the bee's rarity x colour cluster
 mean (falling back to rarity, then all bees, for singleton clusters).
 
   bee        src  rarity     colour  edge-NCC  LOO box dist  cluster scope    status
-  Bear        22  Event      None     0.013         58.8  rarity x colour QUARANTINE-REPLACE
-  Bumble      39  Rare       Blue     0.017        154.9  rarity          QUARANTINE-REPLACE
+  Bear        22  Event      None     0.011         58.8  rarity x colour QUARANTINE-REPLACE
+  Bumble      39  Rare       Blue     0.018        154.9  rarity          QUARANTINE-REPLACE
   Bomber      36  Rare       None     0.167         68.0  rarity x colour KEEP
   Bubble      12  Epic       Blue     0.259         99.0  rarity          KEEP
-  Vector       4  Mythic     None     0.267         34.8  rarity          KEEP
-  Riley       13  Epic       Red      0.334        193.0  rarity          KEEP
-  Digital     31  Event      None     0.346         62.1  rarity x colour KEEP
+  Vector       4  Mythic     None     0.268         34.8  rarity          KEEP
+  Riley       13  Epic       Red      0.333        193.0  rarity          KEEP
+  Digital     31  Event      None     0.354         62.1  rarity x colour KEEP
   Tadpole     47  Mythic     Blue     0.379        137.2  rarity          KEEP
-  Music       30  Legendary  None     0.451         91.6  all bees        KEEP
+  Music       30  Legendary  None     0.449         91.6  all bees        KEEP
   Basic       26  Common     None     0.458        114.7  all bees        KEEP
-  Photon       7  Event      None     0.583         62.4  rarity x colour KEEP
+  Photon       7  Event      None     0.584         62.4  rarity x colour KEEP
   Precise     17  Mythic     Red      0.660        112.9  rarity          KEEP
-  Honey       11  Epic       None     0.761         95.8  rarity          KEEP
-  Hasty       18  Rare       None     0.772         68.0  rarity x colour KEEP
+  Honey       11  Epic       None     0.762         95.8  rarity          KEEP
+  Hasty       18  Rare       None     0.771         68.0  rarity x colour KEEP
 
 Thresholds (report-only; the quarantine set itself is an explicit constant in
 scripts/gen_templates.py so regeneration is deterministic):
@@ -43,20 +45,20 @@ scripts/gen_templates.py so regeneration is deterministic):
   NCC >= 0.15                 -> keep crop verbatim
   LOO box dist > 100            -> box-colour outlier (corroborating evidence)
 
-Justification from the data: the 12 retained bees span NCC 0.167..0.772
-(mean 0.453, median 0.451), while Bear
-(0.013) and Bumble (0.017) sit ~10x below the
+Justification from the data: the 12 retained bees span NCC 0.167..0.771
+(mean 0.454, median 0.449), while Bear
+(0.011) and Bumble (0.018) sit ~10x below the
 lowest retained bee (Bomber 0.167); 0.10 sits in the wide empty gap
 0.017..0.167. A wider 0.10..0.30 review band was rejected because three genuine
 crops fall below 0.30 (Bomber 0.167, Bubble 0.259,
-Vector 0.267); visual inspection shows unoccluded faces
+Vector 0.268); visual inspection shows unoccluded faces
 whose stylised details (goggles, hat) simply differ from the HiveUtils webp,
 and their box colours are consistent with their clusters. The cluster-exclusion
 band is therefore set to 0.10..0.15, just below the lowest genuine
 crop, and is currently empty. Bear's crop is off-frame with a beequip covering
 the lower face; Bumble's purple beequip covers the left face and box strip
 (LOO box dist 154.9 > 100, the strongest Rare-box outlier). Digital
-(0.346) has a beequip visor over the lower face but keeps
+(0.354) has a beequip visor over the lower face but keeps
 both eyes; its NCC is inside the retained distribution and its LOO box dist
 (62.1) matches its Event None peers (Bear 58.8,
 Photon 62.4), so it is retained.
@@ -69,13 +71,40 @@ Quarantined crops are REMOVED from templates.json and excluded from all
 cluster means; those bees receive synthesized templates instead. All other
 real crops are kept byte-identical.
 
+HARVEST PROVENANCE (QR-09 / QA25 R4 E-lite, LOIO-validated)
+----------------------------------------------------------
+6 synth-only bee slots were replaced 1:1 with real 32x32 crops harvested from
+labeled cells of the user-supplied corpus screenshots (manual grids from
+docs/corpus/labels.json; exact samplePatch geometry at shift (0, 0)). Every
+crop passes the face-alignment quarantine criterion above (edge-NCC >= 0.15
+against the HiveUtils face composited on the crop's measured box colour) and
+has a strictly positive leave-one-image-out (LOIO) top1 contribution on the
+9 labeled corpus images: for each held-out image H, templates harvested from
+images != H improved top1 vs the frozen synthetic templates (79 -> 88, +9).
+Slots without a LOIO-positive real crop keep their synthetic template.
+
+  bee        source image                     idx  face NCC  LOIO gain
+  Frosty     11-reddit-1x33pvn.jpeg            18    0.267   +2
+  Looker     14-reddit-1qbosqq.png              0    0.214   +1
+  Ninja      11-reddit-1x33pvn.jpeg            17    0.202   +3
+  Stubborn   13-reddit-1pv692p.png             20    0.172   +1
+  Vicious    11-reddit-1x33pvn.jpeg            15    0.160   +1
+  Windy      14-reddit-1qbosqq.png             18    0.294   +1
+
+License basis: these crops are derived from user screenshots of the game
+(Bee Swarm Simulator); game art (c) Onett Studio / Roblox. No new assets were
+downloaded. Crops are stored as lossless 32x32 RGB PNG data URIs; template
+count (56) and dimensions (32x32) are unchanged (bundle-neutral).
+
 SOURCES / ATTRIBUTION
 ---------------------
-- Face silhouettes: src/assets/bees/faces-<Bee>.webp, transparent 128x128
+- Face silhouettes: src/assets/bees/faces-<Bee>.webp, transparent 64x64
   HiveUtils silhouettes (https://hiveutils.github.io/). Game art (c) Onett
   Studio / Roblox. No new assets were downloaded for this generation.
 - Real crop templates: the 24 pre-existing entries of src/data/templates.json
-  (2026 Hive View screenshots), minus the 2 quarantined entries above.
+  (2026 Hive View screenshots), minus the 2 quarantined entries above, plus
+  the 6 LOIO-validated harvested crops listed above (user screenshots of the
+  game; game art (c) Onett Studio / Roblox).
 - Bee ids, rarities and colour classes: src/data/bees.ts (BSS Tools,
   December 2026 Hive Combos update).
 - The wiki rarity palette was used only as a hypothesis to test against the
@@ -138,10 +167,10 @@ red ~(244,73,45); 0 colour-class anomalies; neutral-gray rather than
 dark faces: Looker ~(133,133,133), Carpenter ~(144,144,144), both colorless bees).
 Geometry calibration: YES, Bear was in the original 14-bee calibration set
 (as were Bumble and Digital). Recalibrated without the 2 quarantined bees on
-the 12 retained real bees: 128x128 webp resized to 40x40 (LANCZOS)
+the 12 retained real bees: 64x64 webp resized to 40x40 (LANCZOS)
 and composited at offset (-4, 0) on the 32x32 patch. Geometry is unchanged
 from the original fit (40x40, (-4, 0)), but mean edge-NCC
-rose from 0.391 to 0.453 (delta +0.062), confirming the
+rose from 0.391 to 0.454 (delta +0.062), confirming the
 quarantined crops were dragging the fit. Level numbers and hex borders are not
 synthesized because they vary per screenshot.
 
@@ -154,33 +183,33 @@ gifted variants exist for the 12 retained real-crop bees either.
 QUALITY GATE
 ------------
 Synthesis-vs-real alignment edge-NCC (same geometry, real bees' measured box
-colour): all 14 mean 0.390, median 0.379;
-retained 12 mean 0.453, median 0.451.
-Mean edge-NCC of synthesized templates vs their 2 nearest other bees:
-0.381.
+colour): all 14 mean 0.391, median 0.379;
+retained 12 mean 0.454, median 0.449.
+Mean edge-NCC of the 28 synthesized templates vs their 2 nearest other bees:
+0.376.
 Top 10 closest distinct bee pairs by edge-NCC (confusion risk):
-  Basic        <-> Looker       0.720
   Riley        <-> Demon        0.577
   Rascal       <-> Buoyant      0.536
   Honey        <-> Tabby        0.492
   Honey        <-> Photon       0.466
   Diamond      <-> Gummy        0.458
   Demon        <-> Fuzzy        0.450
-  Bear         <-> Windy        0.442
   Baby         <-> Shy          0.441
   Bubble       <-> Riley        0.440
+  Brave        <-> Bear         0.435
+  Brave        <-> Rage         0.433
 
 Self-match sanity: PASS (46/46).
 
 KNOWN RISKS
 -----------
-- Synth-vs-real transfer is UNPROVEN until the R3 leave-one-out test: the
-  alignment NCC above measures how well a synthesized face composite matches
-  a real crop's edge signature, not end-to-end recognition accuracy on
-  unseen real screenshots. Bear and Bumble now depend entirely on synthesized
-  templates (no real anchor remains for either bee).
+- Synth-vs-real transfer for the 28 remaining synthesized templates is
+  still only proxied by the alignment NCC above (frozen LOO 19/22 on the
+  synthcomp fixtures); 6 synth-only slots now have LOIO-validated real crops
+  from the labeled corpus. Bear and Bumble still depend entirely on
+  synthesized templates (no real anchor remains for either bee).
 - Digital is retained despite a partial beequip visor over its lower face
-  (NCC 0.346); its edge signature includes beequip
+  (NCC 0.354); its edge signature includes beequip
   edges and should be watched in R3.
 - Box-colour clusters are estimated from only 12 real bees across 6 rarities
   and 3 colour classes; several rarity x colour cells are singletons or empty
