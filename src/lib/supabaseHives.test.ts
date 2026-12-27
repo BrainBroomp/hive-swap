@@ -158,7 +158,7 @@ function installGis(clientId: string, opts: { credential?: string; silent?: bool
     value: {
       __HIVESWAP_GOOGLE_CLIENT_ID__: clientId,
       location: { href: 'https://brainbroomp.github.io/hive-swap/' },
-      ...(opts.preloaded ? { accounts: { id: mock.id } } : {}),
+      ...(opts.preloaded ? { google: { accounts: { id: mock.id } } } : {}),
     },
   });
   const script = { src: '', async: false, defer: false, onload: null as (() => void) | null, onerror: null as (() => void) | null };
@@ -171,7 +171,7 @@ function installGis(clientId: string, opts: { credential?: string; silent?: bool
         appendChild: () => {
           if (opts.scriptError) script.onerror?.();
           else {
-            (window as unknown as Record<string, unknown>).accounts = { id: mock.id };
+            (window as unknown as Record<string, unknown>).google = { accounts: { id: mock.id } };
             script.onload?.();
           }
         },
@@ -436,6 +436,15 @@ describe('Google Identity Services (branded chooser)', () => {
 
   test('GIS script load failure -> redirect OAuth fallback', async () => {
     installGis(CLIENT_ID, { credential: 'unused', scriptError: true });
+    const f = fakeAuth();
+    await new SupabaseAuth(f.auth).signInWithGoogleGis();
+    expect(f.state.oauthCalls.length).toBe(1);
+    expect(f.state.idTokenCalls).toEqual([]);
+  });
+
+  test('script loads without window.google -> redirect OAuth fallback', async () => {
+    installGis(CLIENT_ID, { preloaded: true });
+    delete (window as unknown as Record<string, unknown>).google;
     const f = fakeAuth();
     await new SupabaseAuth(f.auth).signInWithGoogleGis();
     expect(f.state.oauthCalls.length).toBe(1);

@@ -161,7 +161,7 @@ interface GisAccountsId {
   prompt(options?: { context?: 'signin' | 'signup' | 'use'; itp_support?: boolean }): void;
   disableAutoSelect(): void;
 }
-interface GisWindow { accounts?: { id?: GisAccountsId } }
+interface GisWindow { google?: { accounts?: { id?: GisAccountsId } } }
 
 let gisLoad: Promise<void> | null = null;
 let gisReady: { clientId: string; id: GisAccountsId } | null = null;
@@ -169,7 +169,7 @@ let gisCredentialHandler: ((token: string) => void) | null = null;
 
 function gisGlobal(): GisAccountsId | undefined {
   if (typeof window === 'undefined') return undefined;
-  return (window as unknown as GisWindow).accounts?.id;
+  return (window as unknown as GisWindow).google?.accounts?.id;
 }
 
 function loadGisScript(): Promise<void> {
