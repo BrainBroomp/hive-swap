@@ -198,10 +198,10 @@
      phones — give them a comfortable minimum height on coarse pointers. */
   @media (pointer: coarse) {
     input[type='range'] {
-      min-height: 40px;
+      min-height: 44px;
     }
     .chip {
-      min-height: 40px;
+      min-height: 44px;
     }
   }
 

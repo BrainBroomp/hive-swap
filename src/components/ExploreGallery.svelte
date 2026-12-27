@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { exploreBtnPaper as btnPaper, exploreInputCls as inputCls } from '../lib/uiStyle';
   import { BEES, MUTATION_GROUPS } from '../data/bees';
   import type { ActiveCombo } from '../lib/combos';
   import { findActiveCombos } from '../lib/combos';
@@ -367,11 +368,6 @@
     return new Date(iso).toLocaleDateString(i18n.lang === 'ru' ? 'ru-RU' : 'en-US');
   }
 
-  const btn =
-    'rounded-control border px-3 py-1.5 text-[12.5px] font-bold transition disabled:opacity-45 [@media(pointer:coarse)]:min-h-11';
-  const btnPaper = btn + ' border-line-2 bg-panel-2 text-muted hover:border-gold hover:text-text';
-  const inputCls =
-    'rounded-control border-line bg-panel-2/90 text-text focus:border-gold-deep min-h-9 border px-2.5 text-[12.5px] font-semibold outline-none [@media(pointer:coarse)]:min-h-11';
 </script>
 
 <div class="mx-auto flex max-w-[1560px] flex-col gap-4 px-4 pt-4 pb-4 max-md:px-3">

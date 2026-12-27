@@ -1,5 +1,7 @@
 <script lang="ts">
   import { MAX_SIZE } from "../lib/hive";
+  import { natroBtnGhost as btnGhost, natroBtnGhostSm as btnGhostSm, natroBtnPrimary as btnPrimary } from "../lib/uiStyle";
+  import BeeTile from "./BeeTile.svelte";
   import type { Cell } from "../lib/hive";
   import {
     cellsToNatro,
@@ -7,7 +9,6 @@
     parseNatroBeeList,
   } from "../lib/natro";
   import type { NatroEntry, NatroParseResult } from "../lib/natro";
-  import { BEE_ICON } from "../lib/beeAssets";
   import type { HiveId, ToastKind } from "../lib/uiTypes";
   import { beeName } from "../lib/i18n/index";
   import { formatCount, i18n, PLURAL_FORMS, t } from "../lib/i18n.svelte";
@@ -63,13 +64,6 @@
     return { value, truncated: true };
   }
 
-  const btnBase =
-    "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-45 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
-  const btnPrimary =
-    btnBase + " border-gold bg-gold text-gold-ink hover:brightness-105";
-  const btnGhost =
-    btnBase + " border-line-2 bg-panel-2 text-text hover:border-line-strong";
-  const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-md";
 
   type NatroTab = "import" | "export";
 
@@ -706,15 +700,9 @@
                     ? 'border-gold-deep/60 bg-gold/25 text-text'
                     : 'border-line-2 bg-panel-2 text-text'}"
                 >
-                  <img
-                    class="bee-tile size-6 rounded-[6px] object-contain p-0.5"
-                    src={BEE_ICON[e.bee]}
-                    alt=""
-                  />
+                  <BeeTile bee={e.bee} gifted={e.gifted} imgClass="bee-tile size-6 rounded-[6px] object-contain p-0.5" />
                   <span
-                    >{e.count}× {beeName(e.bee, i18n.lang)}{e.gifted
-                      ? " ★"
-                      : ""}</span
+                    >{e.count}× {beeName(e.bee, i18n.lang)}</span
                   >
                 </span>
               {/each}
@@ -825,15 +813,9 @@
                     ? 'border-gold-deep/60 bg-gold/25 text-text'
                     : 'border-line-2 bg-panel-2 text-text'}"
                 >
-                  <img
-                    class="bee-tile size-6 rounded-[6px] object-contain p-0.5"
-                    src={BEE_ICON[e.bee]}
-                    alt=""
-                  />
+                  <BeeTile bee={e.bee} gifted={e.gifted} imgClass="bee-tile size-6 rounded-[6px] object-contain p-0.5" />
                   <span
-                    >{e.count}× {beeName(e.bee, i18n.lang)}{e.gifted
-                      ? " ★"
-                      : ""}</span
+                    >{e.count}× {beeName(e.bee, i18n.lang)}</span
                   >
                 </span>
               {/each}

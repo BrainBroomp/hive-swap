@@ -1,12 +1,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { planBtnGhost as btnGhost, planBtnGhostSm as btnGhostSm, planBtnPrimary as btnPrimary, planBtnPrimarySm as btnPrimarySm } from "../lib/uiStyle";
+  import BeeTile from "./BeeTile.svelte";
   import type { ActiveCombo } from "../lib/combos";
   import { findActiveCombos } from "../lib/combos";
   import type { KeyCount, PlanResult, SwapStep } from "../lib/solver";
   import { simulateStates } from "../lib/solver";
   import type { Cell } from "../lib/hive";
   import { countBees, parseKey } from "../lib/hive";
-  import { BEE_ICON } from "../lib/beeAssets";
   import HiveBoard from "./HiveBoard.svelte";
   import { beeName, plural, PLURAL_FORMS } from "../lib/i18n/index";
   import { i18n, t } from "../lib/i18n.svelte";
@@ -59,15 +60,6 @@
     onBuildManually,
   }: Props = $props();
 
-  const btnBase =
-    "inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-[13px] font-semibold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
-  const btnPrimary =
-    btnBase + " border-gold bg-gold text-gold-ink hover:bg-gold-2";
-  const btnGhost =
-    btnBase +
-    " border-line-2 bg-panel-2 text-muted hover:border-gold hover:text-text";
-  const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-md";
-  const btnPrimarySm = btnPrimary + " px-2.5 py-1.5 text-[12px] rounded-md";
 
   // Autoplay must not start when the system requests reduced motion.
   let reducedMotion = $state(false);
@@ -268,7 +260,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="text-muted hover:text-gold-soft inline-flex min-h-11 items-center gap-1.5 px-0.5 text-[12.5px] font-bold transition-colors duration-[120ms] md:min-h-0"
+        class="text-muted hover:text-gold-soft inline-flex min-h-11 items-center gap-1.5 px-0.5 text-[12.5px] font-bold transition-colors duration-[120ms] md:[@media(pointer:fine)]:min-h-0"
         onclick={onOpenBuildable}
         title={t("plan.buildableTitle")}
       >
@@ -678,11 +670,7 @@
                   >{t("plan.slotNumber", { slot: view.a + 1 })}</span
                 >
                 {#if view.infoA}
-                  <img
-                    class="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5"
-                    src={BEE_ICON[view.infoA.bee]}
-                    alt=""
-                  />
+                  <BeeTile bee={view.infoA.bee} imgClass="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5" />
                 {/if}
                 <span
                   class="max-xs:text-[10.5px] min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap md:hidden"
@@ -722,11 +710,7 @@
                 >
                 >
                 {#if view.infoB}
-                  <img
-                    class="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5"
-                    src={BEE_ICON[view.infoB.bee]}
-                    alt=""
-                  />
+                  <BeeTile bee={view.infoB.bee} imgClass="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5" />
                 {/if}
                 <span
                   class="max-xs:text-[10.5px] min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap md:hidden"
@@ -828,11 +812,7 @@
                 class="border-line-2 bg-bg flex items-center justify-between gap-2 rounded-md border px-2 py-[5px]"
               >
                 <span class="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <img
-                    class="bee-tile size-7 rounded-lg object-contain p-0.5 {imgClass}"
-                    src={BEE_ICON[info.bee]}
-                    alt=""
-                  />
+                  <BeeTile bee={info.bee} imgClass={"bee-tile size-7 rounded-lg object-contain p-0.5 " + imgClass} />
                   <span class="text-[13px] font-bold"
                     >{beeName(info.bee, i18n.lang)}</span
                   >

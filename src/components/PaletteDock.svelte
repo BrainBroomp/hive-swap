@@ -1,7 +1,8 @@
 <script lang="ts">
   import { BEES, BEE_BY_ID, MUTATION_GROUPS } from '../data/bees';
+  import { paletteBtn as btn, paletteChipBtn as chipBtn, paletteSelectCls as selectCls, paletteToolBtn as toolBtn } from '../lib/uiStyle';
+  import BeeTile from './BeeTile.svelte';
   import type { Rarity } from '../data/bees';
-  import { BEE_ICON } from '../lib/beeAssets';
   import { MUTATION_COLORS } from '../lib/beeVisual';
   import type { Cell } from '../lib/hive';
   import { beeName, i18n, mutationName, rarityLabel, searchHaystack, t } from '../lib/i18n.svelte';
@@ -59,14 +60,6 @@
   const selBee = $derived(selectedCell ? BEE_BY_ID[selectedCell.bee] : null);
   const selMut = $derived(selectedCell?.mutation ? MUTATION_COLORS[selectedCell.mutation] : undefined);
 
-  const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2.5 py-1.5 text-[12px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold data-[active=true]:text-gold-ink disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8';
-  const chipBtn =
-    'inline-flex items-center rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11px] font-semibold text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text data-[active=true]:border-gold data-[active=true]:bg-gold/15 data-[active=true]:text-gold-soft [@media(pointer:coarse)]:min-h-11';
-  const selectCls =
-    'min-h-11 min-w-0 flex-1 cursor-pointer rounded-md border border-line-2 bg-bg px-2 py-1.5 text-[12px] font-semibold text-text outline-none transition-colors duration-[120ms] focus:border-gold md:[@media(pointer:fine)]:min-h-8 [&>option]:bg-panel-2';
-  const toolBtn =
-    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[5px] px-1 py-1.5 text-[12px] font-semibold whitespace-nowrap text-muted transition-colors duration-[120ms] hover:text-text data-[active=true]:bg-gold data-[active=true]:text-gold-ink md:[@media(pointer:fine)]:min-h-9';
 
   // Single tool owner: App switches to 'brush' from the brush intent (b.bee).
   function pickBee(id: string) {
@@ -134,15 +127,8 @@
   <div class="flex items-stretch gap-2">
     {#if brushBee}
       <div class="inline-flex min-h-[34px] min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-md border border-line-2 bg-panel-2 py-0.5 pr-2 pl-[3px] text-[12.5px] font-semibold text-text" title={t('tool.currentBrush')}>
-        <img src={BEE_ICON[brushBee.id]} alt="" class="bee-tile size-[27px] flex-none rounded-md p-0.5 object-contain" />
+        <BeeTile bee={brushBee.id} gifted={brush.gifted} mutation={brush.mutation} title={brush.gifted ? t('tool.brushGiftedTitle') : undefined} imgClass="bee-tile size-[27px] flex-none rounded-md p-0.5 object-contain" />
         <span class="truncate">{beeName(brushBee.id, i18n.lang)}</span>
-        {#if brush.gifted}
-          <span class="flex-none" title={t('tool.brushGiftedTitle')}>
-            <svg class="size-3.5 text-gold" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.6.9z" />
-            </svg>
-          </span>
-        {/if}
       </div>
     {/if}
     <button
@@ -205,7 +191,7 @@
         </span>
         <span class="text-[12px] text-muted">{selectedHiveLabel}</span>
         {#if selBee}
-          <img src={BEE_ICON[selBee.id]} alt="" class="bee-tile size-7 rounded-md p-0.5 object-contain" />
+          <BeeTile bee={selBee.id} gifted={selectedCell?.gifted ?? false} mutation={selectedCell?.mutation ?? null} imgClass="bee-tile size-7 rounded-md p-0.5 object-contain" />
           <span class="min-w-0 truncate text-[13px] font-semibold text-text">{beeName(selBee.id, i18n.lang)}</span>
           <span class="text-[11.5px] text-faint">({selBee.id})</span>
         {:else}
@@ -275,7 +261,7 @@
           ondragstart={(e) => handlePaletteDragStart(e, b.id)}
           title="{beeName(b.id, i18n.lang)} ({b.id}) · {rarityLabel(b.rarity, i18n.lang)} · {b.giftedDesc}"
         >
-          <img src={BEE_ICON[b.id]} alt={beeName(b.id, i18n.lang)} draggable="false" class="bee-tile pointer-events-none size-[34px] rounded-md p-0.5 object-contain" />
+          <BeeTile bee={b.id} alt={beeName(b.id, i18n.lang)} imgClass="bee-tile pointer-events-none size-[34px] rounded-md p-0.5 object-contain" />
           <span class="w-full min-w-0 truncate text-[11px] font-semibold leading-[1.2]">{beeName(b.id, i18n.lang)}</span>
           <span class="font-mono text-[8.5px] tracking-[0.1em] text-faint uppercase">{rarityLabel(b.rarity, i18n.lang)}</span>
         </button>

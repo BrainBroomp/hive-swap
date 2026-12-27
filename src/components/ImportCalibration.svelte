@@ -4,6 +4,8 @@
 
 <script lang="ts">
   import { COLS, cellCenter, hexPoints } from '../lib/hive';
+  import { importBtnGhost as btnGhost, importBtnPrimary as btnPrimary, importCalBtnGhostSm as btnGhostSm, importNudgeBtn as nudgeBtn } from '../lib/uiStyle';
+  import { importScreenshotFrameCls, importScreenshotImgCls, importScreenshotOverlayCls } from '../lib/importUi';
   import { t } from '../lib/i18n.svelte';
   import { clampGrid } from '../lib/recognize';
   import type { GridParams } from '../lib/recognize';
@@ -175,34 +177,25 @@
     commit({ ...grid, cx: grid.cx + dx * step, cy: grid.cy + dy * step });
   }
 
-  const btnBase =
-    'inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-[120ms] hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11';
-  const btnPrimary =
-    btnBase + ' bg-gold text-gold-ink hover:not-disabled:brightness-105';
-  const btnGhost =
-    btnBase + ' border-line-2 bg-panel-2 text-text hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright';
-  const btnGhostSm = btnGhost + ' px-[11px] py-1.5 text-[12.5px] rounded-[10px]';
-  const nudgeBtn =
-    'grid size-11 place-items-center rounded-[10px] border border-line-2 bg-panel-2 text-text transition duration-[120ms] hover:not-disabled:border-line-strong hover:not-disabled:text-gold-soft disabled:opacity-45 disabled:cursor-not-allowed';
 </script>
 
 <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_318px]">
   <div class="flex min-w-0 flex-col items-center gap-2">
     {#if imageOpen}
-    <div class="relative inline-block max-w-full overflow-hidden rounded-[14px] border-2 border-line bg-bg leading-none">
+    <div class={importScreenshotFrameCls('calibrate')}>
       <img
         bind:this={imgEl}
         src={imgUrl}
         alt={t('import.screenshotAlt')}
         draggable="false"
         onload={syncNatural}
-        class="block h-auto w-auto max-w-full max-h-[52vh] select-none pointer-events-none lg:max-h-[66vh] [@media(max-height:720px)]:max-h-[50vh]"
+        class={importScreenshotImgCls('calibrate')}
       />
       <svg
         bind:this={svgEl}
         aria-hidden="true"
         role="presentation"
-        class="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
+        class={importScreenshotOverlayCls('calibrate')}
         viewBox={`0 0 ${natural.w} ${natural.h}`}
         preserveAspectRatio="none"
         onpointerdown={onPointerDown}
@@ -292,7 +285,7 @@
         value={Math.min(cwRange.max, Math.max(cwRange.min, grid.cw))}
         disabled={busy}
         oninput={(e) => setSize('cw', Number(e.currentTarget.value))}
-        class="accent-gold w-full min-h-11 md:min-h-0"
+        class="accent-gold w-full min-h-11 md:[@media(pointer:fine)]:min-h-0"
       />
     </label>
 
@@ -307,7 +300,7 @@
         value={Math.min(chRange.max, Math.max(chRange.min, grid.ch))}
         disabled={busy}
         oninput={(e) => setSize('ch', Number(e.currentTarget.value))}
-        class="accent-gold w-full min-h-11 md:min-h-0"
+        class="accent-gold w-full min-h-11 md:[@media(pointer:fine)]:min-h-0"
       />
     </label>
 

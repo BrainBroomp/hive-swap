@@ -1,5 +1,6 @@
 <script lang="ts">
   import { cellCenter, emptyCells } from "../lib/hive";
+  import { importBtnDangerGhost as btnDangerGhost, importBtnGhostSm as btnGhostSm, importBtnPrimary as btnPrimary, importIconBtn as iconBtn } from "../lib/uiStyle";
   import type { Cell } from "../lib/hive";
   import {
     autoDetectGrid,
@@ -59,20 +60,6 @@
   const uid = $props.id();
   const titleId = "import-title-" + uid;
 
-  const btnBase =
-    "inline-flex items-center justify-center gap-1.5 rounded-control border border-transparent px-4 py-[9px] text-[13.5px] font-extrabold leading-[1.2] whitespace-nowrap no-underline transition duration-[120ms] hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed disabled:grayscale-[0.3] [@media(pointer:coarse)]:min-h-11";
-  const btnPrimary =
-    btnBase +
-    " bg-gold text-gold-ink hover:not-disabled:brightness-105";
-  const btnGhost =
-    btnBase +
-    " border-line-2 bg-panel-2 text-text hover:not-disabled:border-line-strong hover:not-disabled:text-text-bright";
-  const btnGhostSm =
-    btnGhost + " px-[11px] py-1.5 text-[12.5px] rounded-md";
-  const btnDangerGhost =
-    btnGhost + " text-rose-soft hover:not-disabled:border-rose/50";
-  const iconBtn =
-    "grid size-11 rotate-3 place-items-center rounded-full border-2 border-line bg-gold text-gold-ink transition duration-[120ms] hover:-rotate-3 hover:not-disabled:brightness-105 disabled:opacity-35";
   const kbdCls =
     "rounded-[5px] border border-line-2 bg-white/10 px-[5px] py-px text-[11px] font-extrabold";
 

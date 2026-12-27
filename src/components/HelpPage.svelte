@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, type MessageKey } from "../lib/i18n.svelte";
+  import { helpBtnGhost as btnGhost, helpBtnPrimary as btnPrimary } from "../lib/uiStyle";
 
   interface Props {
     onGoPlanner: () => void;
@@ -15,12 +16,6 @@
     { src: "docs/screenshots/en/natro-export.jpg", key: "help.shotNatroExport" },
   ];
 
-  const btnBase =
-    "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] [@media(pointer:coarse)]:min-h-11";
-  const btnPrimary =
-    btnBase + " border-gold bg-gold text-gold-ink hover:brightness-105";
-  const btnGhost =
-    btnBase + " border-line-2 bg-panel-2 text-text hover:border-line-strong";
 </script>
 
 <div class="flex flex-col gap-3">

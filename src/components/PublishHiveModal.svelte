@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { publishBtnGhost as btnGhost, publishBtnPrimary as btnPrimary, publishFieldCls as field } from '../lib/uiStyle';
   import { countBees, type Cell } from '../lib/hive';
   import { formatCount, i18n, PLURAL_FORMS, t, type MessageKey } from '../lib/i18n.svelte';
   import {
@@ -281,12 +282,6 @@
     }
   }
 
-  const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-control border px-3.5 py-2 text-[13px] font-bold transition disabled:opacity-45 [@media(pointer:coarse)]:min-h-11';
-  const btnPrimary = btn + ' border-gold bg-gold text-gold-ink hover:brightness-105';
-  const btnGhost = btn + ' border-line-2 bg-panel-2 text-muted hover:border-gold hover:text-text';
-  const field =
-    'rounded-control border-line bg-panel-2/90 text-text focus:border-gold-deep w-full border px-3 py-2 text-[13px] font-semibold outline-none';
 </script>
 
 <svelte:window onkeydown={onKeyDown} />

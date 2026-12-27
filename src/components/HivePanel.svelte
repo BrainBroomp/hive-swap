@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ActiveCombo } from '../lib/combos';
+  import { hivePanelBtn as btn, hivePanelBtnGold as btnGold, hivePanelBtnNatro as btnNatro, hivePanelIconBtn as iconBtn } from '../lib/uiStyle';
   import type { Cell } from '../lib/hive';
   import { PLURAL_FORMS, formatCount, i18n, t } from '../lib/i18n.svelte';
   import type { HiveId, SwapHint } from '../lib/uiTypes';
@@ -86,14 +87,6 @@
     activeCombos.some((c) => c.code === hoverCombo) ? hoverCombo : null,
   );
 
-  const btn =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8';
-  const btnGold =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-gold bg-gold px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-gold-ink transition-colors duration-[120ms] hover:bg-gold-2 disabled:opacity-40 disabled:cursor-not-allowed min-h-11 md:[@media(pointer:fine)]:min-h-8';
-  const btnNatro =
-    'inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-2 py-1 text-[11.5px] font-semibold leading-[1.2] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text min-h-11 md:[@media(pointer:fine)]:min-h-8';
-  const iconBtn =
-    'grid place-items-center size-11 md:[@media(pointer:fine)]:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text disabled:opacity-35';
 </script>
 
 <section

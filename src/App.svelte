@@ -1,5 +1,6 @@
 <script lang="ts">
   import { isBeeId } from "./data/bees";
+  import { appBtnDangerGhost as btnDangerGhost, appBtnGhost as btnGhost, appBtnPrimary as btnPrimary, appBtnSm as btnSm, appIconBtn as iconBtn } from "./lib/uiStyle";
   import {
     COMBOS,
     applyComboToCells,
@@ -659,18 +660,6 @@
 
   $effect(() => () => clearTimeout(resetTimer));
 
-  const btnBase =
-    "inline-flex items-center justify-center gap-1.5 rounded-md border border-transparent px-4 py-[9px] text-[13.5px] font-semibold leading-[1.2] whitespace-nowrap no-underline transition duration-[120ms] hover:not-disabled:brightness-105 disabled:opacity-45 disabled:cursor-not-allowed";
-  const btnPrimary = btnBase + " border-gold bg-gold text-gold-ink";
-  const btnGhost =
-    btnBase +
-    " border-line-2 bg-panel-2 text-muted hover:not-disabled:border-gold hover:not-disabled:text-text";
-  const btnDangerGhost =
-    btnBase +
-    " border-rose/40 text-rose-soft hover:not-disabled:border-rose";
-  const btnSm = " px-[11px] py-1.5 text-[12.5px] rounded-md [@media(pointer:coarse)]:min-h-11";
-  const iconBtn =
-    "grid place-items-center size-11 md:size-8 rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:not-disabled:border-gold hover:not-disabled:text-text disabled:opacity-35";
   const toastDot: Record<"info" | "warn" | "error", string> = {
     info: "bg-gold text-gold",
     warn: "bg-gold-deep text-gold-deep",

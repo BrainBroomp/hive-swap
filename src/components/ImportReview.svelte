@@ -1,5 +1,8 @@
 <script lang="ts" module>
   import { cloneCell } from '../lib/hive';
+  import { importReviewBtnGhostSm as btnGhostSm, importReviewBtnPrimary as btnPrimary, importReviewChipCls as chipCls, importReviewInputCls as inputCls } from '../lib/uiStyle';
+  import { importScreenshotFrameCls, importScreenshotImgCls, importScreenshotOverlayCls } from '../lib/importUi';
+  import BeeTile from './BeeTile.svelte';
   import type { Cell } from '../lib/hive';
   import type { CellRecognition } from '../lib/recognize';
 
@@ -36,7 +39,6 @@
   import { tick, untrack } from 'svelte';
   import { BEES, BEE_BY_ID, MUTATION_BY_ID, MUTATION_GROUPS, RARITY_ORDER } from '../data/bees';
   import type { Rarity } from '../data/bees';
-  import { BEE_ICON } from '../lib/beeAssets';
   import { cellCenter, cloneCells, hexPoints, rowsForSize } from '../lib/hive';
   import { COLOR_MID, COLOR_OK, colorCheckBucket } from '../lib/recognize';
   import type { ColorCheck, GridParams } from '../lib/recognize';
@@ -93,16 +95,6 @@
     manual: boolean[];
   }
 
-  const btnBase =
-    'inline-flex items-center justify-center gap-1.5 rounded-control border px-3.5 py-2 text-[12.5px] font-extrabold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11';
-  const btnPrimary = btnBase + ' border-gold bg-gold text-gold-ink hover:brightness-105';
-  const btnGhostSm =
-    btnBase +
-    ' border-line-2 bg-panel-2 px-2.5 py-1.5 rounded-md text-[12px] hover:border-gold/45 hover:bg-panel-3';
-  const inputCls =
-    'rounded-control border border-line-2 bg-bg px-2.5 py-1.5 text-[12.5px] text-text placeholder:text-placeholder outline-none focus:border-gold/70 focus:ring-2 focus:ring-gold/20 [@media(pointer:coarse)]:min-h-11';
-  const chipCls =
-    'chip [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5 data-[active=true]:border-gold/60 data-[active=true]:bg-gold/10 data-[active=true]:text-gold-soft';
 
   const CELL_FORMS: Record<Lang, PluralForms> = {
     en: { one: 'cell', other: 'cells' },
@@ -543,16 +535,16 @@
       </div>
 
       {#if imageOpen}
-        <div class="relative inline-block max-w-full self-start overflow-hidden rounded-control border-2 border-line bg-bg leading-none">
+        <div class={importScreenshotFrameCls('review')}>
           <img
             src={imgUrl}
             alt={t('import.screenshotAlt')}
             draggable="false"
-            class="pointer-events-none block h-auto max-h-[52vh] w-auto max-w-full select-none lg:max-h-[62vh] [@media(max-height:720px)]:max-h-[50vh]"
+            class={importScreenshotImgCls('review')}
           />
           <svg
             bind:this={overlayEl}
-            class="absolute inset-0 h-full w-full"
+            class={importScreenshotOverlayCls('review')}
             viewBox={`0 0 ${img.naturalWidth} ${img.naturalHeight}`}
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -718,12 +710,11 @@
               >
                 <span class="min-w-[15px] text-right text-text-bright">{i + 1}</span>
                 {#if cell}
-                  <img src={BEE_ICON[cell.bee]} alt="" class="bee-tile size-[18px] rounded-[5px] p-px object-contain" />
+                  <BeeTile bee={cell.bee} gifted={cell.gifted} imgClass="bee-tile size-[18px] rounded-[5px] p-px object-contain" />
                 {:else}
                   <span class="grid size-[18px] place-items-center text-[10px] text-muted" aria-hidden="true">—</span>
                 {/if}
                 <span class="w-[11px] text-center text-[10px]" aria-hidden="true">{st === 'ok' ? '✓' : st === 'check' ? '?' : st === 'empty' ? '—' : '✕'}</span>
-                {#if cell?.gifted}<span class="text-[9px] text-gold-pale" aria-hidden="true">★</span>{/if}
               </button>
             {/each}
           {/if}
@@ -789,10 +780,10 @@
             <div class="mb-[5px] text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{t('import.inHive')}</div>
             <div class="flex min-h-[112px] items-center justify-center gap-2 text-left">
               {#if selCell}
-                <img src={BEE_ICON[selCell.bee]} alt="" class="bee-tile size-[54px] flex-none rounded-[11px] p-1 object-contain" />
+                <BeeTile bee={selCell.bee} gifted={selCell.gifted} mutation={selCell.mutation} imgClass="bee-tile size-[54px] flex-none rounded-[11px] p-1 object-contain" />
                 <div class="min-w-0">
                   <div class="truncate text-[13.5px] font-extrabold leading-[1.25]">{beeName(selCell.bee, i18n.lang)}</div>
-                  <div class="text-[11px] text-muted tabular-nums">{selCell.bee}{selCell.gifted ? ' · ★' : ''}</div>
+                  <div class="text-[11px] text-muted tabular-nums">{selCell.bee}</div>
                 </div>
               {:else}
                 <span class="text-xs text-muted">— {t('label.empty')}</span>
@@ -886,7 +877,7 @@
                   onclick={() => pickForSelected(s.bee)}
                   title={`${beeName(s.bee, i18n.lang)} (${s.bee}) · ${formatPercent(i18n.lang, s.score)}${colorHint}${s.source === 'shape' ? t('import.byIconShape') : ''}`}
                 >
-                  <img src={BEE_ICON[s.bee]} alt="" class="bee-tile size-[26px] flex-none rounded-[7px] p-0.5 object-contain" />
+                  <BeeTile bee={s.bee} imgClass="bee-tile size-[26px] flex-none rounded-[7px] p-0.5 object-contain" />
                   <span class="truncate whitespace-nowrap text-xs font-bold">{beeName(s.bee, i18n.lang)}</span>
                   <span class="text-[11px] font-extrabold text-gold-soft tabular-nums">{formatPercent(i18n.lang, s.score)}</span>
                   {#if bucket}
@@ -1019,7 +1010,7 @@
                   disabled={selectedIdx == null}
                   title={`${beeName(b.id, i18n.lang)} (${b.id}) · ${rarityLabel(b.rarity, i18n.lang)}`}
                 >
-                  <img src={BEE_ICON[b.id]} alt={beeName(b.id, i18n.lang)} class="bee-tile size-7 rounded-[7px] p-0.5 object-contain" />
+                  <BeeTile bee={b.id} alt={beeName(b.id, i18n.lang)} imgClass="bee-tile size-7 rounded-[7px] p-0.5 object-contain" />
                   <span class="max-w-full truncate text-[9px] font-bold">{beeName(b.id, i18n.lang)}</span>
                 </button>
               {/each}

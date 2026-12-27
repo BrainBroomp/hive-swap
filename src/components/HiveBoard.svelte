@@ -1,13 +1,6 @@
 <script lang="ts">
-  import { MUTATION_BY_ID } from '../data/bees';
-  import { BEE_ICON } from '../lib/beeAssets';
-  import {
-    GIFTED_MARKER,
-    cellBackground,
-    giftedMarker,
-    mutationDotColor,
-    mutationDotLabel,
-  } from '../lib/beeVisual';
+  import { cellBackground, mutationDotLabel } from '../lib/beeVisual';
+  import BeeTile from './BeeTile.svelte';
   import type { ActiveCombo } from '../lib/combos';
   import { COLS, cellCenter, colRow, rowsForSize } from '../lib/hive';
   import type { Cell } from '../lib/hive';
@@ -176,17 +169,15 @@
   function cellState(idx: number) {
     const cell = cells[idx] ?? null;
     const combo = comboByCell.get(idx);
-    const mut = cell?.mutation ? MUTATION_BY_ID[cell.mutation] : undefined;
     const isSelected = selected === idx;
     const isHl = hl.has(idx);
     const isEmpty = !cell;
-    const hintRole = hint && hint.a === idx ? 'a' : hint && hint.b === idx ? 'b' : null;
+    const hintRole: 'a' | 'b' | null = hint && hint.a === idx ? 'a' : hint && hint.b === idx ? 'b' : null;
     return {
       idx,
       pos: cellTopLeft(idx, rows),
       cell,
       combo,
-      mut,
       isSelected,
       isHl,
       isEmpty,
@@ -308,25 +299,19 @@
           </span>
         {/if}
         {#if s.cell}
-          <img
-            src={BEE_ICON[s.cell.bee]}
-            alt=""
-            draggable="false"
-            class="pointer-events-none h-[76%] w-[70%] select-none object-contain"
+          <BeeTile
+            bee={s.cell.bee}
+            gifted={s.cell.gifted}
+            mutation={s.cell.mutation}
+            class="absolute inset-0 inline-flex items-center justify-center"
+            imgClass="pointer-events-none h-[76%] w-[70%] select-none object-contain"
+            mutationClass="pointer-events-none absolute bottom-[14%] left-[14%] z-[3] flex gap-[3px]"
+            dotClass="block size-[5px] rounded-full"
+            giftedClass="pointer-events-none absolute right-[12%] bottom-[10%] z-[5] text-[15px] leading-none text-gold [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]"
+            mutationTitle={s.cell.mutation ? (preview ? undefined : t('board.mutationDotAria', { name: mutationName(s.cell.mutation, i18n.lang), dot: mutationDotLabel(s.cell.mutation) })) : undefined}
+            hintRole={s.hintRole}
+            hintTitle={preview || !s.hintRole ? undefined : s.hintRole === 'a' ? t('board.hintA') : t('board.hintB')}
           />
-          {#if s.mut}
-            <span
-              class="pointer-events-none absolute bottom-[14%] left-[14%] z-[3] flex gap-[3px]"
-              title={preview ? undefined : t('board.mutationDotAria', { name: mutationName(s.mut.id, i18n.lang), dot: mutationDotLabel(s.mut.id) })}
-              aria-hidden="true"
-            ><i class="block size-[5px] rounded-full" style:background={mutationDotColor(s.mut.id)}></i><i class="block size-[5px] rounded-full" style:background={mutationDotColor(s.mut.id)}></i><i class="block size-[5px] rounded-full" style:background={mutationDotColor(s.mut.id)}></i></span>
-          {/if}
-          {#if giftedMarker(s.cell)}
-            <span
-              class="pointer-events-none absolute right-[12%] bottom-[10%] z-[5] text-[15px] leading-none text-gold [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]"
-              aria-hidden="true"
-            >{GIFTED_MARKER}</span>
-          {/if}
         {:else if interactive && !preview}
           <svg
             class="pointer-events-none size-7 text-white/25 group-hover:text-gold-pale transition-colors duration-[120ms]"
@@ -339,14 +324,6 @@
           >
             <path d="M12 5v14M5 12h14" />
           </svg>
-        {/if}
-        {#if s.hintRole}
-          <span
-            class="pointer-events-none absolute right-[17%] top-[13%] z-[4] grid size-[22px] place-items-center rounded-full font-mono text-[11px] font-semibold leading-none {s.hintRole === 'a' ? 'bg-gold text-gold-ink' : 'bg-text text-bg'}"
-            title={preview ? undefined : s.hintRole === 'a'
-              ? t('board.hintA')
-              : t('board.hintB')}
-          >{s.hintRole.toUpperCase()}</span>
         {/if}
       </span>
     {/snippet}

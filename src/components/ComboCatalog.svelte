@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { catalogBtnGhost as btnGhost, catalogBtnGhostSm as btnGhostSm, catalogBtnTarget as btnTarget, catalogChipCls as chipCls, catalogInputCls as inputCls, catalogStatusChip as statusChip } from "../lib/uiStyle";
+  import BeeTile from "./BeeTile.svelte";
   import {
     COMBOS,
     GIFT_TREAT,
@@ -26,7 +28,6 @@
     type MutationFilter,
   } from "../lib/comboCatalogModel";
   import type { Cell } from "../lib/hive";
-  import { BEE_ICON } from "../lib/beeAssets";
   import ComboShape from "./ComboShape.svelte";
   import {
     beeName,
@@ -70,21 +71,7 @@
     onGoPlanner,
   }: Props = $props();
 
-  const btnBase =
-    "inline-flex items-center justify-center gap-1.5 rounded-control border px-3 py-2 text-[13px] font-bold leading-[1.2] whitespace-nowrap transition-colors duration-[120ms] disabled:opacity-40 disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11";
-  const btnGhost =
-    btnBase + " border-line-2 bg-panel-2 text-text hover:border-gold/50";
-  const btnGhostSm = btnGhost + " px-2.5 py-1.5 text-[12px] rounded-md";
-  const btnTarget =
-    btnBase +
-    " border-gold/40 px-2.5 py-1.5 text-[12px] rounded-md text-gold-soft hover:border-gold hover:bg-gold hover:text-gold-ink";
-  const inputCls =
-    "rounded-control border border-line-2 bg-input px-3 py-2 text-[13px] text-text placeholder:text-placeholder outline-none focus:border-gold";
-  const chipCls =
-    "chip [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-text";
   // Non-interactive status pills: same look as .chip without its hover affordance.
-  const statusChip =
-    "inline-flex items-center gap-0.375rem rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold leading-[1.25] whitespace-nowrap cursor-default";
 
   // Filter + scroll state lives in the model module so a tab switch (which
   // unmounts this component) does not wipe the user's catalog position.
@@ -767,15 +754,9 @@
                       ? t("catalog.missingCount", { count: miss })
                       : "")}
                 >
-                  <img
-                    class="bee-tile size-5 rounded-[5px] object-contain p-px"
-                    src={BEE_ICON[n.bee]}
-                    alt=""
-                  />
+                  <BeeTile bee={n.bee} gifted={n.gifted > 0} imgClass="bee-tile size-5 rounded-[5px] object-contain p-px" />
                   <span
-                    >{n.count}× {beeName(n.bee, i18n.lang)}{n.gifted
-                      ? " ★"
-                      : ""}</span
+                    >{n.count}× {beeName(n.bee, i18n.lang)}</span
                   >
                 </span>
               {/each}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Combo } from "../lib/combos";
   import { BEE_ICON } from "../lib/beeAssets";
-  import { cellBackground } from "../lib/beeVisual";
+  import { GIFTED_MARKER, cellBackground } from "../lib/beeVisual";
 
   interface Props {
     combo: Combo;
@@ -196,7 +196,7 @@
           font-weight="900"
           fill="var(--color-gold)"
           stroke="var(--color-gold-ink)"
-          stroke-width="0.6">★</text
+          stroke-width="0.6">{GIFTED_MARKER}</text
         >
       {/if}
     </g>
