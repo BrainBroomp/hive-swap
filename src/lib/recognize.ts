@@ -1,8 +1,11 @@
 import templatesJson from '../data/templates.json';
 import type { Cell } from './hive';
 import {
+  BEE_IDS,
+  CELL_ASPECT,
   COLOR_MID,
   COLOR_OK,
+  N,
   autoDetectGridCore,
   autoDetectGridWithDiagnosticsCore,
   buildTemplatesFromPatches,
@@ -13,7 +16,6 @@ import {
   GIFTED_PROB_THRESHOLD,
   giftedProbFromFeatures,
   giftedRingFeatures,
-  isGold,
   MUTATION_HINT_THRESHOLD,
   mutationFeatures,
   mutationHintFromFeatures,
@@ -21,7 +23,7 @@ import {
   recognizeCellsCore,
   recognizePatchCore,
   refineGridByIconsCore,
-  summarizeRecognition as summarizeRecognitionCore,
+  summarizeRecognition,
 } from './recognizeCore';
 import type {
   CellRecognition,
@@ -35,31 +37,72 @@ import type {
   TemplatePatch,
 } from './recognizeCore';
 
+/** Pinned adapter surface (QR-16): only UI-consumed constants/helpers are re-exported. */
 export {
+  CELL_ASPECT,
   COLOR_MID,
   COLOR_OK,
-  GIFTED_PROB_THRESHOLD,
-  MUTATION_HINT_THRESHOLD,
   clampGrid,
-  giftedProbFromFeatures,
-  giftedRingFeatures,
-  mutationFeatures,
-  mutationHintFromFeatures,
-  mutationProbFromFeatures,
-  recognizeCellsCore,
   colorCheckBucket,
   defaultGrid,
-  isGold,
-  summarizeRecognitionCore as summarizeRecognition,
+  summarizeRecognition,
 };
 export type { CellRecognition, ColorBucket, ColorCheck, GridParams, RecognitionSummary, Suggestion };
+
+export interface TemplateEntry {
+  bee: string;
+  src: number;
+  data: string;
+}
+
+const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
+const PNG_B64_PREFIX = 'data:image/png;base64,';
+
+function readUInt32BE(s: string, o: number): number {
+  return ((s.charCodeAt(o) << 24) | (s.charCodeAt(o + 1) << 16) | (s.charCodeAt(o + 2) << 8) | s.charCodeAt(o + 3)) >>> 0;
+}
+
+/** Runtime validation of templates.json (QR-15), replacing the blind cast.
+ *  Checks shape, bee/src validity, base64 PNG encoding and 32x32 IHDR size. */
+export function validateTemplatesJson(raw: unknown): TemplateEntry[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Error('templates.json: expected a non-empty array');
+  }
+  const seen = new Set<number>();
+  const out: TemplateEntry[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const t = raw[i] as Record<string, unknown> | null;
+    const at = (msg: string): Error => new Error(`templates.json[${i}]: ${msg}`);
+    if (!t || typeof t !== 'object') throw at('expected object');
+    if (typeof t.bee !== 'string' || !BEE_IDS.includes(t.bee)) throw at(`invalid bee ${String(t.bee)}`);
+    if (!Number.isInteger(t.src) || (t.src as number) < 0 || seen.has(t.src as number)) {
+      throw at(`invalid or duplicate src ${String(t.src)}`);
+    }
+    if (typeof t.data !== 'string' || !t.data.startsWith(PNG_B64_PREFIX)) {
+      throw at('data must be a base64 PNG data URL');
+    }
+    const b64 = t.data.slice(PNG_B64_PREFIX.length);
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 !== 0) throw at('invalid base64');
+    let png: string;
+    try { png = atob(b64); } catch { throw at('undecodable base64'); }
+    if (png.length < 24 || png.slice(12, 16) !== 'IHDR') throw at('missing PNG IHDR');
+    for (let k = 0; k < PNG_SIG.length; k++) {
+      if (png.charCodeAt(k) !== PNG_SIG[k]) throw at('invalid PNG signature');
+    }
+    if (readUInt32BE(png, 16) !== N || readUInt32BE(png, 20) !== N) {
+      throw at(`expected ${N}x${N} PNG`);
+    }
+    seen.add(t.src as number);
+    out.push({ bee: t.bee, src: t.src as number, data: t.data });
+  }
+  return out;
+}
 
 export interface RecognitionOutcome {
   recs: (CellRecognition | null)[];
   edited: (Cell | null)[];
 }
 
-const N = 32;
 let loadPromise: Promise<void> | null = null;
 let gameTemplates: GameTemplate[] = [];
 const imageRgbaCache = new WeakMap<HTMLImageElement, RgbaImage>();
@@ -98,7 +141,7 @@ async function buildTemplates(): Promise<void> {
   const canvas = makeCanvas(N, N);
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const patches: TemplatePatch[] = [];
-  for (const t of templatesJson as { bee: string; src: number; data: string }[]) {
+  for (const t of validateTemplatesJson(templatesJson)) {
     const img = await loadImage(t.data);
     ctx.clearRect(0, 0, N, N);
     ctx.drawImage(img, 0, 0, N, N);
@@ -129,7 +172,7 @@ export function recognizeCell(img: HTMLImageElement, cx: number, cy: number, ch:
   const rgba = rgbaFromImage(img);
   const r = recognizePatchCore(rgba, cx, cy, ch, gameTemplates);
   // rows=1 makes cellCenter(0, 1, grid) === (cx, cy).
-  const grid: GridParams = { cx, cy, cw: ch * 1.0814, ch };
+  const grid: GridParams = { cx, cy, cw: ch * CELL_ASPECT, ch };
   const gf = giftedRingFeatures(rgba, grid, 0, 0, 1);
   r.giftedProb = giftedProbFromFeatures(gf, ch);
   const mf = mutationFeatures(rgba, grid, 0, 1);

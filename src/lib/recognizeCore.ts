@@ -15,6 +15,8 @@ export const BEE_IDS: readonly string[] = BEES.map((b) => b.id);
 const BEE_INDEX = new Map<string, number>(BEE_IDS.map((id, i) => [id, i]));
 
 export const N = 32;
+/** Width / height ratio of one hex cell (single source for core and adapter). */
+export const CELL_ASPECT = 1.0814;
 const NPIX = N * N;
 const HUE_BINS = 12;
 const SAT_BINS = 4;
@@ -459,8 +461,8 @@ export function buildTemplatesFromPatches(patches: TemplatePatch[]): GameTemplat
 }
 
 /** Robust box colour: trimmed median of left/right strips, excluding near-white
- *  digit pixels and gold hex-border pixels. */
-export function robustBoxFromRgba(patch32: Uint8ClampedArray | Uint8Array): [number, number, number] {
+ *  digit pixels and gold hex-border pixels. Internal to cheapBeeScores. */
+function robustBoxFromRgba(patch32: Uint8ClampedArray | Uint8Array): [number, number, number] {
   const rs: number[] = [];
   const gs: number[] = [];
   const bs: number[] = [];
@@ -490,8 +492,6 @@ export interface CheapBeeScores {
   inner: Float64Array;
   /** Robust-box-only similarity per bee (0..1). */
   box: Float64Array;
-  /** Robust box colour of the centre crop (0..1 RGB). */
-  robustBox: [number, number, number];
 }
 
 /** Per-bee cheap scores used by the pruning pre-filter; exported for diagnostics. */
@@ -509,13 +509,13 @@ export function cheapBeeScores(
   for (const tpl of templates) {
     const bi = BEE_INDEX.get(tpl.bee);
     if (bi === undefined) continue;
-    const ih = innerHistIntersection(center.innerHist, tpl.innerHist);
+    const ih = histIntersection(center.innerHist, tpl.innerHist);
     const bd = Math.hypot(robustBox[0] - tpl.box[0], robustBox[1] - tpl.box[1], robustBox[2] - tpl.box[2]);
     const bs = Math.max(0, 1 - bd * 1.35);
     if (ih > inner[bi]) inner[bi] = ih;
     if (bs > box[bi]) box[bi] = bs;
   }
-  return { inner, box, robustBox };
+  return { inner, box };
 }
 
 /** 1-based cheap rank of a label bee by inner, robust box and union ranking. */
@@ -588,16 +588,6 @@ const MASKED_MAX_FRAC = 0.45;
 export const MASKED_FLIP_MARGIN = 0.010;
 
 function histIntersection(a: Float32Array, b: Float32Array): number {
-  let hue = 0;
-  let sat = 0;
-  let val = 0;
-  for (let i = 0; i < HUE_BINS; i++) hue += Math.min(a[i], b[i]);
-  for (let i = 0; i < SAT_BINS; i++) sat += Math.min(a[HUE_BINS + i], b[HUE_BINS + i]);
-  for (let i = 0; i < VAL_BINS; i++) val += Math.min(a[HUE_BINS + SAT_BINS + i], b[HUE_BINS + SAT_BINS + i]);
-  return (hue + sat + val) / 3;
-}
-
-function innerHistIntersection(a: Float32Array, b: Float32Array): number {
   let hue = 0;
   let sat = 0;
   let val = 0;
@@ -780,7 +770,7 @@ export function recognizePatchCore(
     const cheap = new Float64Array(BEE_IDS.length);
     for (const tpl of templates) {
       const bs = boxColorSimilarity(center, tpl);
-      const ih = innerHistIntersection(center.innerHist, tpl.innerHist);
+      const ih = histIntersection(center.innerHist, tpl.innerHist);
       const c = isSynthTemplate(tpl) ? 0.7 * ih + 0.3 * bs : 0.5 * (bs + ih);
       const bi = BEE_INDEX.get(tpl.bee);
       if (bi !== undefined && c > cheap[bi]) cheap[bi] = c;
@@ -1811,18 +1801,24 @@ export function recognizeCellsCore(
  * most of the screen height below the top HUD (~13% margin), centred in width.
  */
 export function defaultGrid(width: number, height: number, rows: number): GridParams {
-  const ch = (height * 0.836) / (rows + 0.5);
-  const cw = ch * 1.0814;
-  const cx = width * 0.5 - 2 * cw;
-  const cy = height * 0.128 + ch;
+  const w = Number.isFinite(width) && width > 0 ? width : 1;
+  const h = Number.isFinite(height) && height > 0 ? height : 1;
+  const r = Number.isFinite(rows) && rows > 0 ? rows : 10;
+  const ch = (h * 0.836) / (r + 0.5);
+  const cw = ch * CELL_ASPECT;
+  const cx = w * 0.5 - 2 * cw;
+  const cy = h * 0.128 + ch;
   return { cx, cy, cw, ch };
 }
 
 export function clampGrid(g: GridParams, width: number, height: number, maxCwFrac = 0.12): GridParams {
-  const cw = Math.max(width * 0.02, Math.min(width * maxCwFrac, g.cw));
-  const ch = Math.max(height * 0.03, Math.min(height * 0.2, g.ch));
-  const cx = Math.max(-width * 0.2, Math.min(width * 1.2, g.cx));
-  const cy = Math.max(-height * 0.2, Math.min(height * 1.2, g.cy));
+  const w = Number.isFinite(width) && width > 0 ? width : 1;
+  const h = Number.isFinite(height) && height > 0 ? height : 1;
+  const frac = Number.isFinite(maxCwFrac) && maxCwFrac > 0 ? maxCwFrac : 0.12;
+  const cw = Math.max(w * 0.02, Math.min(w * frac, Number.isFinite(g.cw) ? g.cw : w * frac));
+  const ch = Math.max(h * 0.03, Math.min(h * 0.2, Number.isFinite(g.ch) ? g.ch : h * 0.2));
+  const cx = Math.max(-w * 0.2, Math.min(w * 1.2, Number.isFinite(g.cx) ? g.cx : w * 0.5));
+  const cy = Math.max(-h * 0.2, Math.min(h * 1.2, Number.isFinite(g.cy) ? g.cy : h * 0.5));
   return { cx, cy, cw, ch };
 }
 
@@ -1830,8 +1826,21 @@ export function isGold(r: number, g: number, b: number): boolean {
   return r > 120 && g > 65 && b < 140 && r - b > 55 && g - b > 25 && r >= g * 0.8;
 }
 
+/** Enforces the RgbaImage length invariant (QR-17). */
+export function assertRgbaImage(img: RgbaImage): void {
+  if (
+    !Number.isInteger(img.width) || !Number.isInteger(img.height) ||
+    img.width <= 0 || img.height <= 0 ||
+    !img.data || img.data.length !== img.width * img.height * 4
+  ) throw new RangeError('RgbaImage data length must equal width * height * 4');
+}
+
 /** Simple area-average downscale of an RGBA image to (dw, dh). */
 export function downscaleRgba(img: RgbaImage, dw: number, dh: number): RgbaImage {
+  assertRgbaImage(img);
+  if (!Number.isInteger(dw) || !Number.isInteger(dh) || dw <= 0 || dh <= 0) {
+    throw new RangeError('downscaleRgba: target dimensions must be positive integers');
+  }
   const { width: sw, height: sh, data: src } = img;
   const out = new Uint8ClampedArray(dw * dh * 4);
   for (let y = 0; y < dh; y++) {
@@ -2178,8 +2187,8 @@ function goldCcGridCandidatesCore(
     let cw = cwW;
     // If one dimension looks implausible, derive both from the other one.
     if (!(cw / ch > 0.85 && cw / ch < 1.3)) {
-      ch = (chH + cwW / 1.0814) / 2;
-      cw = ch * 1.0814;
+      ch = (chH + cwW / CELL_ASPECT) / 2;
+      cw = ch * CELL_ASPECT;
     }
     out.push({ rough: { cx: bx0 + 0.667 * cw, cy: by0 + ch, cw, ch }, shapeScore: cand.score });
   }

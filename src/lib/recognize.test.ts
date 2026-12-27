@@ -3,6 +3,7 @@ import { cellCenter, hexPoints } from './hive';
 import fixturesJson from './recognize.fixtures.json';
 import {
   BEE_IDS,
+  CELL_ASPECT,
   COLOR_MID,
   COLOR_OK,
   EM_MAX_DELTA,
@@ -18,6 +19,7 @@ import {
   GIFTED_PROB_THRESHOLD,
   MUTATION_CONFIDENCE_CAP,
   MUTATION_HINT_THRESHOLD,
+  assertRgbaImage,
   autoDetectGridCore,
   autoDetectGridWithDiagnosticsCore,
   downscaleRgba,
@@ -1419,5 +1421,25 @@ describe('F07 head guards (QR-11 / QR-12)', () => {
     const img: RgbaImage = { width: 200, height: 200, data: new Uint8ClampedArray(200 * 200 * 4).fill(120) };
     const recs = recognizeCellsCore(img, grid, 0, templates);
     expect(recs).toHaveLength(0);
+  });
+});
+
+describe('F08 core invariants and single-source constants (QR-16 / QR-17)', () => {
+  test('RgbaImage length invariant and downscale NaN guards', () => {
+    const img: RgbaImage = { width: 4, height: 3, data: new Uint8ClampedArray(4 * 3 * 4) };
+    expect(() => assertRgbaImage(img)).not.toThrow();
+    expect(() => assertRgbaImage({ width: 4, height: 3, data: new Uint8ClampedArray(10) })).toThrow(RangeError);
+    expect(() => assertRgbaImage({ width: 0, height: 3, data: new Uint8ClampedArray(0) })).toThrow(RangeError);
+    expect(() => downscaleRgba(img, NaN, 2)).toThrow(RangeError);
+    expect(() => downscaleRgba(img, 2, 0)).toThrow(RangeError);
+    expect(downscaleRgba(img, 2, 2)).toEqual({ width: 2, height: 2, data: new Uint8ClampedArray(16) });
+  });
+
+  test('defaultGrid / clampGrid stay finite on NaN inputs and share CELL_ASPECT', () => {
+    const g = defaultGrid(NaN, Infinity, 0);
+    expect(Object.values(g).every(Number.isFinite)).toBe(true);
+    const c = clampGrid({ cx: NaN, cy: Infinity, cw: NaN, ch: NaN }, 1000, 800);
+    expect(Object.values(c).every(Number.isFinite)).toBe(true);
+    expect(defaultGrid(1000, 800, 10).cw / defaultGrid(1000, 800, 10).ch).toBeCloseTo(CELL_ASPECT, 10);
   });
 });

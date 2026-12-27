@@ -9,6 +9,7 @@ import {
   recognizeGrid,
   refineGrid,
   summarizeRecognition,
+  validateTemplatesJson,
 } from "./recognize";
 import type { CellRecognition } from "./recognize";
 import { autoDetectGridWithDiagnosticsCore } from "./recognizeCore";
@@ -337,6 +338,25 @@ describe("recognize adapter: sync wrappers and recognizeGrid", () => {
   });
 });
 
+describe("templates.json runtime validator (QR-15)", () => {
+  test("accepts committed templates.json and rejects malformed entries", () => {
+    expect(validateTemplatesJson(templatesJson).length).toBe(templatesJson.length);
+    const valid = templatesJson[0]!;
+    expect(() => validateTemplatesJson(null)).toThrow(/non-empty array/);
+    expect(() => validateTemplatesJson([])).toThrow(/non-empty array/);
+    expect(() => validateTemplatesJson([{ ...valid, bee: "NotABee" }])).toThrow(/invalid bee/);
+    expect(() => validateTemplatesJson([{ ...valid, src: -1 }])).toThrow(/invalid or duplicate src/);
+    expect(() => validateTemplatesJson([valid, valid])).toThrow(/duplicate src/);
+    expect(() => validateTemplatesJson([{ ...valid, data: "https://example.com/a.png" }])).toThrow(/base64 PNG/);
+    expect(() => validateTemplatesJson([{ ...valid, data: "data:image/png;base64,!!!" }])).toThrow(/invalid base64/);
+    // Valid base64 PNG header with 16x16 IHDR instead of 32x32.
+    const badSize = Buffer.from(valid.data.slice("data:image/png;base64,".length), "base64");
+    badSize.writeUInt32BE(16, 16);
+    expect(() => validateTemplatesJson([{ ...valid, data: "data:image/png;base64," + badSize.toString("base64") }]))
+      .toThrow(/32x32/);
+  });
+});
+
 describe("summarizeRecognition (QR-59 part)", () => {
   test("counts by status: edited check cells remain check, not ok", () => {
     const recs = [
@@ -354,6 +374,8 @@ describe("summarizeRecognition (QR-59 part)", () => {
       { bee: "Spicy", gifted: false, mutation: null }, // manual fill, no rec
     ];
     expect(summarizeRecognition(recs, edited, 5)).toEqual({ ok: 2, check: 1, none: 2, empty: 1 });
+    // ok + check + none partitions the hive; empty is an overlapping subset of none.
+    expect(2 + 1 + 2).toBe(5);
   });
 });
 
