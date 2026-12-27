@@ -86,6 +86,8 @@
   let busy = $state(false);
   let progress = $state({ done: 0, total: 0 });
   let dirty = $state(false);
+  let gridDirty = $state(false);
+  let templatesReady = $state(false);
   let dragOver = $state(false);
   let confirmClose = $state(false);
   let confirmRerun = $state(false);
@@ -95,6 +97,7 @@
   let titleEl = $state<HTMLHeadingElement | undefined>();
   let fileRef = $state<HTMLInputElement | undefined>();
 
+  const pendingUrls = new Set<string>();
   let currentUrl: string | null = null;
   let loadSeq = 0;
   const colorCache = new Map<string, ColorCheck | null>();
@@ -114,11 +117,17 @@
     else pushToast(msg, kind === "ok" ? "info" : kind);
   }
 
-  function revokeUrl() {
-    if (currentUrl) {
-      URL.revokeObjectURL(currentUrl);
-      currentUrl = null;
+  function revokePendingUrls(keep?: string) {
+    for (const u of pendingUrls) {
+      if (u === keep) continue;
+      URL.revokeObjectURL(u);
+      pendingUrls.delete(u);
+      if (currentUrl === u) currentUrl = null;
     }
+  }
+
+  function revokeUrl() {
+    revokePendingUrls();
   }
 
   function resetState() {
@@ -133,6 +142,8 @@
     busy = false;
     progress = { done: 0, total: 0 };
     dirty = false;
+    gridDirty = false;
+    templatesReady = false;
     dragOver = false;
     confirmClose = false;
     confirmRerun = false;
@@ -140,7 +151,7 @@
     colorCache.clear();
   }
 
-  // Object URL is released on replace, on error, on close and on unmount.
+  // Object URLs are released on replace, on error, on close and on unmount.
   $effect(() => {
     if (!open) {
       resetState();
@@ -183,22 +194,26 @@
       );
       return;
     }
-    revokeUrl();
     const seq = ++loadSeq;
     const url = URL.createObjectURL(file);
+    pendingUrls.add(url);
     currentUrl = url;
     const image = new Image();
-    image.onload = () => {
-      if (seq !== loadSeq) {
-        URL.revokeObjectURL(url);
-        return;
-      }
+    const fail = (msg: string, kind: NotifyKind = "warn") => {
+      if (seq !== loadSeq) return;
+      // Consistent reset on failure: release the failed URL and the previous
+      // one, then return to upload with no stale img/grid/step left behind.
+      revokePendingUrls();
+      resetState();
+      notify(msg, kind);
+    };
+    image.onload = async () => {
+      // Out-of-order load: let the active load or resetState own cleanup.
+      if (seq !== loadSeq) return;
       const w = image.naturalWidth;
       const h = image.naturalHeight;
       if (w * h > MAX_PIXELS || w > MAX_SIDE || h > MAX_SIDE) {
-        URL.revokeObjectURL(url);
-        currentUrl = null;
-        notify(
+        fail(
           tr(
             "Слишком большое изображение: максимум 8192 px по стороне и 40 млн пикселей.",
             "Image is too large: max 8192 px per side and 40 million pixels.",
@@ -207,29 +222,37 @@
         );
         return;
       }
+      // Templates must be decoded before any template-dependent auto-detection;
+      // otherwise autoDetectGrid scores every hypothesis 0 and falls back to
+      // the shape-agnostic default grid.
+      try {
+        await ensureRecognizerLoaded();
+      } catch (err) {
+        console.error(err);
+        fail(t("import.recognitionFailed"), "error");
+        return;
+      }
+      if (seq !== loadSeq) return;
+      // Only now that the new image decoded, passed limits and templates are
+      // ready is it safe to release the previous object URL.
+      revokePendingUrls(url);
       img = image;
       imgUrl = url;
       grid = autoDetectGrid(image, rows);
+      templatesReady = true;
       recs = new Array(50).fill(null);
       edited = emptyCells();
       busy = false;
       progress = { done: 0, total: 0 };
       dirty = false;
+      gridDirty = false;
       confirmClose = false;
       confirmRerun = false;
       statusMsg = "";
       colorCache.clear();
       step = "calibrate";
     };
-    image.onerror = () => {
-      if (seq !== loadSeq) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      URL.revokeObjectURL(url);
-      currentUrl = null;
-      notify(t("import.openImageFailed"), "warn");
-    };
+    image.onerror = () => fail(t("import.openImageFailed"), "warn");
     image.src = url;
   }
 
@@ -273,17 +296,34 @@
     input.value = "";
   }
 
+  function onWindowDragOver(e: DragEvent) {
+    if (!open) return;
+    // Prevent the browser from navigating to a file dropped outside the zone.
+    e.preventDefault();
+  }
+
+  function onWindowDrop(e: DragEvent) {
+    if (!open) return;
+    // The upload drop zone handles its own drop; elsewhere just swallow it.
+    e.preventDefault();
+    dragOver = false;
+  }
+
   async function runRecognition() {
     if (!img || !grid || busy) return;
+    const seq = loadSeq;
     busy = true;
     progress = { done: 0, total: size };
     statusMsg = "";
     colorCache.clear();
     try {
       await ensureRecognizerLoaded();
+      templatesReady = true;
+      if (seq !== loadSeq || !img || !grid) return;
       const outcome = await recognizeGrid(img, grid, size, (done, total) => {
-        progress = { done, total };
+        if (seq === loadSeq) progress = { done, total };
       });
+      if (seq !== loadSeq) return;
       recs = outcome.recs;
       edited = outcome.edited;
       dirty = false;
@@ -297,15 +337,16 @@
       notify(statusMsg, "ok");
       step = "review";
     } catch (err) {
+      if (seq !== loadSeq) return;
       console.error(err);
       notify(t("import.recognitionFailed"), "warn");
     } finally {
-      busy = false;
+      if (seq === loadSeq) busy = false;
     }
   }
 
   function colorCheckFor(idx: number, bee: string): ColorCheck | null {
-    if (!img || !grid) return null;
+    if (!img || !grid || !templatesReady) return null;
     const key = `${idx}|${bee}`;
     if (colorCache.has(key)) return colorCache.get(key) ?? null;
     const { x, y } = cellCenter(idx, rows, grid);
@@ -341,7 +382,7 @@
 
   function requestClose() {
     if (busy) return;
-    if (dirty && step === "review") {
+    if (dirty || gridDirty) {
       confirmRerun = false;
       confirmClose = true;
       return;
@@ -403,7 +444,12 @@
   );
 </script>
 
-<svelte:window onkeydown={onWindowKeyDown} onpaste={onPaste} />
+<svelte:window
+  onkeydown={onWindowKeyDown}
+  onpaste={onPaste}
+  ondragover={onWindowDragOver}
+  ondrop={onWindowDrop}
+/>
 
 {#if open}
   <div
@@ -742,14 +788,33 @@
             {grid}
             {rows}
             {busy}
-            onGridChange={(g) => (grid = g)}
-            onSnap={() => {
-              if (img && grid) grid = refineGrid(img, rows, grid);
+            onGridChange={(g) => {
+              gridDirty = true;
+              grid = g;
             }}
-            onAutoDetect={() => {
-              if (img) grid = autoDetectGrid(img, rows);
+            onSnap={() => {
+              if (img && grid) {
+                gridDirty = true;
+                grid = refineGrid(img, rows, grid);
+              }
+            }}
+            onAutoDetect={async () => {
+              if (!img) return;
+              const seq = loadSeq;
+              try {
+                await ensureRecognizerLoaded();
+                templatesReady = true;
+              } catch (err) {
+                console.error(err);
+                notify(t("import.recognitionFailed"), "warn");
+                return;
+              }
+              if (seq !== loadSeq || !img) return;
+              gridDirty = true;
+              grid = autoDetectGrid(img, rows);
             }}
             onCenter={() => {
+              gridDirty = true;
               grid = defaultGrid(natural.w, natural.h, rows);
             }}
             onRun={runRecognition}

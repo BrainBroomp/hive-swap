@@ -2041,7 +2041,25 @@ export function autoDetectGridWithDiagnosticsCore(
   }
   const roughs = goldCcGridCandidatesCore(img, rows);
   if (!templates || !roughs.length) {
-    return { grid: autoDetectGridCore(img, rows), rows, meanMargin: 0, meanColorSim: 0, score: 0, fellBack: false, lowConfidence: false };
+    // Shape-only path: no template-based confidence was measured, and with no
+    // gold CC candidates the shape detector falls back to the default grid.
+    // Report that honestly instead of claiming a confident non-fallback result
+    // (and avoid recomputing goldCcGridCandidatesCore via autoDetectGridCore).
+    const grid = !templates
+      ? autoDetectGridCore(img, rows)
+      : refineGridByIconsCore(img, rows, defaultGrid(W, H, rows));
+    const d = defaultGrid(W, H, rows);
+    const nearDefault = Math.abs(grid.cx - d.cx) < 2 && Math.abs(grid.cy - d.cy) < 2 &&
+      Math.abs(grid.cw - d.cw) < 2 && Math.abs(grid.ch - d.ch) < 2;
+    return {
+      grid,
+      rows,
+      meanMargin: 0,
+      meanColorSim: 0,
+      score: -1,
+      fellBack: !roughs.length || nearDefault,
+      lowConfidence: true,
+    };
   }
   // Scale variants around the top CC hypotheses plus the default grid.
   const hypotheses: { g: GridParams; penalty: number }[] = [{ g: defaultGrid(W, H, rows), penalty: 0.25 }];
@@ -2122,17 +2140,24 @@ export function summarizeRecognition(
   let none = 0;
   let empty = 0;
   for (let i = 0; i < size; i++) {
-    if (edited[i]) {
-      ok++;
-      continue;
-    }
     const r = recs[i];
-    if (!r || r.status === 'none' || !r.bee) {
+    // Classify by recognition status: an auto-applied edited cell for a 'check'
+    // rec is still unresolved and must be counted as check, not confident ok.
+    if (r?.status === 'empty') {
       none++;
       // Empty counts as none for backwards compatibility; reported separately too.
-      if (r?.status === 'empty') empty++;
-    } else if (r.status === 'ok') ok++;
-    else check++;
+      empty++;
+    } else if (r?.status === 'none' || (r && !r.bee)) {
+      none++;
+    } else if (r?.status === 'ok') {
+      ok++;
+    } else if (r) {
+      check++;
+    } else if (edited[i]) {
+      ok++;
+    } else {
+      none++;
+    }
   }
   return { ok, check, none, empty };
 }

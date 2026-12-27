@@ -108,7 +108,15 @@ async function buildTemplates(): Promise<void> {
 }
 
 export function ensureRecognizerLoaded(): Promise<void> {
-  if (!loadPromise) loadPromise = buildTemplates();
+  if (!loadPromise) {
+    loadPromise = buildTemplates().catch((err) => {
+      // A rejected load must not be cached forever: clear state so the next
+      // call retries template decoding instead of permanently bricking recognition.
+      gameTemplates = [];
+      loadPromise = null;
+      throw err;
+    });
+  }
   return loadPromise;
 }
 
