@@ -7,6 +7,8 @@ import {
   COLOR_OK,
   EM_MAX_DELTA,
   EM_OK_SCORE,
+  MASKED_FLIP_MARGIN,
+  tieVisualClusters,
   OK_MARGIN,
   OK_SCORE,
   EMPTY_COLOR_DEV_MAX,
@@ -1059,5 +1061,184 @@ describe('mutation digit classifier', () => {
     expect(hCyan?.group).toBe('Movespeed');
     expect(hCyan?.confidence).toBeGreaterThanOrEqual(0.75);
     expect(mutationProbFromFeatures({ ...fWhite, brightCount: 2 })).toBe(0);
+  });
+});
+describe('F02 hive-wide containment (QR-01 / QR-03)', () => {
+  test('QR-01: EM prior never boosts a bee above its patch score and pairwise swing <= EM_MAX_DELTA', () => {
+    const ch = 64;
+    const rows = 10;
+    const size = rows * 5;
+    const { img, grid } = hiveImage(rows, ch);
+    const dominant = patches.find((x) => x.bee === 'Vector' && x.src < 1000)!;
+    const rare = patches.find((x) => x.bee === 'Hasty' && x.src < 1000)!;
+    const other = patches.find((x) => x.bee === 'Honey' && x.src < 1000)!;
+    const rareIdx = 17;
+    for (let i = 0; i < size; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      if (i === rareIdx) {
+        // Rare bee Hasty wins with a clear margin but score < OK_SCORE,
+        // so the cell is not frozen and EM applies its prior to it.
+        pastePatch(img, rare.rgba, x, y, ch, [0, 14]);
+      } else if (i === 23) {
+        pastePatch(img, other.rgba, x, y, ch, [0, 20]);
+        pastePatch(img, dominant.rgba, x, y, ch, [20, 32]);
+      } else {
+        // Non-frozen ambiguous cells keep the soft posterior dominated by Vector.
+        pastePatch(img, dominant.rgba, x, y, ch, [0, 20]);
+        pastePatch(img, other.rgba, x, y, ch, [20, 32]);
+      }
+    }
+    const { x, y } = cellCenter(rareIdx, rows, grid);
+    const patch = recognizePatchCore(img, x, y, ch, templates);
+    expect(patch.bee).toBe('Hasty');
+    expect(patch.status).toBe('check');
+    expect((patch.top[0]?.score ?? 0) - (patch.top[1]?.score ?? 0)).toBeGreaterThan(0.10);
+    const recs = recognizeCellsCore(img, grid, size, templates);
+    const adj = recs[rareIdx].scores!;
+    let minSwing = Infinity;
+    let maxSwing = -Infinity;
+    for (let b = 0; b < BEE_IDS.length; b++) {
+      const swing = adj[b] - patch.scores![b];
+      if (swing < minSwing) minSwing = swing;
+      if (swing > maxSwing) maxSwing = swing;
+    }
+    // Old one-sided clamp allowed +0.208 for Vector (pairwise swing 0.268).
+    expect(maxSwing).toBeLessThanOrEqual(1e-6);
+    expect(maxSwing - minSwing).toBeLessThanOrEqual(EM_MAX_DELTA + 1e-6);
+  });
+
+  test('QR-03a: maskedNcc masks the intended worst fraction on quantized/tied residuals', () => {
+    const clean = patches.find((p) => p.bee === 'Vector' && p.src < 1000)!.rgba;
+    const quantized = new Uint8ClampedArray(clean);
+    // A small 6x10 occlusion block (60/1024 = 5.9%) with all other pixels
+    // exactly equal: strict > thr masks only 60 pixels (near the 0.05 floor)
+    // instead of the intended ~30% worst-residual fraction.
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 10; x++) {
+        const o = (y * 32 + x) * 4;
+        quantized[o] = 255; quantized[o + 1] = 0; quantized[o + 2] = 0;
+      }
+    }
+    const m = maskedNcc(quantized, clean)!;
+    expect(m).not.toBeNull();
+    expect(m.maskedFrac).toBeGreaterThanOrEqual(0.28);
+    expect(m.maskedFrac).toBeLessThanOrEqual(0.32);
+    expect(m.score).toBeGreaterThan(0.8);
+  });
+
+  test('QR-03b: masked rescoring rejects low-margin flips but keeps decisive flips', () => {
+    const ch = 64;
+    const rows = 5;
+    const size = rows * 5;
+    const vector = patches.find((p) => p.bee === 'Vector' && p.src < 1000)!;
+    const honey = patches.find((p) => p.bee === 'Honey' && p.src < 1000)!;
+    const build = (
+      first: typeof vector,
+      second: typeof vector,
+      split: number,
+      alpha: number,
+    ): { img: ReturnType<typeof hiveImage>['img']; grid: ReturnType<typeof hiveImage>['grid'] } => {
+      const { img, grid } = hiveImage(rows, ch);
+      for (let i = 0; i < size; i++) {
+        const { x, y } = cellCenter(i, rows, grid);
+        pastePatch(img, first.rgba, x, y, ch, [0, split], alpha);
+        pastePatch(img, second.rgba, x, y, ch, [split, 32], alpha);
+      }
+      return { img, grid };
+    };
+    // Vector top + Honey bottom at alpha 0.5 produced masked flips with
+    // post-blend margins < 0.02 on the old unconditional acceptance path.
+    const weak = build(vector, honey, 16, 0.5);
+    const weakTrace: import('./recognizeCore').CellStageTrace[] = [];
+    recognizeCellsCore(weak.img, weak.grid, size, templates, weakTrace);
+    // Old unconditional acceptance flipped Commander -> Vector here with a
+    // post-blend margin < 0.02; the margin gate rejects all such flips.
+    expect(MASKED_FLIP_MARGIN).toBe(OK_MARGIN);
+    for (const t of weakTrace) expect(t.masked).toBe(t.patch);
+
+    // Honey top + Vector bottom at alpha 0.5 produces decisive (>0.04) flips.
+    const strong = build(honey, vector, 20, 0.5);
+    const strongTrace: import('./recognizeCore').CellStageTrace[] = [];
+    recognizeCellsCore(strong.img, strong.grid, size, templates, strongTrace);
+    expect(strongTrace.some((t) => t.patch !== t.masked)).toBe(true);
+  });
+});
+
+describe('F02 cluster-tie consistency (QR-02)', () => {
+  const assertCarriedFields = (r: import('./recognizeCore').CellRecognition): void => {
+    if (r.bee === null) {
+      expect(r.colorSim).toBeUndefined();
+      expect(r.status === 'none' || r.status === 'empty').toBe(true);
+      return;
+    }
+    const bi = BEE_IDS.indexOf(r.bee);
+    expect(bi).toBeGreaterThanOrEqual(0);
+    expect(r.top[0]?.bee).toBe(r.bee);
+    expect(r.top[0]?.score).toBe(r.score);
+    expect(r.scores?.[bi]).toBe(r.score);
+    expect(r.colorSim).toBe(r.top[0]?.colorSim);
+  };
+
+  test('tie updates score/scores/colorSim/top consistently and blocks transitive chaining', () => {
+    const len = 32 * 32 * 4;
+    const v0 = new Float32Array(len);
+    v0[0] = 1;
+    const v1 = new Float32Array(len);
+    v1[0] = 0.95; v1[1] = Math.sqrt(1 - 0.95 * 0.95);
+    const v2 = new Float32Array(len);
+    v2[0] = 0.95 * 0.95; v2[1] = 0.95 * Math.sqrt(1 - 0.95 * 0.95);
+    v2[2] = Math.sqrt(1 - 0.95 * 0.95);
+    // dot(v0,v1)=0.95, dot(v1,v2)=0.95, dot(v0,v2)=0.9025 < CLUSTER_COS_MIN
+    const vi = BEE_IDS.indexOf('Vector');
+    const hi = BEE_IDS.indexOf('Honey');
+    const pi = BEE_IDS.indexOf('Precise');
+    const mk = (bee: string | null, status: 'ok' | 'check'): import('./recognizeCore').CellRecognition => {
+      const scores = new Float64Array(BEE_IDS.length).fill(0.1);
+      scores[vi] = bee === 'Vector' ? 0.9 : 0.7;
+      scores[hi] = 0.75;
+      scores[pi] = 0.6;
+      return {
+        bee,
+        score: bee === 'Vector' ? 0.9 : 0.75,
+        status,
+        top: bee === 'Vector'
+          ? [{ bee: 'Vector', score: 0.9, source: 'game', colorSim: 0.8 }]
+          : [
+              { bee: 'Honey', score: 0.75, source: 'game', colorSim: 0.5 },
+              { bee: 'Vector', score: 0.7, source: 'game', colorSim: 0.4 },
+              { bee: 'Precise', score: 0.6, source: 'game', colorSim: 0.3 },
+            ],
+        colorSim: bee === 'Vector' ? 0.8 : 0.5,
+        scores,
+      };
+    };
+    const recs = [
+      mk('Vector', 'ok'),
+      mk('Honey', 'check'),
+      mk('Honey', 'check'),
+    ];
+    tieVisualClusters(recs, [v0, v1, v2], [true, false, false]);
+    expect(recs[1].bee).toBe('Vector');
+    expect(recs[1].score).toBe(0.7);
+    expect(recs[1].colorSim).toBe(0.4);
+    expect(recs[1].status).toBe('check');
+    // Cell 2 is only transitively similar via cell 1: no tie.
+    expect(recs[2].bee).toBe('Honey');
+    for (const r of recs) assertCarriedFields(r);
+  });
+
+  test('final carried fields always correspond to final bee across a synthetic hive', () => {
+    const ch = 64;
+    const rows = 5;
+    const size = rows * 5;
+    const { img, grid } = hiveImage(rows, ch);
+    const vector = patches.find((p) => p.bee === 'Vector' && p.src < 1000)!;
+    const honey = patches.find((p) => p.bee === 'Honey' && p.src < 1000)!;
+    for (let i = 0; i < size; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      pastePatch(img, (i % 3 === 0 ? honey : vector).rgba, x, y, ch, i % 5 === 4 ? [0, 14] : undefined);
+    }
+    const recs = recognizeCellsCore(img, grid, size, templates);
+    for (const r of recs) assertCarriedFields(r);
   });
 });

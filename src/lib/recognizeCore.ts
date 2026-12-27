@@ -514,6 +514,13 @@ const MASKED_FULL_W = 0.7;
 const MASKED_MARGIN_MAX = 0.10;
 const MASKED_WORST_FRAC = 0.3;
 const MASKED_MAX_FRAC = 0.45;
+/** Minimum post-blend margin for a masked winner to replace the patch winner.
+ *  Masked NCC drops W_COLOR=0.14 and mean-centres RGB per channel rather than
+ *  with a single scalar mean (qa01 C3), so small gains are blend-scale noise
+ *  rather than evidence. Requiring OK_MARGIN (0.035 ≈ 0.25·W_COLOR) gives the
+ *  masked winner the same decisiveness as a confident patch-only call, while
+ *  containing the ~425 near-zero-net stage flips of qa25 R3 / qa26 §1.5. */
+export const MASKED_FLIP_MARGIN = OK_MARGIN;
 
 function histIntersection(a: Float32Array, b: Float32Array): number {
   let hue = 0;
@@ -792,16 +799,17 @@ export function maskedNcc(
       Math.abs(patchRgba[o + 1] - tplRgba[o + 1]) +
       Math.abs(patchRgba[o + 2] - tplRgba[o + 2]);
   }
-  const sorted = Float64Array.from(res).sort();
-  const thr = sorted[Math.floor(NPIX * (1 - MASKED_WORST_FRAC))];
+  // Select the worst MASKED_WORST_FRAC residuals by rank (ties broken by
+  // index) instead of a strict threshold: on flat/quantized patches many
+  // residuals equal the cutoff, so a threshold masks only a handful of pixels
+  // yet still blends at full weight (qa01 C3). Packing res[i]*NPIX+i keeps a
+  // single typed-array sort and an exact index recovery.
+  const ranked = new Float64Array(NPIX);
+  for (let i = 0; i < NPIX; i++) ranked[i] = res[i] * NPIX + i;
+  ranked.sort();
   const mask = new Uint8Array(NPIX);
-  let masked = 0;
-  for (let i = 0; i < NPIX; i++) {
-    if (res[i] > thr) {
-      mask[i] = 1;
-      masked++;
-    }
-  }
+  const masked = Math.round(NPIX * MASKED_WORST_FRAC);
+  for (let k = NPIX - masked; k < NPIX; k++) mask[ranked[k] % NPIX] = 1;
   const maskedFrac = masked / NPIX;
   if (maskedFrac < 0.05 || maskedFrac > MASKED_MAX_FRAC) return null;
 
@@ -899,6 +907,8 @@ function maskedRescoreTop3(
   ch: number,
   templates: GameTemplate[],
 ): void {
+  const orig = Float64Array.from(scores);
+  const cand = Float64Array.from(scores);
   for (const s of rec.top.slice(0, 3)) {
     const bi = BEE_INDEX.get(s.bee);
     if (bi === undefined) continue;
@@ -906,13 +916,23 @@ function maskedRescoreTop3(
     if (!shift) continue;
     const m = maskedNcc(shift.patchRgba, shift.tplRgba);
     if (!m) continue;
-    scores[bi] = MASKED_FULL_W * scores[bi] + (1 - MASKED_FULL_W) * m.score;
-    s.score = scores[bi];
+    // Clamp NCC to [0,1]: negative RGB NCC must not lower a score arbitrarily
+    // (qa01 C3).
+    cand[bi] = MASKED_FULL_W * orig[bi] + (1 - MASKED_FULL_W) * Math.max(0, Math.min(1, m.score));
   }
-  if (rec.bee) {
-    const bi = BEE_INDEX.get(rec.bee);
-    if (bi !== undefined) rec.score = scores[bi];
+  const patchBi = rec.bee ? BEE_INDEX.get(rec.bee) : undefined;
+  let winner = -1;
+  for (let b = 0; b < BEE_IDS.length; b++) if (winner < 0 || cand[b] > cand[winner]) winner = b;
+  // Contain churn: only adopt a masked winner that beats the patch winner by
+  // MASKED_FLIP_MARGIN; otherwise keep the patch scores untouched.
+  if (patchBi !== undefined && winner >= 0 && winner !== patchBi &&
+      cand[winner] - cand[patchBi] < MASKED_FLIP_MARGIN) return;
+  scores.set(cand);
+  for (const s of rec.top.slice(0, 3)) {
+    const bi = BEE_INDEX.get(s.bee);
+    if (bi !== undefined) s.score = cand[bi];
   }
+  if (patchBi !== undefined) rec.score = cand[patchBi];
 }
 
 export function colorCheckBucket(beeSim: number, boxSim: number): ColorBucket {
@@ -1396,6 +1416,79 @@ export function perspectiveWarnCore(img: RgbaImage, grid: GridParams, rows: numb
   return { flagged: rowChGradient > 0.3 || residual > 0.45, residual, rowChGradient };
 }
 
+/**
+ * Conservative visual cluster tying (union-find with union-by-rank).
+ * A 'check' cell adopts a frozen anchor's bee only when its descriptor is
+ * directly similar to that anchor (prevents transitive A~B, B~C, A≁C chains)
+ * and the anchor bee is already in its top-3. Every carried field (score,
+ * scores, colorSim, top) is updated to match the final bee (qa01 C2; qa25 R10).
+ */
+export function tieVisualClusters(
+  recs: CellRecognition[],
+  vectors: (Float32Array | null)[],
+  frozen: boolean[],
+): void {
+  const size = recs.length;
+  const parent = Array.from({ length: size }, (_, i) => i);
+  const rank = new Uint8Array(size);
+  const find = (a: number): number => {
+    while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; }
+    return a;
+  };
+  const union = (a: number, b: number): void => {
+    const ra = find(a), rb = find(b);
+    if (ra === rb) return;
+    if (rank[ra] < rank[rb]) parent[ra] = rb;
+    else if (rank[ra] > rank[rb]) parent[rb] = ra;
+    else { parent[rb] = ra; rank[ra]++; }
+  };
+  for (let i = 0; i < size; i++) {
+    const vi = vectors[i];
+    if (!vi) continue;
+    for (let j = i + 1; j < size; j++) {
+      const vj = vectors[j];
+      if (!vj) continue;
+      if (dot(vi, vj, vi.length) > CLUSTER_COS_MIN) union(i, j);
+    }
+  }
+  const clusters = new Map<number, number[]>();
+  for (let i = 0; i < size; i++) {
+    if (!vectors[i]) continue;
+    const root = find(i);
+    const list = clusters.get(root);
+    if (list) list.push(i); else clusters.set(root, [i]);
+  }
+  for (const list of clusters.values()) {
+    const anchors = list.filter((i) => frozen[i] && recs[i].status === 'ok' && recs[i].bee);
+    if (!anchors.length) continue;
+    const tally = new Map<string, number>();
+    for (const i of anchors) tally.set(recs[i].bee!, (tally.get(recs[i].bee!) ?? 0) + 1);
+    let anchorBee = recs[anchors[0]].bee!;
+    let bestCount = 0;
+    for (const [bee, n] of tally) {
+      if (n > bestCount) { bestCount = n; anchorBee = bee; }
+    }
+    const rep = anchors.find((i) => recs[i].bee === anchorBee)!;
+    const vRep = vectors[rep];
+    const anchorBi = BEE_INDEX.get(anchorBee);
+    for (const i of list) {
+      const r = recs[i];
+      if (r.status !== 'check' || r.bee === anchorBee) continue;
+      if (!vRep || !vectors[i] || dot(vectors[i], vRep, vRep.length) <= CLUSTER_COS_MIN) continue;
+      const entry = r.top.slice(0, 3).find((s) => s.bee === anchorBee);
+      if (!entry || anchorBi === undefined) continue;
+      const tiedScore = r.scores?.[anchorBi] ?? entry.score;
+      r.bee = anchorBee; // status stays 'check'
+      r.score = tiedScore;
+      r.colorSim = entry.colorSim;
+      r.top = [
+        { bee: anchorBee, score: tiedScore, source: entry.source, colorSim: entry.colorSim },
+        ...r.top.filter((s) => s.bee !== anchorBee),
+      ];
+    }
+  }
+}
+
 export function recognizeCellsCore(
   img: RgbaImage,
   grid: GridParams,
@@ -1461,18 +1554,15 @@ export function recognizeCellsCore(
         adjusted[i] = frozen[i] ? Float64Array.from(scores[i]) : adj;
         continue;
       }
-      // Clamp the log-pi ratio relative to the cell's patch winner so no
-      // pairwise prior swing exceeds EM_MAX_DELTA (~1.7x OK_MARGIN): the prior
-      // may challenge the visual winner, never boost it above its patch score.
-      const topBeeIdx = BEE_INDEX.get(patchBee[i] ?? '') ?? -1;
-      let center = topBeeIdx >= 0 ? Math.log(pi[topBeeIdx]) : -Infinity;
-      if (!Number.isFinite(center)) {
-        center = -Infinity;
-        for (let b = 0; b < nb; b++) if (pi[b] > 0 && Math.log(pi[b]) > center) center = Math.log(pi[b]);
-      }
+      // Clamp the log-pi ratio relative to the hive's most frequent bee
+      // (maxLogPi) to [-EM_MAX_DELTA, 0]: no bee may gain over another by more
+      // than EM_MAX_DELTA from the prior alone, and no bee is boosted above its
+      // patch/masked score (qa01 C1; contract at EM_MAX_DELTA / :1306).
+      let center = -Infinity;
+      for (let b = 0; b < nb; b++) if (pi[b] > 0) center = Math.max(center, Math.log(pi[b]));
       let max = -Infinity;
       for (let b = 0; b < nb; b++) {
-        const swing = Math.max(-EM_MAX_DELTA, LAMBDA_EM * (Math.log(pi[b]) - center));
+        const swing = Math.min(0, Math.max(-EM_MAX_DELTA, LAMBDA_EM * (Math.log(pi[b]) - center)));
         adj[b] = scores[i][b] + swing;
         if (adj[b] > max) max = adj[b];
       }
@@ -1521,46 +1611,7 @@ export function recognizeCellsCore(
   }
 
   // --- Visual cluster tying (union-find) ----------------------------------
-  const parent = Array.from({ length: size }, (_, i) => i);
-  const find = (a: number): number => {
-    while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; }
-    return a;
-  };
-  const union = (a: number, b: number): void => { parent[find(a)] = find(b); };
-  for (let i = 0; i < size; i++) {
-    const vi = vectors[i];
-    if (!vi) continue;
-    for (let j = i + 1; j < size; j++) {
-      const vj = vectors[j];
-      if (!vj) continue;
-      if (dot(vi, vj, vi.length) > CLUSTER_COS_MIN) union(i, j);
-    }
-  }
-  const clusters = new Map<number, number[]>();
-  for (let i = 0; i < size; i++) {
-    if (!vectors[i]) continue;
-    const root = find(i);
-    const list = clusters.get(root);
-    if (list) list.push(i); else clusters.set(root, [i]);
-  }
-  for (const list of clusters.values()) {
-    const anchors = list.filter((i) => frozen[i] && recs[i].status === 'ok' && recs[i].bee);
-    if (!anchors.length) continue;
-    const tally = new Map<string, number>();
-    for (const i of anchors) tally.set(recs[i].bee!, (tally.get(recs[i].bee!) ?? 0) + 1);
-    let anchorBee = recs[anchors[0]].bee!;
-    let bestCount = 0;
-    for (const [bee, n] of tally) {
-      if (n > bestCount) { bestCount = n; anchorBee = bee; }
-    }
-    for (const i of list) {
-      const r = recs[i];
-      if (r.status !== 'check' || r.bee === anchorBee) continue;
-      if (r.top.slice(0, 3).some((s) => s.bee === anchorBee)) {
-        r.bee = anchorBee; // keep score; status stays 'check'
-      }
-    }
-  }
+  tieVisualClusters(recs, vectors, frozen);
 
   // --- Gifted ring + mutation digit classifiers --------------------------
   const goldFracs = new Array<number>(size);
