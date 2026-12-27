@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { planBtnGhost as btnGhost, planBtnGhostSm as btnGhostSm, planBtnPrimary as btnPrimary, planBtnPrimarySm as btnPrimarySm } from "../lib/uiStyle";
+  import { planBtnGhost as btnGhost, planBtnGhostSm as btnGhostSm, planBtnPrimary as btnPrimary, } from "../lib/uiStyle";
   import BeeTile from "./BeeTile.svelte";
   import type { ActiveCombo } from "../lib/combos";
   import { findActiveCombos } from "../lib/combos";
@@ -9,6 +9,8 @@
   import type { Cell } from "../lib/hive";
   import { countBees, parseKey } from "../lib/hive";
   import HiveBoard from "./HiveBoard.svelte";
+  import PlanControls from "./PlanControls.svelte";
+  import PlanStepRow from "./PlanStepRow.svelte";
   import { beeName, plural, PLURAL_FORMS } from "../lib/i18n/index";
   import { i18n, t } from "../lib/i18n.svelte";
   import { pushToast } from "../lib/toasts.svelte";
@@ -16,7 +18,6 @@
     buildStepViews,
     formatDiffCount,
     formatPlanText,
-    formatStepValueText,
     tokenBadges,
     planResetToken,
   } from "../lib/planView";
@@ -231,28 +232,7 @@
       </h2>
     </div>
     {#if !bothEmpty}
-      <button
-        type="button"
-        class={btnGhostSm}
-        onclick={copyPlan}
-        title={t("plan.copyAsText")}
-      >
-        <svg
-          class="size-3.5"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="9" y="9" width="12" height="12" rx="2" /><path
-            d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-          />
-        </svg>
-        {t("action.copy")}
-      </button>
+      <PlanControls part="copy" onCopy={copyPlan} />
     {/if}
   </div>
 
@@ -363,23 +343,7 @@
         </div>
         {#if !(stepsCount === 0 && plan.abortReason === "exact")}
           <div class="mt-1.5 flex flex-wrap gap-1.5">
-            <span
-              class="chip !cursor-default {plan.abortReason === 'exact'
-                ? 'border-gold bg-gold text-gold-ink'
-                : 'border-hazard/60 text-hazard-soft'}"
-            >
-              {plan.abortReason === "exact"
-                ? t("plan.exactBadge")
-                : t("plan.validPlanBadge")}
-            </span>
-            {#if plan.abortReason !== "exact"}
-              <span
-                class="chip border-line-2 text-muted !cursor-default font-mono"
-                title={t("plan.solverStopReason", { reason: plan.abortReason })}
-              >
-                {plan.abortReason}
-              </span>
-            {/if}
+            <PlanControls part="badge" abortReason={plan.abortReason} />
           </div>
         {/if}
       </div>
@@ -453,132 +417,36 @@
             />
           </div>
         {/if}
-        <div class="flex flex-col gap-[7px]">
-          <div class="text-muted text-center text-[12.5px] tabular-nums">
-            {t("plan.afterStepLead")}<b class="text-gold-soft">{safeStep}</b>{t(
-              "plan.afterStepBetween",
-            )}<b class="text-gold-soft">{stepsCount}</b>
-            {#if playerCombos.length > 0}
-              <span class="text-green-soft font-bold">
-                · {t("plan.combosCount", { count: playerCombos.length })}</span
-              >
-            {/if}
-          </div>
-          <input
-            class="accent-gold w-full cursor-pointer"
-            type="range"
-            min={0}
-            max={stepsCount}
-            value={safeStep}
-            step={1}
-            oninput={(e) => {
-              playing = false;
-              step = Number(e.currentTarget.value);
-            }}
-            aria-label={t("plan.stepAria")}
-            aria-valuetext={formatStepValueText(safeStep, stepViews, i18n.lang)}
-          />
-          <div class="flex flex-wrap justify-center gap-1.5">
-            <button
-              type="button"
-              class={btnGhostSm + " h-11"}
-              onclick={() => {
-                playing = false;
-                step = 0;
-              }}
-              disabled={safeStep === 0}
-              aria-label={t("plan.start")}
-            >
-              <svg
-                class="size-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M6 5v14M19 5l-9 7 9 7V5Z" />
-              </svg>
-              {t("plan.start")}
-            </button>
-            <button
-              type="button"
-              class={btnGhostSm + " h-11"}
-              onclick={() => {
-                playing = false;
-                step = Math.max(0, step - 1);
-              }}
-              disabled={safeStep === 0}
-              aria-label={t("plan.prev")}
-            >
-              <svg
-                class="size-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-              {t("plan.prev")}
-            </button>
-            <button
-              type="button"
-              class={btnPrimarySm + " h-11"}
-              onclick={() => {
-                if (step >= stepsCount) step = 0;
-                playing = !playing;
-              }}
-              disabled={reducedMotion}
-              title={reducedMotion ? t("plan.autoplayDisabled") : undefined}
-            >
-              {#if playing}
-                <svg
-                  class="size-3.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M8 5v14M16 5v14" />
-                </svg>
-                {t("plan.pause")}
-              {:else}
-                <svg
-                  class="size-3.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 4l14 8-14 8V4Z" />
-                </svg>
-                {step >= stepsCount ? t("plan.replay") : t("plan.play")}
-              {/if}
-            </button>
-            <button
-              type="button"
-              class={btnGhostSm + " h-11"}
-              onclick={() => {
-                playing = false;
-                step = Math.min(stepsCount, step + 1);
-              }}
-              disabled={safeStep >= stepsCount}
-              aria-label={t("plan.nextStepAria")}
-            >
-              {t("plan.stepArrow")}
-            </button>
-          </div>
-        </div>
+        <PlanControls
+          part="transport"
+          {safeStep}
+          {step}
+          {stepsCount}
+          {playing}
+          {reducedMotion}
+          playerCombosCount={playerCombos.length}
+          {stepViews}
+          onScrub={(v) => {
+            playing = false;
+            step = v;
+          }}
+          onStart={() => {
+            playing = false;
+            step = 0;
+          }}
+          onPrev={() => {
+            playing = false;
+            step = Math.max(0, step - 1);
+          }}
+          onTogglePlay={() => {
+            if (step >= stepsCount) step = 0;
+            playing = !playing;
+          }}
+          onNext={() => {
+            playing = false;
+            step = Math.min(stepsCount, step + 1);
+          }}
+        />
       </div>
 
       <div
@@ -596,143 +464,24 @@
         bind:this={listEl}
       >
         {#each stepViews as view (view.index)}
-          {const active = $derived(safeStep === view.number)}
-          {const done = $derived(safeStep > view.number)}
-          {const hovered = $derived(hoverIdx === view.index)}
-          <button
-            type="button"
-            data-step-index={view.index}
-            class="text-text hover:bg-panel-3 data-[active=true]:border-gold data-[active=true]:bg-gold/10 data-[hoverhint=true]:border-gold/60 flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left transition-colors duration-[120ms] data-[done=true]:opacity-75 [@media(pointer:coarse)]:min-h-11"
-            data-active={active}
-            data-done={done}
-            data-hoverhint={hovered}
-            aria-current={active ? "step" : undefined}
-            aria-label={view.ariaLabel}
-            onclick={() => {
+          <PlanStepRow
+            {view}
+            active={safeStep === view.number}
+            done={safeStep > view.number}
+            hovered={hoverIdx === view.index}
+            onSelect={(n) => {
               playing = false;
-              step = view.number;
+              step = n;
             }}
-            onmouseenter={() => (hoverStep = view.index)}
-            onmouseleave={() => {
-              if (hoverStep === view.index) hoverStep = null;
+            onHoverStart={(idx) => (hoverStep = idx)}
+            onHoverEnd={(idx) => {
+              if (hoverStep === idx) hoverStep = null;
             }}
-            onfocus={() => (focusStep = view.index)}
-            onblur={() => {
-              if (focusStep === view.index) focusStep = null;
+            onFocusStart={(idx) => (focusStep = idx)}
+            onFocusEnd={(idx) => {
+              if (focusStep === idx) focusStep = null;
             }}
-            title={view.title}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              class="size-[24px] flex-none overflow-visible"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                cx="12"
-                cy="12"
-                r="9"
-                stroke="var(--color-line-2)"
-                stroke-width="2"
-                fill="var(--color-panel-2)"
-              />
-              <path
-                d="M7 12.5l3.2 3.2L17 8.5"
-                stroke="var(--color-gold)"
-                stroke-width="3"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                class="transition-[stroke-dashoffset] duration-[120ms] [stroke-dasharray:24] {done
-                  ? '[stroke-dashoffset:0]'
-                  : '[stroke-dashoffset:24]'}"
-              />
-            </svg>
-            <span
-              class="grid size-[25px] flex-none place-items-center rounded-lg border text-xs font-extrabold tabular-nums {active ||
-              hovered
-                ? 'border-gold-deep bg-gold text-gold-ink'
-                : 'border-line-2 bg-panel-2 text-muted font-mono'}"
-            >
-              {view.number}
-            </span>
-            <span class="flex min-w-0 flex-1 items-center gap-[5px]">
-              <span
-                class="border-line-2 bg-panel-2 text-text flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-md border px-1 py-0.5 pl-1 transition-colors duration-[120ms] {hovered
-                  ? 'border-gold'
-                  : ''}"
-              >
-                <span
-                  class="bg-gold text-gold-ink grid size-[19px] flex-none place-items-center rounded-full font-mono text-[10px] leading-none font-semibold"
-                  aria-hidden="true">A</span
-                >
-                <span
-                  class="border-line-2 bg-bg text-muted flex-none rounded-md border px-[5px] py-px font-mono text-[10.5px] font-semibold whitespace-nowrap tabular-nums"
-                  >{t("plan.slotNumber", { slot: view.a + 1 })}</span
-                >
-                {#if view.infoA}
-                  <BeeTile bee={view.infoA.bee} imgClass="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5" />
-                {/if}
-                <span
-                  class="max-xs:text-[10.5px] min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap md:hidden"
-                  >{view.nameA}</span
-                >
-                {#if view.badgeA.gifted}
-                  <span
-                    class="text-gold-pale flex-none text-[11px] font-bold"
-                    title={t("hive.giftedBee")}>{view.badgeA.gifted}</span
-                  >
-                {/if}
-                {#if view.badgeA.mutation}
-                  <span
-                    class="text-gold-ink flex-none rounded-full px-1 py-px text-[9.5px] leading-none font-bold"
-                    style="background: {view.badgeA.mutationColor}"
-                    title={view.badgeA.mutationTitle}
-                    >{view.badgeA.mutation}</span
-                  >
-                {/if}
-              </span>
-              <span
-                class="text-faint flex-none text-[15px] font-semibold"
-                aria-hidden="true">⇄</span
-              >
-              <span
-                class="border-line-2 bg-panel-2 text-text flex min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-md border px-1 py-0.5 pl-1 transition-colors duration-[120ms] {hovered
-                  ? 'border-gold'
-                  : ''}"
-              >
-                <span
-                  class="bg-text text-bg grid size-[19px] flex-none place-items-center rounded-full font-mono text-[10px] leading-none font-semibold"
-                  aria-hidden="true">B</span
-                >
-                <span
-                  class="border-line-2 bg-bg text-muted flex-none rounded-md border px-[5px] py-px font-mono text-[10.5px] font-semibold whitespace-nowrap tabular-nums"
-                  >{t("plan.slotNumber", { slot: view.b + 1 })}</span
-                >
-                >
-                {#if view.infoB}
-                  <BeeTile bee={view.infoB.bee} imgClass="bee-tile size-[23px] flex-none rounded-md object-contain p-0.5" />
-                {/if}
-                <span
-                  class="max-xs:text-[10.5px] min-w-0 truncate text-[11.5px] font-semibold whitespace-nowrap md:hidden"
-                  >{view.nameB}</span
-                >
-                {#if view.badgeB.gifted}
-                  <span
-                    class="text-gold-pale flex-none text-[11px] font-bold"
-                    title={t("hive.giftedBee")}>{view.badgeB.gifted}</span
-                  >
-                {/if}
-                {#if view.badgeB.mutation}
-                  <span
-                    class="text-gold-ink flex-none rounded-full px-1 py-px text-[9.5px] leading-none font-bold"
-                    style="background: {view.badgeB.mutationColor}"
-                    title={view.badgeB.mutationTitle}
-                    >{view.badgeB.mutation}</span
-                  >
-                {/if}
-              </span>
-            </span>
-          </button>
+          />
         {/each}
       </div>
     {/if}
