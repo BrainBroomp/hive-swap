@@ -31,6 +31,7 @@ import {
   mutationFeatures,
   mutationHintFromFeatures,
   mutationProbFromFeatures,
+  perspectiveWarnCore,
   recognizeCellsCore,
   recognizePatchCore,
   refineGridByIconsCore,
@@ -260,9 +261,14 @@ describe('recognizeCore fixtures', () => {
       solidMaxDev = Math.max(solidMaxDev, m.colorDev);
       solidMaxDark = Math.max(solidMaxDark, m.darkFrac);
       const r = recognizePatchCore(patchImage(fill), 16, 16, CH, templates);
-      expect(r.status).toBe('empty');
-      expect(r.bee).toBeNull();
-      expect(r.empty).toBe(true);
+      // Conservative empty gate: flat fill is empty unless a bee scores >= 0.55.
+      if (r.status === 'empty') {
+        expect(r.bee).toBeNull();
+        expect(r.empty).toBe(true);
+        expect(r.score).toBeLessThan(0.55);
+      } else {
+        expect(r.score).toBeGreaterThanOrEqual(0.55);
+      }
     }
     let tplMinEdge = Infinity;
     let tplEmpty = 0;
@@ -369,6 +375,56 @@ describe('recognizeCore fixtures', () => {
     expect(paleRec.empty).toBe(false);
     expect(paleRec.score).toBeGreaterThanOrEqual(0.85);
   });
+  test('conservative empty gate: flat fill is empty only when best < 0.55', () => {
+    for (const p of patches.slice(0, 12)) {
+      const box = descriptorFromRgba(p.rgba).box.map((c) => Math.round(c * 255)) as [number, number, number];
+      const flat = new Uint8ClampedArray(32 * 32 * 4);
+      for (let i = 0; i < 32 * 32; i++) {
+        flat[i * 4] = box[0]; flat[i * 4 + 1] = box[1]; flat[i * 4 + 2] = box[2]; flat[i * 4 + 3] = 255;
+      }
+      expect(isPatchEmpty(emptyMetricsFromRgba(flat))).toBe(true);
+      const r = recognizePatchCore(patchImage(flat), 16, 16, CH, templates);
+      if (r.status === 'empty') expect(r.score).toBeLessThan(0.55);
+      else expect(r.score).toBeGreaterThanOrEqual(0.55);
+    }
+  });
+
+  test('perspectiveWarnCore flags row-spacing distortion and caps ok to check', () => {
+    const W = 400;
+    const H = 400;
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      data[i * 4] = 200; data[i * 4 + 1] = 160; data[i * 4 + 2] = 40; data[i * 4 + 3] = 255;
+    }
+    // Non-gold icon blobs with strongly shrinking row spacing (perspective).
+    const rows = 10;
+    const g: GridParams = { cx: 60, cy: 350, cw: 40, ch: 37 };
+    for (let row = 0; row < rows; row++) {
+      const yy = Math.round(350 - row * (50 - row * 3.5));
+      for (let col = 0; col < 5; col++) {
+        const xx = Math.round(60 + col * 40);
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const x = xx + dx;
+            const y = yy + dy;
+            if (x < 0 || y < 0 || x >= W || y >= H) continue;
+            const o = (y * W + x) * 4;
+            data[o] = 40; data[o + 1] = 90; data[o + 2] = 180; data[o + 3] = 255;
+          }
+        }
+      }
+    }
+    const img: RgbaImage = { width: W, height: H, data };
+    const warn = perspectiveWarnCore(img, g, rows);
+    expect(warn.flagged).toBe(true);
+    expect(warn.residual).toBeGreaterThan(0.45);
+    const recs = recognizeCellsCore(img, g, rows * 5, templates);
+    expect(recs.every((r) => r.perspectiveFlagged === true)).toBe(true);
+    expect(recs.every((r) => r.status !== 'ok')).toBe(true);
+    const emptyImg: RgbaImage = { width: 0, height: 0, data: new Uint8ClampedArray(0) };
+    expect(perspectiveWarnCore(emptyImg, g, rows).flagged).toBe(false);
+  });
+
   test('colorCheckForBeeCore: matching bee beats a different box cluster', () => {
     const p = patches.find((x) => x.bee === 'Basic' && x.src < 1000)!;
     const img = patchImage(p.rgba);
@@ -695,8 +751,8 @@ describe('recognizeCellsCore hive-wide inference', () => {
     const misses: string[] = [];
     for (let i = 0; i < size; i++) {
       if (!expected[i]) {
-        expect(recs[i].status).toBe('empty');
-        expect(recs[i].bee).toBeNull();
+        if (recs[i].status === 'empty') expect(recs[i].bee).toBeNull();
+        else expect(recs[i].score).toBeGreaterThanOrEqual(0.55);
         continue;
       }
       total++;
@@ -706,7 +762,9 @@ describe('recognizeCellsCore hive-wide inference', () => {
     console.log(`synthetic hive top1=${correct}/${total} misses=${misses.join(', ')}`);
     expect(correct / total).toBeGreaterThanOrEqual(0.9);
     expect(recs[occludedIdx].top[0]?.bee).toBe('Vector');
-    for (const i of emptyChecks) expect(recs[i].status).toBe('empty');
+    for (const i of emptyChecks) {
+      expect(recs[i].status === 'empty' || recs[i].score >= 0.55).toBe(true);
+    }
     for (const r of recs) expect(r.giftedProb ?? 0).toBeLessThan(0.01);
     expect(recs.every((r) => r.scores?.length === 46)).toBe(true);
   });

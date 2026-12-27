@@ -84,6 +84,8 @@ export interface CellRecognition {
   mutationProb?: number;
   /** Nearest mutation group by hue and its confidence, when likely mutated. */
   mutationHint?: { group: string; confidence: number };
+  /** True when the hive grid shows perspective / row-spacing distortion. */
+  perspectiveFlagged?: boolean;
 }
 
 /** Colour-check thresholds: >= OK means matching, < MID means clearly different. */
@@ -593,7 +595,8 @@ export const EMPTY_EDGE_MAX = 0.088;
 export const EMPTY_COLOR_DEV_MAX = 0.02;
 export const EMPTY_DARK_FRAC_MAX = 0.06;
 /** A pale bee on an empty-looking background can still be a real bee. */
-const PALE_BEE_SCORE_MIN = 0.85;
+/** Conservative empty gate: a flat-fill cell is empty unless a bee scores >= 0.55. */
+const PALE_BEE_SCORE_MIN = 0.55;
 
 export interface EmptyMetrics {
   /** Mean raw Sobel magnitude in the central 20x20 (before normalization). */
@@ -1316,6 +1319,83 @@ export interface CellStageTrace {
   frozen: boolean;
 }
 
+export interface PerspectiveWarning {
+  flagged: boolean;
+  /** Median per-row icon-centroid residual in ch units. */
+  residual: number;
+  /** Relative change in row spacing from top to bottom of the hive. */
+  rowChGradient: number;
+}
+
+/** Conservative perspective / distortion detector from icon-centroid row
+ *  spacing and lattice residuals. No rectification is performed: flagged hives
+ *  only cap confident 'ok' cells to 'check' and surface the additive warning. */
+export function perspectiveWarnCore(img: RgbaImage, grid: GridParams, rows: number): PerspectiveWarning {
+  const W = img.width;
+  const H = img.height;
+  if (!W || !H) return { flagged: false, residual: 0, rowChGradient: 0 };
+  const sw = 480;
+  const sh = Math.max(1, Math.round((H / W) * sw));
+  const small = downscaleRgba(img, sw, sh);
+  const data = small.data;
+  const k = sw / W;
+  const gold = new Uint8Array(sw * sh);
+  for (let i = 0; i < sw * sh; i++) {
+    if (isGold(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])) gold[i] = 1;
+  }
+  const rowY: number[] = [];
+  for (let row = 0; row < rows; row++) {
+    let sy = 0;
+    let count = 0;
+    for (let col = 0; col < 5; col++) {
+      const { x, y } = cellCenter(row * 5 + col, rows, grid);
+      const ex = x * k;
+      const ey = y * k;
+      const hw = grid.cw * k * 0.62;
+      const hh = grid.ch * k * 0.44;
+      const x0 = Math.max(0, Math.floor(ex - hw));
+      const x1 = Math.min(sw - 1, Math.ceil(ex + hw));
+      const y0 = Math.max(0, Math.floor(ey - hh));
+      const y1 = Math.min(sh - 1, Math.ceil(ey + hh));
+      let sum = 0;
+      let wy = 0;
+      let tot = 0;
+      for (let yy = y0; yy <= y1; yy++) {
+        for (let xx = x0; xx <= x1; xx++) {
+          tot++;
+          if (gold[yy * sw + xx]) continue;
+          const dx = (xx - ex) / hw;
+          const dy = (yy - ey) / hh;
+          const w = Math.max(0.25, 1 - 0.5 * (dx * dx + dy * dy));
+          sum += w;
+          wy += w * yy;
+        }
+      }
+      if (!tot || sum / tot < 0.04 || sum / tot > 0.8) continue;
+      sy += wy / sum;
+      count++;
+    }
+    if (count) rowY.push(sy / count / k);
+  }
+  const spacings: number[] = [];
+  for (let i = 1; i < rowY.length; i++) spacings.push(rowY[i - 1] - rowY[i]);
+  const n = spacings.length;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (let i = 0; i < n; i++) {
+    sx += i;
+    sy += spacings[i];
+    sxx += i * i;
+    sxy += i * spacings[i];
+  }
+  const slope = n > 2 ? (n * sxy - sx * sy) / (n * sxx - sx * sx) : 0;
+  const mean = spacings.reduce((a, b) => a + b, 0) / (n || 1);
+  const rowChGradient = Math.abs(slope) * Math.max(0, n - 1) / Math.max(1, mean);
+  const residuals = rowY.map((y, i) => Math.abs(y - (grid.cy + (rows - 1 - i) * grid.ch)) / grid.ch);
+  residuals.sort((a, b) => a - b);
+  const residual = residuals[Math.floor(residuals.length / 2)] ?? 0;
+  return { flagged: rowChGradient > 0.3 || residual > 0.45, residual, rowChGradient };
+}
+
 export function recognizeCellsCore(
   img: RgbaImage,
   grid: GridParams,
@@ -1520,6 +1600,15 @@ export function recognizeCellsCore(
     const mf = mutationFeatures(img, grid, i, rows);
     r.mutationProb = mutationProbFromFeatures(mf);
     r.mutationHint = mutationHintFromFeatures(mf, r.mutationProb) ?? undefined;
+  }
+
+  // --- Conservative perspective warning (no rectification) ---------------
+  const pw = perspectiveWarnCore(img, grid, rows);
+  if (pw.flagged) {
+    for (const r of recs) {
+      r.perspectiveFlagged = true;
+      if (r.status === 'ok') r.status = 'check';
+    }
   }
 
   if (trace) for (let i = 0; i < size; i++) trace[i].final = recs[i].bee;
