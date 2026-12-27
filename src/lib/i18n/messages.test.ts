@@ -93,9 +93,10 @@ describe('message catalog', () => {
   });
 
   test('tr() ratchet: no new bypass calls in components or App.svelte', () => {
-    // QA baseline: 429 tr() calls + 12 inline lang branches = 441 bypasses.
-    // Exact count at F16 start: 429 tr() calls. Ceiling pinned at 441 (QA baseline);
-    // F33-F35 migration lanes must only decrease it down to 0.
+    // QA baseline: 441 bypasses; F16 pinned the ceiling at 441.
+    // F33 migrated 174 tr() calls (ImportReview 86, PlanPanel 35, ComboCatalog 53)
+    // plus 9 inline lang branches; exact count after F33: 263.
+    // F34-F35 must only decrease it down to 0.
     const files = [
       ...readdirSync(join(ROOT, 'src/components'))
         .filter((f) => f.endsWith('.svelte'))
@@ -106,7 +107,7 @@ describe('message catalog', () => {
       (sum, f) => sum + (readFileSync(f, 'utf8').match(/\btr\s*\(/g)?.length ?? 0),
       0,
     );
-    expect(count).toBeLessThanOrEqual(441);
+    expect(count).toBeLessThanOrEqual(263);
   });
 });
 

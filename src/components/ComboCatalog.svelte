@@ -31,11 +31,13 @@
   import {
     beeName,
     comboNeedsLabel,
+    formatCount,
     mutationName,
     plural,
     PLURAL_FORMS,
   } from "../lib/i18n/index";
-  import { i18n, t, tr } from "../lib/i18n.svelte";
+  import type { Lang, PluralForms } from "../lib/i18n/index";
+  import { i18n, t } from "../lib/i18n.svelte";
 
   interface Props {
     current: Cell[];
@@ -103,12 +105,29 @@
   let expandedCodes = $state<Set<string>>(new Set());
   let planCache = $state<Map<string, ComboPlan>>(new Map());
 
+  const STEP_FORMS: Record<Lang, PluralForms> = {
+    en: { one: "step", other: "steps" },
+    ru: { one: "шаг", few: "шага", many: "шагов", other: "шагов" },
+  };
+
   const sizeFilters = $derived([
     { value: 0, label: t("catalog.anySize") },
-    { value: 3, label: tr("3 пчелы", "3 bees") },
-    { value: 4, label: tr("4 пчелы", "4 bees") },
-    { value: 5, label: tr("5 пчёл", "5 bees") },
-    { value: 6, label: tr("6 пчёл", "6 bees") },
+    {
+      value: 3,
+      label: formatCount(i18n.lang, 3, PLURAL_FORMS.bees[i18n.lang]),
+    },
+    {
+      value: 4,
+      label: formatCount(i18n.lang, 4, PLURAL_FORMS.bees[i18n.lang]),
+    },
+    {
+      value: 5,
+      label: formatCount(i18n.lang, 5, PLURAL_FORMS.bees[i18n.lang]),
+    },
+    {
+      value: 6,
+      label: formatCount(i18n.lang, 6, PLURAL_FORMS.bees[i18n.lang]),
+    },
   ]);
 
   const filters = $derived<CatalogFilters>({
@@ -175,7 +194,7 @@
         onlyBuildable = false;
         sort = "default";
         highlight = code;
-        announcement = tr("Найдено комбо " + code, "Focused combo " + code);
+        announcement = t("catalog.focusedCombo", { code });
         saveCatalogScrollTop(0);
       } else if (cmd === "preset") {
         query = "";
@@ -271,14 +290,8 @@
       blockedStamp = {
         code: c.code,
         message: !res
-          ? tr(
-              "Фигура не помещается в хайв на " + size + " слотов",
-              "The shape does not fit a " + size + "-slot hive",
-            )
-          : tr(
-              "Не активируется: более крупное активное комбо перекрывает фигуру в цели — пока не переместите его вручную, она не загорится.",
-              "Won't activate: a larger active combo overlaps the shape in the target hive — it will not light up until you move it by hand.",
-            ),
+          ? t("catalog.doesNotFitLong", { size })
+          : t("catalog.blockedOverlap"),
       };
       return;
     }
@@ -287,10 +300,8 @@
   }
 
   function treatLabel(treat: string | null): string {
-    if (treat === GIFT_TREAT)
-      return tr("Звёздное угощение (Star Treat)", "Star Treat");
-    if (treat === MUTATION_TREAT)
-      return tr("Bitterberries (до мутации)", "Bitterberries (Until Mutation)");
+    if (treat === GIFT_TREAT) return t("catalog.treatStar");
+    if (treat === MUTATION_TREAT) return t("catalog.treatBitterberries");
     return treat ?? "";
   }
 </script>
@@ -300,27 +311,15 @@
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0 flex-1">
       <div class="eyebrow">
-        {tr(
-          "Справочник · обновление 25.12.2026",
-          "Catalog · December 25, 2026 update",
-        )}
+        {t("catalog.eyebrowUpdate")}
       </div>
       <h2 class="text-text text-[26px] leading-tight font-semibold">
         Hive Combo · {t("catalog.shapes204")}
       </h2>
       <p class="text-muted mt-2 max-w-[800px] text-sm leading-[1.55]">
-        {#if i18n.lang === "ru"}
-          Сложите пчёл в нужную фигуру в любом месте хайва — комбо включится.
-          Форму <b class="text-gold-soft">нельзя поворачивать или отражать</b>,
-          только сдвигать. Пчёлка может участвовать только в одном активном
-          комбо. «+ В цель» собирает фигуру в целевом хайве.
-        {:else}
-          Arrange bees into a shape anywhere in the hive and the combo
-          activates. Shapes <b class="text-gold-soft"
-            >cannot be rotated or mirrored</b
-          >, only moved. A bee can take part in one active combo at a time. “+
-          To target” stamps a shape into the target hive.
-        {/if}
+        {t("catalog.howItWorksLead")}<b class="text-gold-soft"
+          >{t("catalog.howItWorksEmphasis")}</b
+        >{t("catalog.howItWorksTail")}
       </p>
     </div>
     <div class="flex flex-wrap items-stretch gap-2">
@@ -331,15 +330,19 @@
           >{COMBOS.length}</b
         >
         <span class="text-muted max-w-32 text-center text-[11px] leading-[1.25]"
-          >{tr("комбо", "combos")}</span
+          >{plural(
+            i18n.lang,
+            COMBOS.length,
+            PLURAL_FORMS.combos[i18n.lang],
+          )}</span
         >
       </div>
       <div
         class="border-gold-deep/70 bg-panel-2 flex min-w-[86px] rotate-1 flex-col items-center justify-center rounded-[8px] border-2 px-[13px] py-2 shadow-[2px_3px_0_rgba(0,0,0,0.35)]"
-        title={tr(
-          `Готово из ваших пчёл: ${availability.readyCount}; ещё ${availability.upgradeableCount} с угощениями (подарок/мутация на существующих пчёлах)`,
-          `Ready from your bees: ${availability.readyCount}; +${availability.upgradeableCount} with treats (gift/mutation on existing bees)`,
-        )}
+        title={t("catalog.readyFromYourBeesTitle", {
+          ready: availability.readyCount,
+          upgradeable: availability.upgradeableCount,
+        })}
       >
         <b class="text-gold font-mono text-[20px] font-semibold tabular-nums"
           >{availability.readyCount}</b
@@ -348,10 +351,9 @@
           >{t("catalog.buildableFromYourBees")}</span
         >
         <span class="text-muted text-center text-[10px] leading-[1.2]"
-          >{tr(
-            "+" + availability.upgradeableCount + " с угощениями",
-            "+" + availability.upgradeableCount + " with treats",
-          )}</span
+          >{t("catalog.plusWithTreats", {
+            count: availability.upgradeableCount,
+          })}</span
         >
       </div>
       <div
@@ -361,11 +363,11 @@
           >{activeTargetCodes.size}</b
         >
         <span class="text-muted max-w-32 text-center text-[11px] leading-[1.25]"
-          >{tr("активны в цели", "active in target")}</span
+          >{t("catalog.activeInTarget")}</span
         >
       </div>
       <button type="button" class={btnGhostSm} onclick={onGoPlanner}>
-        {tr("← К плану свапов", "← Back to swap plan")}
+        {t("catalog.backToSwapPlan")}
       </button>
     </div>
   </div>
@@ -388,10 +390,7 @@
         <input
           class={inputCls + " w-full pl-9"}
           type="search"
-          placeholder={tr(
-            "Поиск: название, код (HC306), эффект, пчёлка (Vector / Вектор)…",
-            "Search: name, code (HC306), effect, bee (Vector / Вектор)…",
-          )}
+          placeholder={t("catalog.searchPlaceholder")}
           bind:value={query}
           oninput={clearHighlight}
           aria-label={t("catalog.searchCombos")}
@@ -401,13 +400,11 @@
         class={inputCls + " min-w-[190px] cursor-pointer max-md:w-full"}
         bind:value={sort}
         onchange={clearHighlight}
-        aria-label={tr("Сортировка", "Sorting")}
+        aria-label={t("catalog.sortingAria")}
       >
-        <option value="default"
-          >{tr("Сортировка: по коду", "Sort: by code")}</option
-        >
-        <option value="size">{tr("Сначала большие", "Largest first")}</option>
-        <option value="name">{tr("По названию (A→Z)", "By name (A→Z)")}</option>
+        <option value="default">{t("catalog.sortByCode")}</option>
+        <option value="size">{t("catalog.sortLargest")}</option>
+        <option value="name">{t("catalog.sortByName")}</option>
       </select>
     </div>
 
@@ -467,7 +464,7 @@
             onclick={() => {
               giftedFilter = "no";
               clearHighlight();
-            }}>{tr("Без подарочных", "No gifted")}</button
+            }}>{t("catalog.noGifted")}</button
           >
           <button
             type="button"
@@ -530,7 +527,7 @@
         <span
           id="catalog-group-availability"
           class=" text-muted text-[20px] leading-none font-semibold whitespace-nowrap max-md:text-[13px]"
-          >{tr("Наличие", "Availability")}</span
+          >{t("catalog.availability")}</span
         >
         <div
           class="flex flex-wrap gap-[5px]"
@@ -550,26 +547,15 @@
               onlyBuildable = !onlyBuildable;
               clearHighlight();
             }}
-            title={hasCurrent
-              ? tr(
-                  "Показать готовые комбо и комбо, которые требуют только подарочность/мутацию на уже имеющихся пчёлах (новых пчёл не нужно)",
-                  "Show ready combos and combos needing only gifted status/mutations on existing bees (no new bees needed)",
-                )
-              : undefined}
+            title={hasCurrent ? t("catalog.fromMyBeesTitle") : undefined}
           >
-            {onlyBuildable ? "✓ " : ""}{tr(
-              "Из моих пчёл (+ угощения)",
-              "From my bees (+ treats)",
-            )}
+            {onlyBuildable ? "✓ " : ""}{t("catalog.fromMyBeesWithTreats")}
           </button>
           {#if !hasCurrent}
             <span
               id="catalog-only-buildable-hint"
               class="text-muted text-[11px] leading-[1.3]"
-              >{tr(
-                "Сначала заполните текущий хайв",
-                "Fill the current hive first",
-              )}</span
+              >{t("catalog.fillCurrentFirst")}</span
             >
           {/if}
           {#if anyFilter}
@@ -601,26 +587,15 @@
         />
       </svg>
       <span class="flex-1">
-        {#if i18n.lang === "ru"}
-          Показаны готовые комбо и комбо с угощениями <b class="text-gold-soft"
-            >из пчёл текущего хайва</b
-          >
-          — подарочность и мутации применяются к уже имеющимся пчёлам, новых пчёл
-          добавлять не нужно. Готово
-          <b class="text-gold-soft tabular-nums">{banner.ready}</b>, с
-          угощениями
-          <b class="text-gold-soft tabular-nums">{banner.upgradeable}</b>
-          из {banner.shown} показанных.
-        {:else}
-          Showing ready combos and combos reachable with treats <b
-            class="text-gold-soft">from your current hive’s bees</b
-          >
-          — gifted status and mutations are applied to your existing bees, no new
-          bees needed. Ready
-          <b class="text-gold-soft tabular-nums">{banner.ready}</b>, with treats
-          <b class="text-gold-soft tabular-nums">{banner.upgradeable}</b>
-          of {banner.shown} shown.
-        {/if}
+        {t("catalog.bannerLead")}<b class="text-gold-soft"
+          >{t("catalog.bannerEmphasis")}</b
+        >{t("catalog.bannerMiddle")}<b class="text-gold-soft tabular-nums"
+          >{t("catalog.bannerReady", { ready: banner.ready })}</b
+        >{t("catalog.bannerWithTreats")}<b class="text-gold-soft tabular-nums"
+          >{t("catalog.bannerUpgradeable", {
+            upgradeable: banner.upgradeable,
+          })}</b
+        >{t("catalog.bannerTail", { shown: banner.shown })}
       </span>
       <button type="button" class={chipCls} onclick={resetFilters}
         >{t("catalog.showAll204")}</button
@@ -629,30 +604,20 @@
   {/if}
 
   <div class="text-muted px-[3px] text-[13px]">
-    {#if i18n.lang === "ru"}
-      Показано <b class="text-gold-soft tabular-nums">{filtered.length}</b> из {COMBOS.length}
-    {:else}
-      Showing <b class="text-gold-soft tabular-nums">{filtered.length}</b> of {COMBOS.length}
-    {/if}
+    {t("catalog.shownLead")}<b class="text-gold-soft tabular-nums"
+      >{filtered.length}</b
+    >{t("catalog.shownOfTotal", { total: COMBOS.length })}
     {#if !hasCurrent}
-      <span>
-        · {tr(
-          "заполните текущий хайв, чтобы видеть, какие комбо вам доступны",
-          "fill the current hive to see which combos you can build",
-        )}</span
-      >
+      <span> · {t("catalog.fillCurrentHint")}</span>
     {:else}
       <span>
-        · {tr("готово", "ready")}:
+        · {t("catalog.ready")}:
         <b class="text-gold-soft tabular-nums">{availability.readyCount}</b>
-        · {tr("с угощениями", "with treats")}:
+        · {t("catalog.withTreats")}:
         <b class="text-gold-soft tabular-nums"
           >{availability.upgradeableCount}</b
         >
-        {tr(
-          "(для хайва на " + size + " слотов)",
-          "(for a " + size + "-slot hive)",
-        )}</span
+        {t("catalog.forHiveSize", { size })}</span
       >
     {/if}
   </div>
@@ -676,10 +641,7 @@
         {t("catalog.nothingFound")}
       </h3>
       <p class="text-muted text-[13px]">
-        {tr(
-          "Попробуйте изменить запрос или сбросить фильтры.",
-          "Try changing the query or resetting the filters.",
-        )}
+        {t("catalog.tryResetFilters")}
       </p>
       <button type="button" class={btnGhost} onclick={resetFilters}
         >{t("action.resetFilters")}</button
@@ -710,20 +672,12 @@
             <div
               class="rounded-control border-line-2 bg-input flex min-h-[92px] w-full flex-[0_0_126px] items-center justify-center border p-1 max-md:min-h-[68px] max-md:flex-[0_0_auto] md:w-auto"
               role="img"
-              aria-label={tr(
-                "Фигура " +
-                  c.name +
-                  ": " +
-                  entry.needs
-                    .map((n) => beeName(n.bee, i18n.lang) + " ×" + n.count)
-                    .join(", "),
-                "Shape " +
-                  c.name +
-                  ": " +
-                  entry.needs
-                    .map((n) => beeName(n.bee, i18n.lang) + " ×" + n.count)
-                    .join(", "),
-              )}
+              aria-label={t("catalog.shapeAria", {
+                name: c.name,
+                needs: entry.needs
+                  .map((n) => beeName(n.bee, i18n.lang) + " ×" + n.count)
+                  .join(", "),
+              })}
             >
               <ComboShape
                 combo={c}
@@ -764,14 +718,9 @@
                   <span
                     class={statusChip +
                       " border-violet/40 !bg-violet/10 !text-violet-soft"}
-                    title={tr(
-                      "Требуется мутация группы «" +
-                        mut.ru +
-                        "» у всех пчёл фигуры",
-                      "Every bee of the shape needs the “" +
-                        mut.en +
-                        "” mutation group",
-                    )}
+                    title={t("catalog.mutationGroupTitle", {
+                      group: i18n.lang === "ru" ? mut.ru : mut.en,
+                    })}
                   >
                     {t("label.mutation")}: {mutationName(mut.id, i18n.lang)}
                   </span>
@@ -815,7 +764,7 @@
                     : 'border-line bg-panel-2 text-text'}"
                   title={comboNeedsLabel(n, i18n.lang) +
                     (miss > 0
-                      ? tr(" · не хватает " + miss, " · missing " + miss)
+                      ? t("catalog.missingCount", { count: miss })
                       : "")}
                 >
                   <img
@@ -836,35 +785,27 @@
                 {#if !fits}
                   <span
                     class="text-hazard-soft text-[11.5px] leading-[1.3] font-bold"
-                    >{tr(
-                      "Фигура не помещается в хайв на " + size + " слотов",
-                      "Does not fit a " + size + "-slot hive",
-                    )}</span
+                    >{t("catalog.doesNotFitShort", { size })}</span
                   >
                 {:else if av.status === "ready"}
                   <span
                     class="text-[11.5px] leading-[1.3] font-bold text-green-800"
-                    title={tr(
-                      "Все нужные пчёлы есть в текущем хайве",
-                      "All required bees are in the current hive",
-                    )}
+                    title={t("catalog.allBeesInHive")}
                   >
                     ✓ {t("label.buildableFromYours")}
                   </span>
                 {:else if av.status === "upgradeable"}
                   <span
                     class="text-gold text-[11.5px] leading-[1.3] font-bold"
-                    title={tr(
-                      "Все нужные виды пчёл есть — осталось одарить или применить мутацию",
-                      "All required bee species are present — gift or apply mutations to finish",
-                    )}
+                    title={t("catalog.allSpeciesInHive")}
                   >
-                    {av.upgradeSteps === 1
-                      ? tr("1 шаг из ваших пчёл", "1 step from your bees")
-                      : tr(
-                          av.upgradeSteps + " шагов из ваших пчёл",
-                          av.upgradeSteps + " steps from your bees",
-                        )}
+                    {t("catalog.upgradeSteps", {
+                      count: formatCount(
+                        i18n.lang,
+                        av.upgradeSteps,
+                        STEP_FORMS[i18n.lang],
+                      ),
+                    })}
                   </span>
                 {:else}
                   <span
@@ -873,7 +814,7 @@
                       .map((m) => comboNeedsLabel(m, i18n.lang))
                       .join(", ")}
                   >
-                    {tr("не хватает", "missing")}: {av.missing
+                    {t("catalog.missing")}: {av.missing
                       .map((m) => comboNeedsLabel(m, i18n.lang))
                       .join(", ")}
                   </span>
@@ -887,14 +828,8 @@
                 disabled={!fits}
                 onclick={() => handleApply(entry)}
                 title={fits
-                  ? tr(
-                      "Собрать фигуру в целевом хайве (размещение подберётся автоматически; проверка активности перед установкой)",
-                      "Stamp the shape into the target hive (placement is picked automatically; activation is checked first)",
-                    )
-                  : tr(
-                      "Фигура не помещается в хайв на " + size + " слотов",
-                      "The shape does not fit a " + size + "-slot hive",
-                    )}
+                  ? t("catalog.stampTitle")
+                  : t("catalog.doesNotFitLong", { size })}
               >
                 + {t("action.toTarget")}
               </button>
@@ -908,8 +843,7 @@
                 <button
                   type="button"
                   class={btnGhostSm + " mt-1.5"}
-                  onclick={onGoPlanner}
-                  >{tr("К плану свапов", "Open swap plan")}</button
+                  onclick={onGoPlanner}>{t("catalog.openSwapPlan")}</button
                 >
               </div>
             {/if}
@@ -927,28 +861,19 @@
                         0 &&
                       plan.steps.length >
                         plan.steps.filter((s) => s.action === "obtain").length
-                        ? tr(
-                            "Шаги (" +
-                              plan.steps.length +
-                              "): нужны новые пчёлы и улучшения",
-                            "Steps (" +
-                              plan.steps.length +
-                              "): needs new bees and upgrades",
-                          )
-                        : tr(
-                            "Шаги (" +
-                              plan.steps.length +
-                              "): нужны новые пчёлы",
-                            "Steps (" + plan.steps.length + "): needs new bees",
-                          )}
+                        ? t("catalog.stepsNeedBeesAndUpgrades", {
+                            count: plan.steps.length,
+                          })
+                        : t("catalog.stepsNeedBees", {
+                            count: plan.steps.length,
+                          })}
                     {:else}
-                      {tr(
-                        "Шаги (" + plan.steps.length + "): из ваших пчёл",
-                        "Steps (" + plan.steps.length + "): from your bees",
-                      )}
+                      {t("catalog.stepsFromYourBees", {
+                        count: plan.steps.length,
+                      })}
                     {/if}
                   {:else}
-                    {tr("Шаги…", "Steps…")}
+                    {t("catalog.stepsEllipsis")}
                   {/if}
                 </summary>
                 {#if plan}
@@ -959,18 +884,18 @@
                       <li class="border-line border-b py-1 last:border-b-0">
                         <b class="text-gold tabular-nums">{step.order}.</b>
                         {#if step.action === "obtain"}
-                          {tr("Достать", "Obtain")}
+                          {t("catalog.actionObtain")}
                           <span class="text-muted"
-                            >({tr("нет в хайве", "not in hive")})</span
+                            >({t("catalog.notInHive")})</span
                           >
                         {:else if step.action === "gift"}
-                          {tr("Одарить ★", "Gift ★")}
+                          {t("catalog.actionGift")}
                         {:else if step.action === "apply-mutation"}
-                          {tr("Применить мутацию", "Apply mutation")}
+                          {t("catalog.actionApplyMutation")}
                         {:else if step.action === "reroll-mutation"}
-                          {tr("Перекачать мутацию", "Reroll mutation")}
+                          {t("catalog.actionRerollMutation")}
                         {/if}
-                        · {tr("слот", "slot")}
+                        · {t("catalog.slot")}
                         {step.slotIdx + 1}
                         · {beeName(step.bee, i18n.lang)}
                         {#if step.from && step.to && step.from !== step.to}
@@ -986,10 +911,7 @@
                         {/if}
                         {#if step.action === "reroll-mutation"}
                           <span class="text-muted block pl-4">
-                            {tr(
-                              "Другая группа: Bitterberries перекачивает мутацию; Neonberry даёт 1% шанс сменить группу",
-                              "Different group: Bitterberries rerolls it; Neonberry has a 1% chance to change the group",
-                            )}
+                            {t("catalog.rerollHint")}
                           </span>
                         {/if}
                       </li>

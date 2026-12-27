@@ -9,7 +9,7 @@
   import { BEE_ICON } from "../lib/beeAssets";
   import HiveBoard from "./HiveBoard.svelte";
   import { beeName, plural, PLURAL_FORMS } from "../lib/i18n/index";
-  import { i18n, t, tr } from "../lib/i18n.svelte";
+  import { i18n, t } from "../lib/i18n.svelte";
   import { pushToast } from "../lib/toasts.svelte";
   import {
     buildStepViews,
@@ -222,12 +222,7 @@
         ok = false;
       }
       ta.remove();
-      notify(
-        ok
-          ? okMsg
-          : tr("Не удалось скопировать план", "Could not copy the plan"),
-        ok ? "ok" : "warn",
-      );
+      notify(ok ? okMsg : t("plan.copyFailed"), ok ? "ok" : "warn");
     }
   }
 </script>
@@ -248,7 +243,7 @@
         type="button"
         class={btnGhostSm}
         onclick={copyPlan}
-        title={tr("Скопировать текстовый план", "Copy the plan as text")}
+        title={t("plan.copyAsText")}
       >
         <svg
           class="size-3.5"
@@ -275,10 +270,7 @@
         type="button"
         class="text-muted hover:text-gold-soft inline-flex min-h-11 items-center gap-1.5 px-0.5 text-[12.5px] font-bold transition-colors duration-[120ms] md:min-h-0"
         onclick={onOpenBuildable}
-        title={tr(
-          "Показать комбо из пчёл текущего хайва — подарочность и мутации применяются к существующим пчёлам",
-          "Show combos from the current hive’s bees — gifted status and mutations are applied to existing bees",
-        )}
+        title={t("plan.buildableTitle")}
       >
         <svg
           class="size-3.5"
@@ -296,7 +288,7 @@
         {t("plan.combosFromMyBeesCount", { count: possibleCombosCount })}
       </button>
       <span class="text-faint text-[11.5px] font-semibold">
-        {tr("из ваших пчёл, с угощениями", "from your bees, treats allowed")}
+        {t("plan.treatsAllowed")}
       </span>
     </div>
   {/if}
@@ -322,15 +314,11 @@
         {t("plan.startWithHives")}
       </h3>
       <p class="text-muted text-[13px] leading-[1.55]">
-        {#if i18n.lang === "ru"}
-          Слева — ваш <b class="text-gold">текущий</b> хайв, справа —
-          <b class="text-gold">целевой</b>. Заполните их скриншотами или
-          конструктором, и здесь появится план свапов.
-        {:else}
-          Left is your <b class="text-gold">current</b> hive, right is the
-          <b class="text-gold">target</b>. Fill them from screenshots or build
-          them by hand, and the swap plan will appear here.
-        {/if}
+        {t("plan.startHivesLead")}<b class="text-gold"
+          >{t("plan.startHivesCurrent")}</b
+        >{t("plan.startHivesBetween")}<b class="text-gold"
+          >{t("plan.startHivesTarget")}</b
+        >{t("plan.startHivesTail")}
       </p>
       {#if onLoadDemo || onOpenImport || onBuildManually}
         <div class="mt-1 flex w-full flex-col gap-2">
@@ -395,9 +383,7 @@
             {#if plan.abortReason !== "exact"}
               <span
                 class="chip border-line-2 text-muted !cursor-default font-mono"
-                title={tr("Причина остановки решателя", "Solver stop reason") +
-                  ": " +
-                  plan.abortReason}
+                title={t("plan.solverStopReason", { reason: plan.abortReason })}
               >
                 {plan.abortReason}
               </span>
@@ -415,7 +401,7 @@
           class="text-text font-mono text-[16px] leading-[1.2] font-semibold tabular-nums"
           >{plan.matched}</span
         >
-        <span class="text-muted text-[11px]">{tr("совпадает", "matched")}</span>
+        <span class="text-muted text-[11px]">{t("plan.matched")}</span>
       </div>
       <div
         class="border-line-2 bg-panel-2 flex flex-col items-center gap-px rounded-md border px-1 py-[7px] pb-1.5"
@@ -424,9 +410,7 @@
           class="text-text font-mono text-[16px] leading-[1.2] font-semibold tabular-nums"
           >{plan.mismatched}</span
         >
-        <span class="text-muted text-[11px]"
-          >{tr("перемешано", "mismatched")}</span
-        >
+        <span class="text-muted text-[11px]">{t("plan.mismatched")}</span>
       </div>
       <div
         class="border-line-2 bg-panel-2 flex flex-col items-center gap-px rounded-md border px-1 py-[7px] pb-1.5"
@@ -449,13 +433,9 @@
       <div
         class="rounded-control border-green/40 bg-panel-2 text-text border px-[13px] py-[11px] text-[13px] leading-[1.45]"
       >
-        {#if i18n.lang === "ru"}
-          <b class="text-gold-soft">Хайв уже совпадает с целью.</b> Слот-Сваппер не
-          нужен — можно сразу играть.
-        {:else}
-          <b class="text-gold-soft">The hive already matches the target.</b> No Slot-Swapper
-          needed — you are good to go.
-        {/if}
+        <b class="text-gold-soft">{t("plan.alreadyMatchesLead")}</b>{t(
+          "plan.alreadyMatchesTail",
+        )}
       </div>
     {/if}
 
@@ -474,28 +454,21 @@
               maxScale={0.85}
               showNumbers
               highlight={lastSwap ? [lastSwap.a, lastSwap.b] : []}
-              ariaLabel={tr(
-                "Хайв после " + safeStep + " из " + stepsCount + " свапов",
-                "Hive after " + safeStep + " of " + stepsCount + " swaps",
-              )}
+              ariaLabel={t("plan.hiveAfterSwaps", {
+                step: safeStep,
+                total: stepsCount,
+              })}
             />
           </div>
         {/if}
         <div class="flex flex-col gap-[7px]">
           <div class="text-muted text-center text-[12.5px] tabular-nums">
-            {#if i18n.lang === "ru"}
-              После шага <b class="text-gold-soft">{safeStep}</b> из
-              <b class="text-gold-soft">{stepsCount}</b>
-            {:else}
-              After step <b class="text-gold-soft">{safeStep}</b> of
-              <b class="text-gold-soft">{stepsCount}</b>
-            {/if}
+            {t("plan.afterStepLead")}<b class="text-gold-soft">{safeStep}</b>{t(
+              "plan.afterStepBetween",
+            )}<b class="text-gold-soft">{stepsCount}</b>
             {#if playerCombos.length > 0}
               <span class="text-green-soft font-bold">
-                · {tr(
-                  "комбо: " + playerCombos.length,
-                  "combos: " + playerCombos.length,
-                )}</span
+                · {t("plan.combosCount", { count: playerCombos.length })}</span
               >
             {/if}
           </div>
@@ -510,7 +483,7 @@
               playing = false;
               step = Number(e.currentTarget.value);
             }}
-            aria-label={tr("Шаг плана", "Plan step")}
+            aria-label={t("plan.stepAria")}
             aria-valuetext={formatStepValueText(safeStep, stepViews, i18n.lang)}
           />
           <div class="flex flex-wrap justify-center gap-1.5">
@@ -522,7 +495,7 @@
                 step = 0;
               }}
               disabled={safeStep === 0}
-              aria-label={tr("В начало", "Start")}
+              aria-label={t("plan.start")}
             >
               <svg
                 class="size-3.5"
@@ -536,7 +509,7 @@
               >
                 <path d="M6 5v14M19 5l-9 7 9 7V5Z" />
               </svg>
-              {tr("В начало", "Start")}
+              {t("plan.start")}
             </button>
             <button
               type="button"
@@ -546,7 +519,7 @@
                 step = Math.max(0, step - 1);
               }}
               disabled={safeStep === 0}
-              aria-label={tr("Назад", "Prev")}
+              aria-label={t("plan.prev")}
             >
               <svg
                 class="size-3.5"
@@ -560,7 +533,7 @@
               >
                 <path d="m15 18-6-6 6-6" />
               </svg>
-              {tr("Назад", "Prev")}
+              {t("plan.prev")}
             </button>
             <button
               type="button"
@@ -570,12 +543,7 @@
                 playing = !playing;
               }}
               disabled={reducedMotion}
-              title={reducedMotion
-                ? tr(
-                    "Автопроигрывание отключено при уменьшенной анимации",
-                    "Autoplay is disabled with reduced motion",
-                  )
-                : undefined}
+              title={reducedMotion ? t("plan.autoplayDisabled") : undefined}
             >
               {#if playing}
                 <svg
@@ -589,7 +557,7 @@
                 >
                   <path d="M8 5v14M16 5v14" />
                 </svg>
-                {tr("Пауза", "Pause")}
+                {t("plan.pause")}
               {:else}
                 <svg
                   class="size-3.5"
@@ -602,9 +570,7 @@
                 >
                   <path d="M6 4l14 8-14 8V4Z" />
                 </svg>
-                {step >= stepsCount
-                  ? tr("Повторить", "Replay")
-                  : tr("Проиграть", "Play")}
+                {step >= stepsCount ? t("plan.replay") : t("plan.play")}
               {/if}
             </button>
             <button
@@ -615,9 +581,9 @@
                 step = Math.min(stepsCount, step + 1);
               }}
               disabled={safeStep >= stepsCount}
-              aria-label={tr("Шаг вперёд", "Next step")}
+              aria-label={t("plan.nextStepAria")}
             >
-              {tr("Шаг →", "Step →")}
+              {t("plan.stepArrow")}
             </button>
           </div>
         </div>
@@ -627,13 +593,10 @@
         class="flex flex-wrap items-baseline justify-between gap-2 xl:order-4"
       >
         <h3 class="text-text text-[14px] leading-tight font-semibold">
-          {tr("Порядок свапов", "Swap order")}
+          {t("plan.swapOrder")}
         </h3>
         <span class="text-muted text-[12.5px] font-semibold">
-          {tr(
-            "наведите на шаг — слоты подсветятся на обоих хайвах",
-            "hover a step — its slots light up on both hives",
-          )}
+          {t("plan.hoverHint")}
         </span>
       </div>
       <div
@@ -712,7 +675,7 @@
                 >
                 <span
                   class="border-line-2 bg-bg text-muted flex-none rounded-md border px-[5px] py-px font-mono text-[10.5px] font-semibold whitespace-nowrap tabular-nums"
-                  >{tr("Слот " + (view.a + 1), "Slot " + (view.a + 1))}</span
+                  >{t("plan.slotNumber", { slot: view.a + 1 })}</span
                 >
                 {#if view.infoA}
                   <img
@@ -728,8 +691,7 @@
                 {#if view.badgeA.gifted}
                   <span
                     class="text-gold-pale flex-none text-[11px] font-bold"
-                    title={tr("Подарочная пчела", "Gifted bee")}
-                    >{view.badgeA.gifted}</span
+                    title={t("hive.giftedBee")}>{view.badgeA.gifted}</span
                   >
                 {/if}
                 {#if view.badgeA.mutation}
@@ -756,7 +718,8 @@
                 >
                 <span
                   class="border-line-2 bg-bg text-muted flex-none rounded-md border px-[5px] py-px font-mono text-[10.5px] font-semibold whitespace-nowrap tabular-nums"
-                  >{tr("Слот " + (view.b + 1), "Slot " + (view.b + 1))}</span
+                  >{t("plan.slotNumber", { slot: view.b + 1 })}</span
+                >
                 >
                 {#if view.infoB}
                   <img
@@ -772,8 +735,7 @@
                 {#if view.badgeB.gifted}
                   <span
                     class="text-gold-pale flex-none text-[11px] font-bold"
-                    title={tr("Подарочная пчела", "Gifted bee")}
-                    >{view.badgeB.gifted}</span
+                    title={t("hive.giftedBee")}>{view.badgeB.gifted}</span
                   >
                 {/if}
                 {#if view.badgeB.mutation}
@@ -799,47 +761,29 @@
         class="text-muted hover:text-gold-soft cursor-pointer text-[13px] font-bold select-none"
         >{plan.abortReason === "exact"
           ? t("plan.whyMinimal")
-          : tr("Почему столько свапов?", "Why this many swaps?")}</summary
+          : t("plan.whySoManySwaps")}</summary
       >
       {#if plan.abortReason === "exact"}
         <p class="mt-1.5">
-          {tr(
-            "Каждый перемешанный слот — это ребро «стоит пчела A → должна быть B». Так как набор пчёл одинаковый, рёбра распадаются на",
-            "Each mismatched slot is an edge “currently bee A → should be B”. Since the bee sets are equal, the edges split into",
-          )}{" "}
+          {t("plan.edgesIntro")}{" "}
           <b class="text-text tabular-nums">
             {plan.cycleCount}
             {plural(i18n.lang, plan.cycleCount, PLURAL_FORMS.cycles[i18n.lang])}
           </b>{" "}
-          {tr("размеров", "of sizes")}
+          {t("plan.ofSizes")}
           {plan.cycleSizes.length ? plan.cycleSizes.join(", ") : "—"}.
         </p>
         <p class="mt-1.5">
-          {tr(
-            "Цикл из L слотов решается за L − 1 свапов, поэтому всего " +
-              plan.mismatched +
-              " − " +
-              plan.cycleCount +
-              " = " +
-              stepsCount +
-              ". Один свап увеличивает число циклов максимум на 1, значит меньше " +
-              stepsCount +
-              " свапов не хватит.",
-            "A cycle of L slots takes L − 1 swaps, so the total is " +
-              plan.mismatched +
-              " − " +
-              plan.cycleCount +
-              " = " +
-              stepsCount +
-              ". One swap increases the number of cycles by at most 1, so fewer than " +
-              stepsCount +
-              " swaps cannot work.",
-          )}
+          {t("plan.cycleMath", {
+            mismatched: plan.mismatched,
+            cycles: plan.cycleCount,
+            steps: stepsCount,
+          })}
         </p>
       {:else}
         <p class="text-gold mt-1.5 font-semibold">{t("plan.budgetNote")}</p>
         <p class="mt-1 font-mono text-[11.5px]">
-          {tr("Причина остановки: ", "Stop reason: ")}{plan.abortReason}
+          {t("plan.stopReasonPrefix")}{plan.abortReason}
         </p>
       {/if}
     </details>
@@ -853,15 +797,9 @@
         {t("plan.swapsAloneNo")}
       </div>
       <p>
-        {#if i18n.lang === "ru"}
-          Слот-Сваппер меняет пчёл <b class="text-gold-soft">местами</b> и сохраняет
-          их уровень, подарок и мутацию. Чтобы получить цель, в хайве должен быть
-          ровно тот же набор пчёл. Сейчас наборы различаются:
-        {:else}
-          Slot-Swapper swaps two bees <b class="text-gold-soft">in place</b> and keeps
-          their level, gifted status and mutation. To reach the target, the hive must
-          contain exactly the same set of bees. Right now the sets differ:
-        {/if}
+        {t("plan.infeasibleLead")}<b class="text-gold-soft"
+          >{t("plan.infeasibleEmphasis")}</b
+        >{t("plan.infeasibleTail")}
       </p>
     </div>
 
@@ -901,8 +839,8 @@
                   {#if badges.gifted}
                     <span
                       class="border-gold/40 bg-gold/10 text-gold-pale rounded-full border px-1.5 py-px text-[11px] font-bold"
-                      title={tr("Подарочная пчела", "Gifted bee")}
-                      >{badges.gifted} {tr("подарочная", "gifted")}</span
+                      title={t("hive.giftedBee")}
+                      >{badges.gifted} {t("label.gifted")}</span
                     >
                   {/if}
                   {#if badges.mutation}
@@ -946,10 +884,7 @@
     </div>
 
     <p class="text-muted text-[12.5px] font-semibold">
-      {tr(
-        "Что делать: достаньте недостающих пчёл (инкубатор / яйца) или поправьте целевой хайв под своих пчёл. Если не хватает только подарочности — одарите существующую пчёлу Звёздным угощением (Star Treat). Если нужна мутация — скормите пчёле Bitterberries до нужной группы (режим «Until Mutation»); чтобы сменить уже имеющуюся группу, сначала используйте Neonberry (1% шанс) или Atomic Treat (гарантия).",
-        "What to do: obtain the missing bees (incubator / eggs) or adjust the target hive to your bees. If only gifted status is missing, use a Star Treat on the existing bee. If a mutation is missing, feed the bee Bitterberries until it gets the target group (“Until Mutation”); to change an existing group, use Neonberry (1% chance) or an Atomic Treat (guaranteed) first.",
-      )}
+      {t("plan.whatToDo")}
     </p>
     <div class="flex flex-wrap gap-2">
       <a class={btnGhostSm} href="#target-hive-card">{t("action.editTarget")}</a
@@ -960,10 +895,7 @@
         onclick={filledCur > 0 ? onOpenBuildable : onOpenCatalog}
       >
         {filledCur > 0
-          ? tr(
-              "Подобрать комбо из моих пчёл (" + possibleCombosCount + ")",
-              "Pick a combo from my bees (" + possibleCombosCount + ")",
-            )
+          ? t("plan.pickFromMyBees", { count: possibleCombosCount })
           : t("action.openCatalog")}
       </button>
     </div>

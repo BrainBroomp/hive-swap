@@ -42,14 +42,15 @@
   import type { ColorCheck, GridParams } from '../lib/recognize';
   import {
     beeName,
+    formatCount,
     formatPercent,
     mutationName,
     rarityLabel,
     searchHaystack,
     slotPosition,
   } from '../lib/i18n/index';
-  import type { MessageKey } from '../lib/i18n/index';
-  import { i18n, t, tr } from '../lib/i18n.svelte';
+  import type { Lang, MessageKey, PluralForms } from '../lib/i18n/index';
+  import { i18n, t } from '../lib/i18n.svelte';
   import { pushToast } from '../lib/toasts.svelte';
 
   interface Props {
@@ -102,6 +103,11 @@
     'rounded-control border border-line-2 bg-bg px-2.5 py-1.5 text-[12.5px] text-text placeholder:text-placeholder outline-none focus:border-gold/70 focus:ring-2 focus:ring-gold/20 [@media(pointer:coarse)]:min-h-11';
   const chipCls =
     'chip [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-2.5 data-[active=true]:border-gold/60 data-[active=true]:bg-gold/10 data-[active=true]:text-gold-soft';
+
+  const CELL_FORMS: Record<Lang, PluralForms> = {
+    en: { one: 'cell', other: 'cells' },
+    ru: { one: 'ячейка', few: 'ячейки', many: 'ячеек', other: 'ячеек' },
+  };
 
   const rarityFilterKey: Record<Rarity, MessageKey> = {
     Common: 'rarityFilter.common',
@@ -217,7 +223,7 @@
   function acceptConfident() {
     const result = acceptConfidentCells(recs, edited, manual, size);
     if (!result.targets.length) {
-      pushToast(tr('Нет уверенных ячеек для принятия', 'No confident cells to accept'), 'info');
+      pushToast(t('import.noConfidentToAccept'), 'info');
       return;
     }
     pushHistory();
@@ -230,7 +236,7 @@
       if (!isResolved(i) && edited[i]) targets.push(i);
     }
     if (!targets.length) {
-      pushToast(tr('Неопределённых пчёл для очистки нет', 'No uncertain bees to clear'), 'info');
+      pushToast(t('import.noUncertainBeesToClear'), 'info');
       return;
     }
     pushHistory();
@@ -274,12 +280,12 @@
     paletteSearchEl?.select();
   }
   function slotWord(): string {
-    return hiveId === 'target' ? tr('целевой', 'target') : tr('текущий', 'current');
+    return hiveId === 'target' ? t('import.hiveTargetWord') : t('import.hiveCurrentWord');
   }
   function saveLabelText(): string {
     return hiveId === 'target'
-      ? tr('Сохранить как целевой хайв и выйти', 'Save as target hive & exit')
-      : tr('Сохранить как текущий хайв и выйти', 'Save as current hive & exit');
+      ? t('import.saveAsTargetAndExit')
+      : t('import.saveAsCurrentAndExit');
   }
   function apply() {
     onApply(cloneCells(edited));
@@ -302,7 +308,7 @@
     // (e.g. modal header or an active confirmation banner), or while a banner is shown.
     const inReview = !!reviewEl && (el === reviewEl || reviewEl.contains(el));
     if (!inReview && el && el !== document.body && el !== document.documentElement) return;
-    if (document.querySelector(`[role="group"][aria-label="${tr('Подтверждение', 'Confirmation')}"]`)) return;
+    if (document.querySelector(`[role="group"][aria-label="${t('import.confirmation')}"]`)) return;
     const typing =
       !!el &&
       (el.tagName === 'INPUT' ||
@@ -439,17 +445,17 @@
       return {
         cls: 'is-mid',
         icon: '≈',
-        text: tr('совпадает частично — проверьте', 'partly matches — double-check'),
+        text: t('import.colorPartlyMatches'),
       };
     }
     const beeBad = selColor.beeSim < COLOR_MID;
     const boxBad = selColor.boxSim < COLOR_MID;
     const text =
       beeBad && boxBad
-        ? tr('цвет пчелы и бокс не совпадают', 'bee color and box differ')
+        ? t('import.colorBeeAndBoxDiffer')
         : beeBad
-          ? tr('цвет пчелы не совпадает', 'bee color differs')
-          : tr('цвет бокса не совпадает', 'box color differs');
+          ? t('import.colorBeeDiffers')
+          : t('import.colorBoxDiffers');
     return { cls: 'is-bad', icon: '!', text };
   });
 
@@ -487,18 +493,18 @@
       <div
         class="min-w-[150px] flex-1"
         role="progressbar"
-        aria-label={tr('Проверка ячеек', 'Cell review progress')}
+        aria-label={t('import.reviewProgressAria')}
         aria-valuenow={summary.reviewed}
         aria-valuemin={0}
         aria-valuemax={size}
-        aria-valuetext={tr(`${summary.reviewed} из ${size} проверено`, `${summary.reviewed} of ${size} reviewed`)}
+        aria-valuetext={t('import.reviewProgress', { reviewed: summary.reviewed, size })}
       >
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-[12px] font-extrabold text-text tabular-nums">
-            {tr(`${summary.reviewed} из ${size} проверено`, `${summary.reviewed} of ${size} reviewed`)}
+            {t('import.reviewProgress', { reviewed: summary.reviewed, size })}
           </span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-green-700/40 bg-green-100 px-2 py-0.5 text-[11px] font-extrabold text-green-900 tabular-nums">✓ {tr('уверенно', 'confident')} {summary.ok}</span>
-          <span class="inline-flex items-center gap-1 rounded-full border border-amber-700/40 bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 tabular-nums">? {tr('проверить', 'check')} {summary.check}</span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-green-700/40 bg-green-100 px-2 py-0.5 text-[11px] font-extrabold text-green-900 tabular-nums">✓ {t('import.confident')} {summary.ok}</span>
+          <span class="inline-flex items-center gap-1 rounded-full border border-amber-700/40 bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 tabular-nums">? {t('import.check')} {summary.check}</span>
           <span class="inline-flex items-center gap-1 rounded-full border border-danger/50 bg-panel-2 px-2 py-0.5 text-[11px] font-extrabold text-danger-soft tabular-nums">✕ {t('label.notRecognized')} {summary.none}</span>
           <span class="inline-flex items-center gap-1 rounded-full border border-line bg-panel-2/80 px-2 py-0.5 text-[11px] font-extrabold text-muted tabular-nums">— {t('label.empty')} {summary.empty}</span>
         </div>
@@ -508,21 +514,21 @@
       </div>
       <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted [@media(pointer:coarse)]:min-h-11">
         <input type="checkbox" class="size-5 flex-none accent-gold [@media(pointer:coarse)]:size-6" bind:checked={onlyProblems} />
-        {tr('подсветить только спорные', 'highlight only uncertain cells')}
+        {t('import.highlightOnlyUncertain')}
       </label>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
-      <button type="button" class={btnGhostSm} onclick={acceptConfident} title={tr('Принять все уверенные результаты распознавания', 'Apply every confident recognition result')}>
-        ✓ {tr('Принять уверенные', 'Accept all confident')}
+      <button type="button" class={btnGhostSm} onclick={acceptConfident} title={t('import.acceptAllConfidentTitle')}>
+        ✓ {t('import.acceptAllConfident')}
       </button>
-      <button type="button" class={btnGhostSm} onclick={clearUncertain} title={tr('Очистить спорные ячейки до пустых', 'Clear uncertain cells to empty')}>
-        ✕ {tr('Очистить спорные', 'Clear uncertain')}
+      <button type="button" class={btnGhostSm} onclick={clearUncertain} title={t('import.clearUncertainTitle')}>
+        ✕ {t('import.clearUncertain')}
       </button>
       <button type="button" class={btnGhostSm} onclick={undo} disabled={history.length === 0} title="Ctrl+Z">
         ↶ {t('hive.undo')}
       </button>
       <button type="button" class={btnGhostSm} onclick={onRerun}>
-        ↻ {tr('Распознать заново', 'Re-run recognition')}
+        ↻ {t('import.rerunRecognition')}
       </button>
     </div>
   </div>
@@ -532,7 +538,7 @@
       <div class="flex items-center justify-between gap-2">
         <span class="eyebrow">{t('import.screenshotAlt')}</span>
         <button type="button" class={btnGhostSm} onclick={() => (imageOpen = !imageOpen)} aria-expanded={imageOpen}>
-          {imageOpen ? tr('Скрыть скриншот', 'Hide screenshot') : tr('Показать скриншот', 'Show screenshot')}
+          {imageOpen ? t('import.hideScreenshot') : t('import.showScreenshot')}
         </button>
       </div>
 
@@ -595,8 +601,8 @@
           </svg>
         </div>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted">
-          <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-green bg-green/20"></i>{tr('уверенно', 'confident')}</span>
-          <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-hazard bg-hazard/20"></i>{tr('проверить', 'check')}</span>
+          <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-green bg-green/20"></i>{t('import.confident')}</span>
+          <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-hazard bg-hazard/20"></i>{t('import.check')}</span>
           <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-danger bg-danger/20"></i>{t('label.notRecognized')}</span>
           <span class="inline-flex items-center gap-1.5"><i class="size-[10px] rounded-[2px] border border-line-2 bg-panel-2"></i>{t('label.empty')}</span>
         </div>
@@ -605,30 +611,30 @@
       <div
         class="flex w-full flex-col gap-[7px] rounded-card border border-line-2 bg-panel p-2.5"
         role="group"
-        aria-label={tr('Список слотов и поиск', 'Slot list and search')}
+        aria-label={t('import.slotListAndSearch')}
       >
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             class="grid size-11 place-items-center rounded-control border border-line-2 bg-panel-2 text-text hover:border-gold/45 lg:size-7 lg:rounded-[8px]"
             onclick={() => stepSlot(-1)}
-            title={tr('Предыдущий слот (Alt+←)', 'Previous slot (Alt+←)')}
-            aria-label={tr('Предыдущий слот', 'Previous slot')}
+            title={t('import.prevSlotTitle')}
+            aria-label={t('import.prevSlot')}
           >‹</button>
           <span class="min-w-[118px] flex-1 text-center text-xs font-extrabold text-gold-soft tabular-nums" aria-live="polite">
             {selectedIdx == null
-              ? tr(`Слот не выбран · всего ${size}`, `No slot selected · ${size} total`)
-              : tr(`Слот ${selectedIdx + 1} из ${size}`, `Slot ${selectedIdx + 1} of ${size}`)}
+              ? t('import.noSlotSelectedTotal', { size })
+              : t('import.slotOfTotal', { slot: selectedIdx + 1, size })}
           </span>
           <button
             type="button"
             class="grid size-11 place-items-center rounded-control border border-line-2 bg-panel-2 text-text hover:border-gold/45 lg:size-7 lg:rounded-[8px]"
             onclick={() => stepSlot(1)}
-            title={tr('Следующий слот (Alt+→)', 'Next slot (Alt+→)')}
-            aria-label={tr('Следующий слот', 'Next slot')}
+            title={t('import.nextSlotTitle')}
+            aria-label={t('import.nextSlot')}
           >›</button>
           <label class="w-full lg:w-auto lg:min-w-[130px] lg:flex-1">
-            <span class="sr-only">{tr('Поиск по слотам', 'Search slots')}</span>
+            <span class="sr-only">{t('import.searchSlots')}</span>
             <input
               class={inputCls + ' w-full'}
               type="search"
@@ -646,11 +652,11 @@
                   }
                 }
               }}
-              placeholder={tr('Поиск: номер слота или пчёлка (Vector, Вектор)…', 'Find: slot number or bee (Vector, Вектор)…')}
-              aria-label={tr('Поиск по слотам: номер или пчёлка', 'Search slots: number or bee')}
+              placeholder={t('import.slotSearchPlaceholder')}
+              aria-label={t('import.slotSearchAria')}
             />
           </label>
-          <div class="flex flex-wrap items-center gap-1" role="group" aria-label={tr('Фильтр слотов', 'Slot filter')}>
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label={t('import.slotFilter')}>
             <button type="button" class={chipCls} data-active={slotFilter === 'all'} onclick={() => (slotFilter = 'all')}>
               {t('label.all')} <span class="tabular-nums opacity-80">{size}</span>
             </button>
@@ -662,7 +668,7 @@
         <div class="flex max-h-[104px] flex-wrap gap-1 overflow-y-auto pr-0.5">
           {#if slotList.length === 0}
             <div class="flex items-center gap-2 text-xs text-muted">
-              {tr('Ничего не найдено — измените запрос или фильтр.', 'Nothing matches — change the query or filter.')}
+              {t('import.noSlotMatches')}
               <button
                 type="button"
                 class="text-gold-pale underline underline-offset-2"
@@ -681,10 +687,10 @@
               {const statusText = $derived(
                 st === 'ok'
                   ? manual[i]
-                    ? tr('выбрано вручную', 'chosen manually')
-                    : tr('уверенно', 'confident')
+                    ? t('import.chosenManually')
+                    : t('import.confident')
                   : st === 'check'
-                    ? tr('проверить', 'check')
+                    ? t('import.check')
                     : st === 'empty'
                       ? t('label.empty')
                       : t('label.notRecognized'),
@@ -702,10 +708,13 @@
                         : 'border-line-2 bg-panel-2 text-text hover:border-gold/40'}"
                 data-slot={i + 1}
                 onclick={() => (selectedIdx = i)}
-                title={tr(
-                  `Слот ${i + 1} (${slotPosition(i, i18n.lang)}) · ${name}${cell?.gifted ? ' ★' : ''} · ${statusText}`,
-                  `Slot ${i + 1} (${slotPosition(i, i18n.lang)}) · ${name}${cell?.gifted ? ' ★' : ''} · ${statusText}`,
-                )}
+                title={t('import.slotTooltip', {
+                  slot: i + 1,
+                  position: slotPosition(i, i18n.lang),
+                  name,
+                  gifted: cell?.gifted ? ' ★' : '',
+                  status: statusText,
+                })}
               >
                 <span class="min-w-[15px] text-right text-text-bright">{i + 1}</span>
                 {#if cell}
@@ -726,37 +735,35 @@
       {#if selectedIdx == null}
         <div class="flex flex-col items-start gap-2 py-3">
           <div class="grid size-9 place-items-center rounded-control border border-green/40 bg-green/10 text-green-soft">✓</div>
-          <h3 class="text-[15px] font-semibold text-text">{tr('Все ячейки проверены', 'All cells checked')}</h3>
+          <h3 class="text-[15px] font-semibold text-text">{t('import.allCellsChecked')}</h3>
           <p class="text-[12.5px] leading-[1.5] text-muted">
-            {i18n.lang === 'ru'
-              ? `Если всё верно, нажмите «${saveLabelText()}» внизу. Кликните любую ячейку, чтобы изменить её вручную.`
-              : `If everything looks right, press “${saveLabelText()}” below. Click any cell to edit it by hand.`}
+            {t('import.allCheckedHint', { saveLabel: saveLabelText() })}
           </p>
           <button type="button" class={btnGhostSm} onclick={nextProblem}>
-            {tr('Найти спорную ячейку', 'Find an uncertain cell')}
+            {t('import.findUncertainCell')}
           </button>
         </div>
       {:else}
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="font-mono text-[15px] font-semibold text-text-bright tabular-nums">
-              {tr(`Слот ${selectedIdx + 1}`, `Slot ${selectedIdx + 1}`)}
+              {t('import.slotNumber', { slot: selectedIdx + 1 })}
               <span class="font-body text-[11.5px] font-semibold text-muted"> · {slotPosition(selectedIdx, i18n.lang)}</span>
             </div>
             <div class="mt-1 flex flex-wrap items-center gap-1.5">
               {#if manual[selectedIdx]}
                 <span class="inline-flex items-center rounded-full border border-gold/45 bg-gold/10 px-2 py-0.5 text-[11px] font-extrabold text-gold-soft">
-                  {edited[selectedIdx] ? tr('выбрано вручную', 'chosen manually') : tr('очищено вручную', 'cleared manually')}
+                  {edited[selectedIdx] ? t('import.chosenManually') : t('import.clearedManually')}
                 </span>
               {:else if selRec?.status === 'ok'}
                 <span class="inline-flex items-center rounded-full border border-green/40 bg-green/10 px-2 py-0.5 text-[11px] font-extrabold text-green-soft tabular-nums">
-                  {tr('распознано уверенно', 'confident match')} · {formatPercent(i18n.lang, selRec.score)}
+                  {t('import.confidentMatch')} · {formatPercent(i18n.lang, selRec.score)}
                 </span>
               {:else if selRec?.status === 'empty'}
                 <span class="inline-flex items-center rounded-full border border-line-2 bg-panel-2 px-2 py-0.5 text-[11px] font-extrabold text-muted">— {t('label.empty')}</span>
               {:else if selRec?.status === 'check' && selRec.bee}
                 <span class="inline-flex items-center rounded-full border border-hazard/45 bg-hazard/10 px-2 py-0.5 text-[11px] font-extrabold text-hazard-soft tabular-nums">
-                  {tr('под вопросом', 'uncertain')} · {formatPercent(i18n.lang, selRec.score)}
+                  {t('import.uncertainGuess')} · {formatPercent(i18n.lang, selRec.score)}
                 </span>
               {:else}
                 <span class="inline-flex items-center rounded-full border border-danger/45 bg-danger/10 px-2 py-0.5 text-[11px] font-extrabold text-danger-soft">✕ {t('label.notRecognized')}</span>
@@ -767,19 +774,19 @@
             type="button"
             class={btnGhostSm}
             onclick={nextProblem}
-            title={tr('Перейти к следующей спорной ячейке', 'Jump to the next uncertain cell')}
-          >{tr('Спорная →', 'Uncertain →')}</button>
+            title={t('import.jumpToNextUncertainTitle')}
+          >{t('import.uncertainArrow')}</button>
         </div>
 
         <div class="grid grid-cols-1 gap-2 xs:grid-cols-2">
           <div class="min-w-0 rounded-control border border-line-2 bg-bg p-[7px] text-center">
-            <div class="mb-[5px] text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{tr('На скриншоте', 'In screenshot')}</div>
+            <div class="mb-[5px] text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{t('import.inScreenshot')}</div>
             {#if selPreview}
-              <img src={selPreview} alt={tr('Фрагмент скриншота', 'Screenshot crop')} class="mx-auto size-[112px] max-w-full rounded-[9px] object-cover" />
+              <img src={selPreview} alt={t('import.screenshotCrop')} class="mx-auto size-[112px] max-w-full rounded-[9px] object-cover" />
             {/if}
           </div>
           <div class="min-w-0 rounded-control border border-line-2 bg-bg p-[7px] text-center">
-            <div class="mb-[5px] text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{tr('В хайве', 'In hive')}</div>
+            <div class="mb-[5px] text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{t('import.inHive')}</div>
             <div class="flex min-h-[112px] items-center justify-center gap-2 text-left">
               {#if selCell}
                 <img src={BEE_ICON[selCell.bee]} alt="" class="bee-tile size-[54px] flex-none rounded-[11px] p-1 object-contain" />
@@ -797,13 +804,13 @@
         {#if selRec && (selRec.giftedProb != null || selRec.mutationProb != null || selRec.mutationHint)}
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line-2 bg-bg px-2.5 py-1.5 text-[11.5px] font-semibold text-muted tabular-nums">
             {#if selRec.giftedProb != null}
-              <span>★ {tr('шанс подарка', 'gifted chance')} {formatPercent(i18n.lang, selRec.giftedProb)}</span>
+              <span>★ {t('import.giftedChance')} {formatPercent(i18n.lang, selRec.giftedProb)}</span>
             {/if}
             {#if selRec.mutationProb != null}
-              <span>{tr('шанс мутации', 'mutation chance')} {formatPercent(i18n.lang, selRec.mutationProb)}</span>
+              <span>{t('import.mutationChance')} {formatPercent(i18n.lang, selRec.mutationProb)}</span>
             {/if}
             {#if selRec.mutationHint}
-              <span>{tr('подсказка по оттенку', 'hue hint')}: {mutationName(selRec.mutationHint.group, i18n.lang)} {formatPercent(i18n.lang, selRec.mutationHint.confidence)}</span>
+              <span>{t('import.hueHint')}: {mutationName(selRec.mutationHint.group, i18n.lang)} {formatPercent(i18n.lang, selRec.mutationHint.confidence)}</span>
             {/if}
           </div>
         {/if}
@@ -819,14 +826,14 @@
                 : 'border-danger/50 bg-danger/[0.09]'}"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{tr('Проверка цвета: пчела + бокс', 'Color check: bee + box')}</span>
+              <span class="text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{t('import.colorCheckTitle')}</span>
               <span class="whitespace-nowrap text-[11.5px] font-extrabold {colorVerdict.cls === 'is-match' ? 'text-green-soft' : colorVerdict.cls === 'is-mid' ? 'text-hazard-soft' : 'text-danger-soft'}">
                 {colorVerdict.icon} {colorVerdict.text}
               </span>
             </div>
             <div class="flex flex-col gap-1">
-              <div class="flex items-center gap-2 text-xs font-bold text-text" title={tr('на скриншоте → ожидается', 'in screenshot → expected')}>
-                <span class="flex-none whitespace-nowrap text-[11.5px] text-muted">{tr('Пчела', 'Bee')}</span>
+              <div class="flex items-center gap-2 text-xs font-bold text-text" title={t('import.inScreenshotArrowExpected')}>
+                <span class="flex-none whitespace-nowrap text-[11.5px] text-muted">{t('import.beeLabel')}</span>
                 <span class="inline-flex flex-none items-center gap-[5px]">
                   <i class="size-[18px] rounded-[5px] border border-text/80" style="background:{rgbCss(selColor.cropBee)}"></i>
                   <span class="text-[11px] text-muted" aria-hidden="true">→</span>
@@ -835,8 +842,8 @@
                 <span class="ml-auto whitespace-nowrap font-semibold text-muted tabular-nums"><b class="text-gold-soft">{formatPercent(i18n.lang, selColor.beeSim)}</b></span>
                 <span class="grid size-[19px] flex-none place-items-center rounded-full text-[11px] font-black {beeLvl === 'ok' ? 'bg-green/20 text-green-soft' : beeLvl === 'mid' ? 'bg-hazard/20 text-hazard-soft' : 'bg-danger/20 text-danger-soft'}">{levelMark(beeLvl)}</span>
               </div>
-              <div class="flex items-center gap-2 text-xs font-bold text-text" title={tr('цвет соты вокруг пчелы: на скриншоте → ожидается', 'cell color around the bee: in screenshot → expected')}>
-                <span class="flex-none whitespace-nowrap text-[11.5px] text-muted">{tr('Бокс (редкость)', 'Box (rarity)')}</span>
+              <div class="flex items-center gap-2 text-xs font-bold text-text" title={t('import.cellColorAroundBeeTitle')}>
+                <span class="flex-none whitespace-nowrap text-[11.5px] text-muted">{t('import.boxRarity')}</span>
                 <span class="inline-flex flex-none items-center gap-[5px]">
                   <i class="size-[18px] rounded-[5px] border border-text/80" style="background:{rgbCss(selColor.cropBox)}"></i>
                   <span class="text-[11px] text-muted" aria-hidden="true">→</span>
@@ -847,28 +854,28 @@
               </div>
             </div>
             <div class="text-[11px] leading-[1.4] text-muted">
-              {tr('Слева — цвет на скриншоте, справа — ожидаемый для выбранной пчелы. Если цвет не сошёлся, пчелу может закрывать биквип или она распознана неверно.', 'Left is the screenshot color, right is what the chosen bee should look like. A mismatch means a beequip may cover the bee or it was recognized wrong.')}
+              {t('import.colorCheckHelp')}
             </div>
           </div>
         {:else if selCell}
           <div class="rounded-[13px] border border-dashed border-line-2 px-2.5 py-[9px] text-[11px] leading-[1.4] text-muted">
-            {tr(`Для пчёлки «${beeName(selCell.bee, i18n.lang)}» пока нет эталонного шаблона цвета — ориентируйтесь на подсказки и фрагмент скриншота.`, `There is no color reference template for “${beeName(selCell.bee, i18n.lang)}” yet — rely on the suggestions and the screenshot crop.`)}
+            {t('import.noColorTemplate', { bee: beeName(selCell.bee, i18n.lang) })}
           </div>
         {/if}
 
         {#if selRec && selRec.top.length > 0}
           <div class="flex flex-col gap-1.5">
-            <div class="text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{tr('Подсказки распознавания', 'Recognition suggestions')}</div>
+            <div class="text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{t('import.recognitionSuggestions')}</div>
             <div class="flex flex-wrap gap-1.5">
               {#each selRec.top as s (s.bee)}
                 {const cc = $derived(colorChecks[s.bee] ?? null)}
                 {const bucket = $derived(cc ? colorCheckBucket(cc.beeSim, cc.boxSim) : null)}
                 {const colorHint = $derived(
                   cc
-                    ? tr(
-                        ` · пчела ${formatPercent(i18n.lang, cc.beeSim)}, бокс ${formatPercent(i18n.lang, cc.boxSim)}`,
-                        ` · bee ${formatPercent(i18n.lang, cc.beeSim)}, box ${formatPercent(i18n.lang, cc.boxSim)}`,
-                      )
+                    ? t('import.suggestionColorHint', {
+                        beeSim: formatPercent(i18n.lang, cc.beeSim),
+                        boxSim: formatPercent(i18n.lang, cc.boxSim),
+                      })
                     : '',
                 )}
                 <button
@@ -877,7 +884,7 @@
                     ? 'border-gold bg-gold/10'
                     : ''}"
                   onclick={() => pickForSelected(s.bee)}
-                  title={`${beeName(s.bee, i18n.lang)} (${s.bee}) · ${formatPercent(i18n.lang, s.score)}${colorHint}${s.source === 'shape' ? tr(' · по форме иконки', ' · by icon shape') : ''}`}
+                  title={`${beeName(s.bee, i18n.lang)} (${s.bee}) · ${formatPercent(i18n.lang, s.score)}${colorHint}${s.source === 'shape' ? t('import.byIconShape') : ''}`}
                 >
                   <img src={BEE_ICON[s.bee]} alt="" class="bee-tile size-[26px] flex-none rounded-[7px] p-0.5 object-contain" />
                   <span class="truncate whitespace-nowrap text-xs font-bold">{beeName(s.bee, i18n.lang)}</span>
@@ -890,10 +897,10 @@
                           ? 'bg-hazard'
                           : 'bg-danger'}"
                       title={cc
-                        ? tr(
-                            `цвет: пчела ${formatPercent(i18n.lang, cc.beeSim)} · бокс ${formatPercent(i18n.lang, cc.boxSim)}`,
-                            `color: bee ${formatPercent(i18n.lang, cc.beeSim)} · box ${formatPercent(i18n.lang, cc.boxSim)}`,
-                          )
+                        ? t('import.suggestionColorTooltip', {
+                            beeSim: formatPercent(i18n.lang, cc.beeSim),
+                            boxSim: formatPercent(i18n.lang, cc.boxSim),
+                          })
                         : undefined}
                     ></span>
                   {/if}
@@ -927,12 +934,12 @@
             </select>
           </label>
           <button type="button" class={btnGhostSm} onclick={clearSelected} disabled={!selCell}>
-            {tr('Очистить слот', 'Clear slot')}
+            {t('import.clearSlot')}
           </button>
         </div>
         <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted [@media(pointer:coarse)]:min-h-11">
           <input type="checkbox" class="size-4 accent-gold [@media(pointer:coarse)]:size-6" bind:checked={autoNext} />
-          {tr('после выбора сразу переходить к следующей спорной ячейке', 'jump to the next uncertain cell right after picking')}
+          {t('import.autoNextUncertain')}
         </label>
       {/if}
 
@@ -944,17 +951,17 @@
             onclick={() => (paletteOpen = !paletteOpen)}
             aria-expanded={paletteOpen}
           >
-            {paletteOpen ? '▾' : '▸'} {tr(`Все пчёлки (${BEES.length}) — поставить в слот`, `All bees (${BEES.length}) — place into the slot`)}
+            {paletteOpen ? '▾' : '▸'} {t('import.allBeesPlace', { count: BEES.length })}
           </button>
           <span class="text-[11px] text-muted tabular-nums">
             {selectedIdx == null
-              ? tr('слот не выбран', 'no slot selected')
-              : tr(`→ слот ${selectedIdx + 1}`, `→ slot ${selectedIdx + 1}`)}
+              ? t('import.noSlotSelected')
+              : t('import.arrowSlot', { slot: selectedIdx + 1 })}
           </span>
         </div>
         {#if paletteOpen}
           <label class="relative min-w-[140px] flex-1">
-            <span class="sr-only">{tr('Поиск пчёлки для выбранного слота', 'Search a bee for the selected slot')}</span>
+            <span class="sr-only">{t('import.beeSearchAria')}</span>
             <input
               bind:this={paletteSearchEl}
               class={inputCls + ' w-full pr-8'}
@@ -973,12 +980,12 @@
                   }
                 }
               }}
-              placeholder={tr('Поиск пчёлки: Vector, Вектор, мифик…', 'Search bee: Vector, Вектор, mythic…')}
-              aria-label={tr('Поиск пчёлки для выбранного слота', 'Search a bee for the selected slot')}
+              placeholder={t('import.beeSearchPlaceholder')}
+              aria-label={t('import.beeSearchAria')}
             />
             <kbd
               class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-[5px] border border-line-2 bg-panel px-[5px] py-px text-[11px] font-extrabold text-muted"
-              title={tr('Нажмите / в любом месте проверки, чтобы перейти к поиску пчёлки', 'Press / anywhere in review to jump to the bee search')}
+              title={t('import.beeSearchShortcutTitle')}
             >/</kbd>
           </label>
           <div class="flex flex-wrap gap-1" role="group" aria-label={t('label.rarity')}>
@@ -990,7 +997,7 @@
           </div>
           {#if paletteFiltered.length === 0}
             <div class="text-xs text-muted">
-              {tr('Пчёлка не найдена.', 'No bee found.')}
+              {t('import.noBeeFound')}
               <button
                 type="button"
                 class="text-gold-pale underline underline-offset-2"
@@ -998,7 +1005,7 @@
                   beeQuery = '';
                   beeRarity = 'all';
                 }}
-              >{tr('Сбросить поиск', 'Clear search')}</button>
+              >{t('import.clearBeeSearch')}</button>
             </div>
           {:else}
             <div class="grid max-h-[40dvh] grid-cols-[repeat(auto-fill,minmax(66px,1fr))] gap-1 overflow-y-auto pr-0.5 lg:max-h-[190px]">
@@ -1019,12 +1026,9 @@
             </div>
           {/if}
           <div class="text-[11px] text-muted tabular-nums">
-            {tr(
-              `Найдено: ${paletteFiltered.length} из ${BEES.length}${beeQuery || beeRarity !== 'all' ? ' · Enter — выбрать первую' : ''}`,
-              `Showing ${paletteFiltered.length} of ${BEES.length}${beeQuery || beeRarity !== 'all' ? ' · Enter picks the first' : ''}`,
-            )}
+            {t('import.paletteCount', { shown: paletteFiltered.length, total: BEES.length })}{#if beeQuery || beeRarity !== 'all'}{t('import.paletteCountHint')}{/if}
             {#if selectedIdx == null}
-              <span> · {tr('сначала выберите слот на скриншоте или в списке слотов', 'select a slot on the screenshot or in the slot list first')}</span>
+              <span> · {t('import.selectSlotFirst')}</span>
             {/if}
           </div>
         {/if}
@@ -1043,31 +1047,30 @@
         aria-live="polite"
       >
         <span>
-          ⚠ {tr(
-            `${summary.check} ячеек требуют проверки — выберите или очистите каждую перед сохранением`,
-            `${summary.check} cells need review — confirm or clear each one before saving`,
-          )}
+          ⚠ {t('import.cellsNeedReview', {
+            count: formatCount(i18n.lang, summary.check, CELL_FORMS[i18n.lang]),
+          })}
         </span>
         {#if firstCheckIdx != null}
           <button type="button" class={btnGhostSm} onclick={() => (selectedIdx = firstCheckIdx)}>
-            {tr('К спорной ячейке', 'Review uncertain cell')}
+            {t('import.reviewUncertainCell')}
           </button>
         {/if}
       </div>
     {/if}
     <div class="flex flex-wrap items-center gap-2.5">
       <p class="min-w-[210px] flex-1 text-[12.5px] leading-snug text-muted">
-        {tr(
-          `Проверка завершена? Это сохранит все ${filledCount} ячейки в ваш ${slotWord()} хайв и закроет импорт.`,
-          `Review done? This saves all ${filledCount} cells into your ${slotWord()} hive and closes the importer.`,
-        )}
+        {t('import.reviewDone', {
+          count: formatCount(i18n.lang, filledCount, CELL_FORMS[i18n.lang]),
+          side: slotWord(),
+        })}
       </p>
       <button
         type="button"
         class={btnGhostSm + ' max-md:order-2 max-md:min-h-11'}
         onclick={onClose}
       >
-        {tr('Закрыть без сохранения', 'Close without saving')}
+        {t('import.closeWithoutSaving')}
       </button>
       <button
         type="button"
@@ -1076,7 +1079,7 @@
         disabled={filledCount === 0 || summary.check > 0}
         aria-describedby={summary.check > 0 ? gateHintId : undefined}
         title={summary.check > 0
-          ? tr('Сначала проверьте каждую спорную ячейку', 'Resolve every uncertain cell first')
+          ? t('import.resolveUncertainFirst')
           : undefined}
       >
         {saveLabelText()} ({filledCount})
