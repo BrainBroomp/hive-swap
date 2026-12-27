@@ -135,6 +135,8 @@
 
   let selectedIdx = $state<number | null>(firstProblem());
   let onlyProblems = $state(false);
+  let orderMode = $state<'slot' | 'confidence'>('slot');
+  let pendingApply = $state<{ bee: string; targets: number[] } | null>(null);
   let autoNext = $state(true);
   let paletteOpen = $state(true);
   let imageOpen = $state(true);
@@ -169,7 +171,7 @@
   });
 
   const firstCheckIdx = $derived.by(() => {
-    for (let i = 0; i < size; i++) if (slotStatus(i) === 'check') return i;
+    for (const i of orderedProblems()) if (slotStatus(i) === 'check') return i;
     return null;
   });
 
@@ -188,6 +190,7 @@
     const prev = history[history.length - 1];
     if (!prev) return;
     history = history.slice(0, -1);
+    pendingApply = null;
     edited = prev.edited.map(cloneCell);
     manual = prev.manual.slice();
   }
@@ -200,9 +203,26 @@
   function pickForSelected(bee: string) {
     if (selectedIdx == null) return;
     const idx = selectedIdx;
+    const mates = selGroup;
     const cur = edited[idx];
     setCell(idx, { bee, gifted: cur?.gifted ?? false, mutation: cur?.mutation ?? null });
+    pendingApply = mates.length > 0 ? { bee, targets: mates } : null;
     if (autoNext) advanceToNextProblem(idx);
+  }
+  function applyPendingGroup() {
+    if (!pendingApply) return;
+    pushHistory();
+    for (const tIdx of pendingApply.targets) {
+      if (manual[tIdx]) continue;
+      const cur = edited[tIdx];
+      edited[tIdx] = {
+        bee: pendingApply.bee,
+        gifted: cur?.gifted ?? false,
+        mutation: cur?.mutation ?? null,
+      };
+      manual[tIdx] = true;
+    }
+    pendingApply = null;
   }
   function updateSelected(fn: (c: Cell) => Cell) {
     if (selectedIdx == null) return;
@@ -238,26 +258,32 @@
     }
   }
 
-  function advanceToNextProblem(from: number) {
-    for (let k = 1; k <= size; k++) {
-      const j = (from + k) % size;
-      if (!isResolved(j)) {
-        selectedIdx = j;
-        return;
-      }
+  /** Unresolved cells in the active review order (slot or lowest-confidence-first). */
+  function orderedProblems(): number[] {
+    const probs: number[] = [];
+    for (let i = 0; i < size; i++) if (!isResolved(i)) probs.push(i);
+    if (orderMode === 'confidence') {
+      probs.sort((a, b) => (recs[a]?.score ?? 0) - (recs[b]?.score ?? 0) || a - b);
     }
-    selectedIdx = null;
+    return probs;
+  }
+  function advanceToNextProblem(from: number) {
+    const list = orderedProblems();
+    if (!list.length) {
+      selectedIdx = null;
+      return;
+    }
+    const at = list.indexOf(from);
+    selectedIdx = list[(at + 1) % list.length];
   }
   function nextProblem() {
-    const start = selectedIdx == null ? -1 : selectedIdx;
-    for (let k = 1; k <= size; k++) {
-      const j = (start + k) % size;
-      if (!isResolved(j)) {
-        selectedIdx = j;
-        return;
-      }
+    const list = orderedProblems();
+    if (!list.length) {
+      pushToast(t('import.noUncertainLeft'), 'info');
+      return;
     }
-    pushToast(t('import.noUncertainLeft'), 'info');
+    const at = selectedIdx == null ? -1 : list.indexOf(selectedIdx);
+    selectedIdx = list[(at + 1) % list.length];
   }
   function stepSlot(delta: number) {
     if (size <= 0) return;
@@ -293,6 +319,9 @@
     if (Number.isInteger(idx) && idx >= 0 && idx < size) selectedIdx = idx;
   }
 
+  function hasSelection(): boolean {
+    return selectedIdx != null;
+  }
   function onKey(e: KeyboardEvent) {
     if (e.defaultPrevented) return;
     const el = e.target as HTMLElement | null;
@@ -315,6 +344,27 @@
       return;
     }
     if (typing) return;
+    if (
+      !e.ctrlKey && !e.metaKey && !e.altKey && hasSelection() &&
+      (e.key === '1' || e.key === '2' || e.key === '3')
+    ) {
+      const s = selRec?.top[Number(e.key) - 1];
+      if (s) {
+        e.preventDefault();
+        pickForSelected(s.bee);
+      }
+      return;
+    }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const tag = el?.tagName;
+      const onPickControl =
+        tag === 'BUTTON' && (el?.hasAttribute('data-suggestion') || el?.hasAttribute('data-slot'));
+      if (onPickControl || (tag !== 'BUTTON' && tag !== 'A' && tag !== 'SELECT')) {
+        e.preventDefault();
+        nextProblem();
+      }
+      return;
+    }
     if (e.key === '/') {
       e.preventDefault();
       void focusBeeSearch();
@@ -356,6 +406,11 @@
       }
       out.push(i);
     }
+    if (orderMode === 'confidence') {
+      const rank = (i: number) =>
+        recs[i]?.status === 'empty' ? 2 : (recs[i]?.score ?? 0);
+      out.sort((a, b) => rank(a) - rank(b) || a - b);
+    }
     return out;
   });
 
@@ -372,16 +427,21 @@
   // Cache crop PNGs by (cellIdx, gridVersion) so rapid selection changes never
   // regenerate the canvas/data URL for an already-visited cell (QR-60 / F17).
   let cropCache = new Map<string, string | null>();
+  let thumbCache = new Map<number, Uint8Array>();
   let gridVersion = 0;
   let lastGrid: GridParams | null = null;
   let lastImg: HTMLImageElement | null = null;
-  function cachedCropPreview(idx: number): string | null {
+  function syncCacheVersion() {
     if (grid !== lastGrid || img !== lastImg) {
       gridVersion++;
       lastGrid = grid;
       lastImg = img;
       cropCache.clear();
+      thumbCache.clear();
     }
+  }
+  function cachedCropPreview(idx: number): string | null {
+    syncCacheVersion();
     const key = `${gridVersion}:${idx}`;
     if (cropCache.has(key)) return cropCache.get(key) ?? null;
     const preview = cropPreviewFor(idx);
@@ -404,7 +464,9 @@
       manual = new Array<boolean>(size).fill(false);
       history = [];
       selectedIdx = firstProblem();
+      pendingApply = null;
       cropCache.clear();
+      thumbCache.clear();
       gridVersion++;
       lastGrid = grid;
       lastImg = img;
@@ -414,6 +476,71 @@
   const selRec = $derived(selectedIdx != null ? recs[selectedIdx] ?? null : null);
   const selCell = $derived(selectedIdx != null ? edited[selectedIdx] ?? null : null);
   const selPreview = $derived(selectedIdx == null ? null : cachedCropPreview(selectedIdx));
+
+  // Duplicate propagation (component-side): same predicted bee + near-identical
+  // 16x16 grayscale crop thumbs. The core result API exposes no cluster id
+  // (its internal cosine tying is unexposed), so grouping is computed here
+  // from img+grid — the same inputs cropPreviewFor uses.
+  const GROUP_DIST = 32;
+  function cellThumb(idx: number): Uint8Array | null {
+    syncCacheVersion();
+    const hit = thumbCache.get(idx);
+    if (hit) return hit;
+    try {
+      const { x, y } = cellCenter(idx, rows, grid);
+      const s = 0.8 * grid.ch;
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(img, x - s / 2, y - s / 2, s, s, 0, 0, 16, 16);
+      const data = ctx.getImageData(0, 0, 16, 16).data;
+      const out = new Uint8Array(256);
+      for (let p = 0; p < 256; p++) {
+        out[p] = (data[p * 4] + data[p * 4 + 1] + data[p * 4 + 2]) / 3;
+      }
+      thumbCache.set(idx, out);
+      return out;
+    } catch {
+      return null;
+    }
+  }
+  const selGroup = $derived.by((): number[] => {
+    if (selectedIdx == null) return [];
+    const pred = selRec?.bee ?? selCell?.bee;
+    if (!pred) return [];
+    const base = cellThumb(selectedIdx);
+    if (!base) return [];
+    const out: number[] = [];
+    for (let i = 0; i < size; i++) {
+      if (i === selectedIdx || manual[i]) continue;
+      if ((recs[i]?.bee ?? edited[i]?.bee) !== pred) continue;
+      const th = cellThumb(i);
+      if (!th) continue;
+      let sum = 0;
+      for (let p = 0; p < 256; p++) sum += Math.abs(th[p] - base[p]);
+      if (sum / 256 < GROUP_DIST) out.push(i);
+    }
+    return out;
+  });
+
+  const giftedUncertain = $derived.by(() => {
+    const p = selRec?.giftedProb;
+    if (p == null || !selCell) return false;
+    return (p >= 0.35 && p <= 0.65) || (p >= 0.5) !== selCell.gifted;
+  });
+  const mutationUncertain = $derived.by(() => {
+    const r = selRec;
+    if (!r || !selCell) return false;
+    if (r.mutationHint && r.mutationHint.confidence >= 0.3 && selCell.mutation !== r.mutationHint.group) {
+      return true;
+    }
+    const mp = r.mutationProb;
+    if (mp == null) return false;
+    return (mp >= 0.4 && !selCell.mutation) || (mp < 0.4 && !!selCell.mutation);
+  });
+  const stateUncertain = $derived(giftedUncertain || mutationUncertain);
 
   // Cap at 3 color checks per selected cell; the shell caches by (idx, bee).
   const colorChecks = $derived.by(() => {
@@ -656,6 +783,14 @@
               {t('label.uncertain')} <span class="tabular-nums opacity-80">{summary.problem}</span>
             </button>
           </div>
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label={t('import.orderAria')}>
+            <button type="button" class={chipCls} data-active={orderMode === 'slot'} onclick={() => (orderMode = 'slot')}>
+              {t('import.orderSlot')}
+            </button>
+            <button type="button" class={chipCls} data-active={orderMode === 'confidence'} onclick={() => (orderMode = 'confidence')}>
+              {t('import.orderConfidence')}
+            </button>
+          </div>
         </div>
         <div class="flex max-h-[104px] flex-wrap gap-1 overflow-y-auto pr-0.5">
           {#if slotList.length === 0}
@@ -715,6 +850,9 @@
                   <span class="grid size-[18px] place-items-center text-[10px] text-muted" aria-hidden="true">—</span>
                 {/if}
                 <span class="w-[11px] text-center text-[10px]" aria-hidden="true">{st === 'ok' ? '✓' : st === 'check' ? '?' : st === 'empty' ? '—' : '✕'}</span>
+                {#if st === 'check' && recs[i]}
+                  <span class="text-[10px] font-bold tabular-nums opacity-80">{formatPercent(i18n.lang, recs[i].score)}</span>
+                {/if}
               </button>
             {/each}
           {/if}
@@ -793,7 +931,7 @@
         </div>
 
         {#if selRec && (selRec.giftedProb != null || selRec.mutationProb != null || selRec.mutationHint)}
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line-2 bg-bg px-2.5 py-1.5 text-[11.5px] font-semibold text-muted tabular-nums">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border px-2.5 py-1.5 text-[11.5px] font-semibold text-muted tabular-nums {stateUncertain ? 'border-hazard/55 bg-hazard/[0.08]' : 'border-line-2 bg-bg'}">
             {#if selRec.giftedProb != null}
               <span>★ {t('import.giftedChance')} {formatPercent(i18n.lang, selRec.giftedProb)}</span>
             {/if}
@@ -802,6 +940,9 @@
             {/if}
             {#if selRec.mutationHint}
               <span>{t('import.hueHint')}: {mutationName(selRec.mutationHint.group, i18n.lang)} {formatPercent(i18n.lang, selRec.mutationHint.confidence)}</span>
+            {/if}
+            {#if stateUncertain}
+              <span class="inline-flex items-center rounded-full border border-hazard/60 bg-hazard/15 px-2 py-px text-[10.5px] font-extrabold text-hazard-soft">⚠ {t('import.verifyState')}</span>
             {/if}
           </div>
         {/if}
@@ -856,9 +997,18 @@
 
         {#if selRec && selRec.top.length > 0}
           <div class="flex flex-col gap-1.5">
-            <div class="text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{t('import.recognitionSuggestions')}</div>
-            <div class="flex flex-wrap gap-1.5">
-              {#each selRec.top as s (s.bee)}
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-[11px] font-extrabold uppercase tracking-[0.07em] text-eyebrow">{t('import.recognitionSuggestions')}</span>
+              <span class="text-[10.5px] text-faint">{t('import.suggestionKeysHint')}</span>
+            </div>
+            {#if selGroup.length > 0}
+              <div class="text-[11px] font-semibold text-muted">
+                {t('import.similarCellsHint', { count: formatCount(i18n.lang, selGroup.length, CELL_FORMS[i18n.lang]) })}
+                <span class="tabular-nums">{selGroup.map((g) => g + 1).join(', ')}</span>
+              </div>
+            {/if}
+            <div class="flex flex-col gap-1.5">
+              {#each selRec.top.slice(0, 3) as s, si (s.bee)}
                 {const cc = $derived(colorChecks[s.bee] ?? null)}
                 {const bucket = $derived(cc ? colorCheckBucket(cc.beeSim, cc.boxSim) : null)}
                 {const colorHint = $derived(
@@ -871,15 +1021,16 @@
                 )}
                 <button
                   type="button"
-                  class="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-control border border-line-2 bg-panel-2 py-1 pr-2 pl-[5px] text-text hover:border-gold/40 lg:min-h-0 {selCell?.bee === s.bee
+                  data-suggestion
+                  class="flex min-h-11 w-full items-center gap-2 rounded-control border px-2 py-1.5 text-left text-text transition-colors duration-[120ms] hover:border-gold/40 {selCell?.bee === s.bee
                     ? 'border-gold bg-gold/10'
-                    : ''}"
+                    : 'border-line-2 bg-panel-2'}"
                   onclick={() => pickForSelected(s.bee)}
                   title={`${beeName(s.bee, i18n.lang)} (${s.bee}) · ${formatPercent(i18n.lang, s.score)}${colorHint}${s.source === 'shape' ? t('import.byIconShape') : ''}`}
                 >
-                  <BeeTile bee={s.bee} imgClass="bee-tile size-[26px] flex-none rounded-[7px] p-0.5 object-contain" />
-                  <span class="truncate whitespace-nowrap text-xs font-bold">{beeName(s.bee, i18n.lang)}</span>
-                  <span class="text-[11px] font-extrabold text-gold-soft tabular-nums">{formatPercent(i18n.lang, s.score)}</span>
+                  <BeeTile bee={s.bee} imgClass="bee-tile size-[34px] flex-none rounded-[7px] p-0.5 object-contain" />
+                  <span class="min-w-0 flex-1 truncate text-[13px] font-bold">{beeName(s.bee, i18n.lang)}</span>
+                  <span class="text-[12px] font-extrabold text-gold-soft tabular-nums">{formatPercent(i18n.lang, s.score)}</span>
                   {#if bucket}
                     <span
                       class="size-[9px] flex-none rounded-full {bucketClass(bucket) === 'ok'
@@ -895,22 +1046,60 @@
                         : undefined}
                     ></span>
                   {/if}
+                  <kbd class="rounded-[5px] border border-line-2 bg-panel px-[5px] py-px text-[11px] font-extrabold text-muted" aria-hidden="true">{si + 1}</kbd>
                 </button>
               {/each}
             </div>
+            {#if selRec.top.length > 3}
+              <div class="flex flex-wrap gap-1.5">
+                {#each selRec.top.slice(3) as s (s.bee)}
+                  <button
+                    type="button"
+                    data-suggestion
+                    class="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-control border border-line-2 bg-panel-2 py-1 pr-2 pl-[5px] text-text hover:border-gold/40 lg:min-h-0 {selCell?.bee === s.bee
+                      ? 'border-gold bg-gold/10'
+                      : ''}"
+                    onclick={() => pickForSelected(s.bee)}
+                    title={`${beeName(s.bee, i18n.lang)} (${s.bee}) · ${formatPercent(i18n.lang, s.score)}${s.source === 'shape' ? t('import.byIconShape') : ''}`}
+                  >
+                    <BeeTile bee={s.bee} imgClass="bee-tile size-[26px] flex-none rounded-[7px] p-0.5 object-contain" />
+                    <span class="truncate whitespace-nowrap text-xs font-bold">{beeName(s.bee, i18n.lang)}</span>
+                    <span class="text-[11px] font-extrabold text-gold-soft tabular-nums">{formatPercent(i18n.lang, s.score)}</span>
+                  </button>
+                {/each}
+              </div>
+            {/if}
           </div>
         {/if}
 
+        {#if pendingApply}
+          <div class="flex flex-wrap items-center gap-2 rounded-control border border-gold/50 bg-gold/10 px-2.5 py-2">
+            <span class="min-w-0 flex-1 text-[12px] font-semibold leading-snug text-text">
+              {t('import.similarCellsHint', { count: formatCount(i18n.lang, pendingApply.targets.length, CELL_FORMS[i18n.lang]) })}
+              <b>{beeName(pendingApply.bee, i18n.lang)}</b>
+              <span class="tabular-nums text-muted">{pendingApply.targets.map((g) => g + 1).join(', ')}</span>
+            </span>
+            <button type="button" class={btnGhostSm} onclick={applyPendingGroup}>
+              {t('import.applyToSimilar', { count: formatCount(i18n.lang, pendingApply.targets.length) })}
+            </button>
+            <button
+              type="button"
+              class="grid size-8 flex-none place-items-center rounded-control border border-line-2 bg-panel-2 text-muted hover:text-text"
+              onclick={() => (pendingApply = null)}
+              aria-label={t('action.close')}
+            >×</button>
+          </div>
+        {/if}
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            class={chipCls}
+            class={chipCls + (giftedUncertain ? ' ring-2 ring-hazard/70' : '')}
             data-active={!!selCell?.gifted}
             onclick={() => updateSelected((c) => (c ? { ...c, gifted: !c.gifted } : c))}
             aria-pressed={!!selCell?.gifted}
             disabled={!selCell}
           >★ {t('label.gifted')}</button>
-          <label class="flex flex-wrap items-center gap-1.5 text-[11.5px] font-bold text-muted">
+          <label class="flex flex-wrap items-center gap-1.5 text-[11.5px] font-bold text-muted {mutationUncertain ? 'rounded-control px-1.5 py-1 ring-2 ring-hazard/70' : ''}">
             <span class="uppercase tracking-[0.07em] text-eyebrow">{t('label.mutation')}</span>
             <select
               class={inputCls + ' cursor-pointer [&>option]:bg-panel'}
