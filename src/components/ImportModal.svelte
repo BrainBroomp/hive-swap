@@ -19,7 +19,22 @@
     GridParams,
     ImageSource,
   } from "../lib/recognize";
-  import { formatCount, i18n, PLURAL_FORMS, t, type Lang, type PluralForms } from "../lib/i18n.svelte";
+  import { formatCount, i18n, PLURAL_FORMS, t } from "../lib/i18n.svelte";
+  import {
+    BoundedCache,
+    clipboardImageFile,
+    cropPreviewDataUrl,
+    exceedsImageCaps,
+    focusableIn,
+    gridDelta,
+    IMPORT_ROWS,
+    importCapsForPointer,
+    isEditableTarget,
+    PendingObjectUrls,
+    progressPercent,
+    validateImportFile,
+    type ImportStep,
+  } from "../lib/importFlow";
   import { pushToast } from "../lib/toasts.svelte";
   import type { ToastKind } from "../lib/uiTypes";
   import ImportCalibration from "./ImportCalibration.svelte";
@@ -48,23 +63,13 @@
     onToast,
   }: Props = $props();
 
-  const ROWS: Record<Lang, PluralForms> = {
-    en: { one: 'row', other: 'rows' },
-    ru: { one: 'ряд', few: 'ряда', many: 'рядов', other: 'рядов' },
-  };
+  type Step = ImportStep;
 
-  type Step = "upload" | "calibrate" | "review";
-
-  const MAX_FILE_BYTES = 25 * 1024 * 1024;
   // Coarse pointers get a tighter input cap; every device downscales to a
   // bounded working source before the RGBA snapshot (QR-14 / 24 F2).
   const coarsePointer =
     typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  const MAX_PIXELS = coarsePointer ? 12_000_000 : 40_000_000;
-  const MAX_SIDE = coarsePointer ? 4096 : 8192;
-  const WORKING_MAX_SIDE = 2048;
-  const WORKING_MAX_PIXELS = 4_000_000;
-  const COLOR_CACHE_LIMIT = 50;
+  const CAPS = importCapsForPointer(coarsePointer);
 
   const uid = $props.id();
   const titleId = "import-title-" + uid;
@@ -101,16 +106,13 @@
   let titleEl = $state<HTMLHeadingElement | undefined>();
   let fileRef = $state<HTMLInputElement | undefined>();
 
-  const pendingUrls = new Set<string>();
-  let currentUrl: string | null = null;
+  const pendingUrls = new PendingObjectUrls();
   let loadSeq = 0;
-  const colorCache = new Map<string, ColorCheck | null>();
+  const colorCache = new BoundedCache<string, ColorCheck | null>(CAPS.COLOR_CACHE_LIMIT);
 
   const rows = $derived(Math.round(size / 5));
   const natural = $derived(img ? sourceSize(img) : { w: 0, h: 0 });
-  const progressPct = $derived(
-    progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0,
-  );
+  const progressPct = $derived(progressPercent(progress.done, progress.total));
 
   type NotifyKind = ToastKind | "error";
 
@@ -119,17 +121,8 @@
     else pushToast(msg, kind === "ok" ? "info" : kind);
   }
 
-  function revokePendingUrls(keep?: string) {
-    for (const u of pendingUrls) {
-      if (u === keep) continue;
-      URL.revokeObjectURL(u);
-      pendingUrls.delete(u);
-      if (currentUrl === u) currentUrl = null;
-    }
-  }
-
   function revokeUrl() {
-    revokePendingUrls();
+    pendingUrls.clear();
   }
 
   function resetState() {
@@ -179,30 +172,24 @@
   });
 
   function loadFile(file: File) {
-    if (!file.type.startsWith("image/")) {
-      notify(
-        t("importModal.notAnImage"),
-        "warn",
-      );
+    const kind = validateImportFile(file, CAPS.MAX_FILE_BYTES);
+    if (kind === "notImage") {
+      notify(t("importModal.notAnImage"), "warn");
       return;
     }
-    if (file.size > MAX_FILE_BYTES) {
-      notify(
-        t("importModal.fileTooLarge"),
-        "error",
-      );
+    if (kind === "tooLarge") {
+      notify(t("importModal.fileTooLarge"), "error");
       return;
     }
     const seq = ++loadSeq;
     const url = URL.createObjectURL(file);
     pendingUrls.add(url);
-    currentUrl = url;
     const image = new Image();
     const fail = (msg: string, kind: NotifyKind = "warn") => {
       if (seq !== loadSeq) return;
       // Consistent reset on failure: release the failed URL and the previous
       // one, then return to upload with no stale img/grid/step left behind.
-      revokePendingUrls();
+      pendingUrls.clear();
       resetState();
       notify(msg, kind);
     };
@@ -211,7 +198,7 @@
       if (seq !== loadSeq) return;
       const w = image.naturalWidth;
       const h = image.naturalHeight;
-      if (w * h > MAX_PIXELS || w > MAX_SIDE || h > MAX_SIDE) {
+      if (exceedsImageCaps(w, h, CAPS)) {
         fail(
           t("importModal.imageTooLarge"),
           "error",
@@ -230,10 +217,10 @@
       }
       if (seq !== loadSeq) return;
       // Downscale before any RGBA snapshot so the working set stays bounded.
-      const working = prepareImageSource(image, WORKING_MAX_SIDE, WORKING_MAX_PIXELS);
+      const working = prepareImageSource(image, CAPS.WORKING_MAX_SIDE, CAPS.WORKING_MAX_PIXELS);
       // Only now that the new image decoded, passed limits and templates are
       // ready is it safe to release the previous object URL.
-      revokePendingUrls(url);
+      pendingUrls.revokeExcept(url);
       img = working;
       imgUrl = url;
       grid = autoDetectGrid(working, rows);
@@ -257,27 +244,11 @@
 
   function onPaste(e: ClipboardEvent) {
     if (!open || busy || (step !== "upload" && step !== "calibrate")) return;
-    const el = e.target as HTMLElement | null;
-    if (
-      el &&
-      (el.tagName === "INPUT" ||
-        el.tagName === "TEXTAREA" ||
-        el.tagName === "SELECT" ||
-        el.isContentEditable)
-    ) {
-      return;
-    }
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const it of items) {
-      if (it.kind === "file" && it.type.startsWith("image/")) {
-        const f = it.getAsFile();
-        if (f) {
-          e.preventDefault();
-          loadFile(f);
-          break;
-        }
-      }
+    if (isEditableTarget(e.target)) return;
+    const f = clipboardImageFile(e.clipboardData?.items ?? null);
+    if (f) {
+      e.preventDefault();
+      loadFile(f);
     }
   }
 
@@ -365,10 +336,6 @@
     if (colorCache.has(key)) return colorCache.get(key) ?? null;
     const { x, y } = cellCenter(idx, rows, grid);
     const result = colorCheckForBee(img, x, y, grid.ch, bee);
-    if (colorCache.size >= COLOR_CACHE_LIMIT) {
-      const oldest = colorCache.keys().next().value;
-      if (oldest !== undefined) colorCache.delete(oldest);
-    }
     colorCache.set(key, result);
     return result;
   }
@@ -376,16 +343,7 @@
   function cropPreviewFor(idx: number): string | null {
     if (!img || !grid) return null;
     const { x, y } = cellCenter(idx, rows, grid);
-    const c = document.createElement("canvas");
-    c.width = 132;
-    c.height = 132;
-    const ctx = c.getContext("2d");
-    if (!ctx) return null;
-    const s = 0.8 * grid.ch;
-    ctx.fillStyle = "#20160a";
-    ctx.fillRect(0, 0, 132, 132);
-    ctx.drawImage(img, x - s / 2, y - s / 2, s, s, 0, 0, 132, 132);
-    return c.toDataURL("image/png");
+    return cropPreviewDataUrl(img, x, y, grid.ch);
   }
 
   function finishClose() {
@@ -435,11 +393,7 @@
 
   function onShellKeyDown(e: KeyboardEvent) {
     if (e.key !== "Tab" || !shellEl) return;
-    const items = [
-      ...shellEl.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), [href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      ),
-    ].filter((el) => el.offsetParent !== null || el === document.activeElement);
+    const items = focusableIn(shellEl, document.activeElement);
     if (!items.length) return;
     const first = items[0];
     const last = items[items.length - 1];
@@ -513,7 +467,7 @@
         </div>
         <div class="flex items-center gap-2">
           <span class="chip !cursor-default tabular-nums max-xs:hidden">
-            {t("importModal.sizeRows", { size: formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang]), rows: formatCount(i18n.lang, rows, ROWS[i18n.lang]) })}
+            {t("importModal.sizeRows", { size: formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang]), rows: formatCount(i18n.lang, rows, IMPORT_ROWS[i18n.lang]) })}
           </span>
           <button
             type="button"
@@ -766,12 +720,7 @@
               if (img && grid) {
                 const before = grid;
                 const refined = refineGrid(img, rows, before);
-                const delta = Math.max(
-                  Math.abs(refined.cx - before.cx),
-                  Math.abs(refined.cy - before.cy),
-                  Math.abs(refined.cw - before.cw),
-                  Math.abs(refined.ch - before.ch),
-                );
+                const delta = gridDelta(before, refined);
                 if (delta < 0.5) {
                   notify(t('importModal.snapNoChange'), 'info');
                   return;
