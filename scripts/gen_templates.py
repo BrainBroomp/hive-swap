@@ -60,7 +60,8 @@ import json
 import math
 import re
 from collections import defaultdict
-from datetime import date
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image
@@ -352,6 +353,14 @@ def cluster_tables(per_bee_box: dict[str, tuple[float, float, float]],
 
 
 # --------------------------------------------------------------------- main
+def notice_date() -> str:
+    """Deterministic NOTICE date: SOURCE_DATE_EPOCH or the frozen generation date (F2)."""
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if epoch is not None:
+        return datetime.fromtimestamp(int(epoch), timezone.utc).date().isoformat()
+    return "2026-12-27"
+
+
 def main() -> None:
     bees = parse_bees()
     assert len(bees) == 46, f"expected 46 bees in bees.ts, got {len(bees)}"
@@ -568,7 +577,7 @@ def main() -> None:
         return lines
 
     notice = f"""templates.json — provenance and generation notice
-Generated: {date.today().isoformat()}
+Generated: {notice_date()}
 Generator: scripts/gen_templates.py (Pillow; pure Python)
 
 CONTENTS

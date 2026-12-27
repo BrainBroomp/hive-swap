@@ -5,14 +5,15 @@
  * --compare prints before/after deltas to stdout without overwriting the baseline
  * unless --out is also given. Generic across framework stacks (React/Svelte) and CSS systems.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 import type { Cell } from '../src/lib/hive';
 
 const ROOT = resolve(import.meta.dir, '..');
-const BUILD_DIR = '/tmp/opencode/hiveswap-metrics-build';
-const CODE_EXTS = new Set(['.ts', '.tsx', '.svelte', '.svelte.ts', '.css', '.json']);
+const BUILD_DIR = process.env.METRICS_BUILD_DIR ?? join(tmpdir(), 'hiveswap-metrics-build');
+const CODE_EXTS = new Set(['.ts', '.tsx', '.svelte', '.svelte.ts', '.css']);
 
 function codeExt(name: string): string {
   return name.endsWith('.svelte.ts') ? '.svelte.ts' : extname(name);
@@ -96,14 +97,10 @@ const header = await section(async () => {
 // ---------------------------------------------------------------- bundle ---
 const bundle = await section(async () => {
   const t0 = performance.now();
-  let buildError: string | undefined;
-  try {
-    await Bun.$`bunx vite build --outDir ${BUILD_DIR}`.cwd(ROOT).quiet();
-  } catch (e) {
-    buildError = errString(e);
-  }
+  // Clean build dir first so stale assets cannot inflate bundle size (M13).
+  rmSync(BUILD_DIR, { recursive: true, force: true });
+  await Bun.$`bunx vite build --outDir ${BUILD_DIR}`.cwd(ROOT).quiet();
   const buildMs = round(performance.now() - t0, 1);
-  if (buildError) return { error: buildError, buildMs };
 
   const htmlPath = join(BUILD_DIR, 'index.html');
   if (!existsSync(htmlPath)) return { error: 'built index.html not found: ' + htmlPath, buildMs };
@@ -131,7 +128,6 @@ const bundle = await section(async () => {
     scriptBytes,
     fontDataUrlBytes,
     imageDataUrlBytes,
-    jsonTemplateBytes: pngDataUrlCount, // approx: number of inlined PNG templates
     pngDataUrlCount,
   };
 });
@@ -139,15 +135,23 @@ const bundle = await section(async () => {
 // ------------------------------------------------------------------ code ---
 const code = await section(() => {
   const files: { path: string; loc: number; bytes: number }[] = [];
+  const dataJson: { files: number; loc: number; bytes: number } = { files: 0, loc: 0, bytes: 0 };
   const walk = (dir: string) => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, ent.name);
       if (ent.isDirectory()) walk(p);
-      else if (ent.isFile() && CODE_EXTS.has(codeExt(ent.name))) {
+      else if (ent.isFile()) {
         const buf = readFileSync(p);
         const text = buf.toString('utf8');
         const loc = text === '' ? 0 : text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length;
-        files.push({ path: p.slice(ROOT.length + 1), loc, bytes: buf.length });
+        if (CODE_EXTS.has(codeExt(ent.name))) {
+          files.push({ path: p.slice(ROOT.length + 1), loc, bytes: buf.length });
+        } else if (extname(ent.name) === '.json') {
+          // Generated data blobs are reported separately, not counted as code LOC (M10).
+          dataJson.files++;
+          dataJson.loc += loc;
+          dataJson.bytes += buf.length;
+        }
       }
     }
   };
@@ -171,6 +175,7 @@ const code = await section(() => {
   return {
     totalFiles: files.length,
     totalLoc: files.reduce((s, f) => s + f.loc, 0),
+    dataJson,
     cssBytes: files.filter((f) => f.path.endsWith('.css')).reduce((s, f) => s + f.bytes, 0),
     totalsByExtension,
     filesOver500Lines: files.filter((f) => f.loc > 500).map((f) => ({ path: f.path, loc: f.loc })),
@@ -216,7 +221,6 @@ const tests = await section(() => {
   }
   return {
     exitCode: proc.exitCode,
-    signal: proc.signal ?? null,
     timedOut: proc.exitCode === null,
     durationMs,
     pass: passM ? Number(passM[1]) : null,
@@ -470,6 +474,8 @@ function printCompare(base: Record<string, any>, cur: Record<string, any>): void
   const R = base.recognize ?? {}, r = cur.recognize ?? {};
 
   console.log('compare: ' + compareArg + ' -> current');
+  console.log('bun: ' + String(base.header?.bunVersion ?? '?') + ' -> ' + String(cur.header?.bunVersion ?? '?') +
+    ' | gitSha: ' + String(base.header?.gitSha ?? '?') + ' -> ' + String(cur.header?.gitSha ?? '?'));
   console.log(
     'bundle: gzip ' + fmtPair(b.gzipBytes, B.gzipBytes, 'B') +
     ' | raw ' + fmtPair(b.rawBytes, B.rawBytes, 'B') +
@@ -502,6 +508,14 @@ function printCompare(base: Record<string, any>, cur: Record<string, any>): void
     ' | fallbackDeleted ' + String(R.fallbackDeleted ?? false) + ' -> ' + String(r.fallbackDeleted ?? false) +
     ' | beeCount ' + fmtPair(r.beeCount, R.beeCount),
   );
+}
+
+const sectionErrors = Object.entries(data)
+  .filter(([, v]) => v && typeof v === 'object' && 'error' in v)
+  .map(([k, v]) => `${k}: ${(v as { error: string }).error}`);
+if (sectionErrors.length) {
+  console.error('metrics collection failed:\n  ' + sectionErrors.join('\n  '));
+  process.exit(1);
 }
 
 if (compareArg) {

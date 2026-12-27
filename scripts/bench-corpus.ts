@@ -2,10 +2,17 @@
 /**
  * Real-hive corpus benchmark (Bun + Pillow-generated RGBA fixtures).
  *
- *   bun scripts/bench-corpus.ts
+ *   bun scripts/bench-corpus.ts [--auto] [--loio]
  *
- * Decodes every image in dev/corpus/ to raw row-major RGBA in
- * /tmp/opencode/corpus-fixtures/, runs the CURRENT recognizer core
+ * --auto: use auto-detected grids (instead of manual labels.json grids) and
+ *         report the auto-detection candidate table.
+ * --loio: additive leave-one-image-out harvest validation; never writes logs.
+ * Env: CORPUS_DIR (default dev/corpus), CORPUS_FIXTURES_DIR (default
+ *      <tempdir>/hiveswap-corpus-fixtures), PYTHON_BIN, PYTHONPATH
+ *      (Pillow == 13.0.0 required).
+ *
+ * Decodes every image in CORPUS_DIR to raw row-major RGBA in
+ * CORPUS_FIXTURES_DIR, runs the CURRENT recognizer core
  * (autoDetectGridCore over rows 10..5, recognizePatchCore per cell without EM,
  * recognizeCellsCore full hive-wide pipeline), compares against manual visual /
  * post labels in docs/corpus/labels.json, and writes:
@@ -14,10 +21,15 @@
  *
  * No DOM/canvas: the exact same pure RGBA core used by the app.
  */
+import { existsSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import * as C from '../src/lib/recognizeCore';
 import { cellCenter, colRow, slotNumber } from '../src/lib/hive';
 import fixtures from '../src/lib/recognize.fixtures.json';
 import labelsJson from '../docs/corpus/labels.json';
+import { assertPillow, PILLOW_VERSION, runPythonScript } from './lib/python';
+import { loadCommittedFixtures, loadTemplatePatches } from './lib/fixtures';
 
 interface LabelEntry { bee: string; source: 'post' | 'visual' | 'user'; confidence: 'high' | 'med' }
 interface CorpusLabels {
@@ -29,12 +41,13 @@ interface CorpusLabels {
   notes?: Record<string, string>;
 }
 const L = labelsJson as CorpusLabels;
+const GRIDS = L.grid ?? {};
 
-const ROOT = new URL('..', import.meta.url).pathname;
-const CORPUS = ROOT + 'dev/corpus';
-const FIX = '/tmp/opencode/corpus-fixtures';
-const OUT_JSON = ROOT + 'docs/corpus/decision-logs.json';
-const OUT_MD = ROOT + 'docs/corpus/decision-logs.md';
+const ROOT = resolve(import.meta.dir, '..');
+const CORPUS = process.env.CORPUS_DIR ?? join(ROOT, 'dev/corpus');
+const FIX = process.env.CORPUS_FIXTURES_DIR ?? join(tmpdir(), 'hiveswap-corpus-fixtures');
+const OUT_JSON = join(ROOT, 'docs/corpus/decision-logs.json');
+const OUT_MD = join(ROOT, 'docs/corpus/decision-logs.md');
 const ROWS_TO_TRY = [10, 9, 8, 7, 6, 5];
 const AUTO_MODE = process.argv.includes('--auto');
 const LOIO_MODE = process.argv.includes('--loio');
@@ -53,29 +66,36 @@ const HARVEST_SOURCES: Record<string, { image: string; idx: number; ncc: number;
 /** Additive leave-one-image-out harvest validation; never writes decision logs. */
 async function runLoio(): Promise<void> {
   const meta = await ensureFixtures();
-  const baseline: C.GameTemplate[] = C.buildTemplatesFromPatches(
-    (fixtures as { bee: string; src: number; rgbaB64: string; kind?: string }[])
-      .filter((f) => f.kind !== 'synthcomp')
-      .map((f) => ({ bee: f.bee, src: f.src, rgba: new Uint8ClampedArray(Buffer.from(f.rgbaB64, 'base64')) })),
-  );
+  const basePatches = loadTemplatePatches(fixtures.filter((f) => f.kind !== 'synthcomp'));
+  const baseline: C.GameTemplate[] = C.buildTemplatesFromPatches(basePatches);
   // Regenerate each harvested 32x32 crop from its labeled source cell using
   // the exact samplePatch geometry of the harvest (no PNG decode needed).
   const harvestByBee = new Map<string, Uint8ClampedArray>();
   for (const [bee, h] of Object.entries(HARVEST_SOURCES)) {
     const m = meta.find((x) => x.image === h.image)!;
-    const data = new Uint8ClampedArray(await Bun.file(FIX + '/' + m.raw).arrayBuffer());
+    const data = new Uint8ClampedArray(await Bun.file(join(FIX, m.raw)).arrayBuffer());
+    if (data.length !== m.width * m.height * 4) {
+      throw new Error(`${m.raw}: expected ${m.width * m.height * 4} RGBA bytes, got ${data.length}`);
+    }
     const img: C.RgbaImage = { width: m.width, height: m.height, data };
     const rows = L.rows?.[m.image] ?? 10;
-    const grid = C.clampGrid(L.grid[m.image], m.width, m.height);
+    const manualGrid = GRIDS[m.image];
+    if (!manualGrid) throw new Error(`missing manual grid for ${m.image} in docs/corpus/labels.json`);
+    const grid = C.clampGrid(manualGrid, m.width, m.height);
     const { x, y } = cellCenter(h.idx, rows, grid);
     harvestByBee.set(bee, C.samplePatch(img, x, y, grid.ch, 0, 0));
   }
   const labeledImages = meta.filter((m) => Object.keys(L.labels?.[m.image] ?? {}).length > 0);
   const evalTop1 = async (m: Meta, tpls: C.GameTemplate[]): Promise<{ correct: number; labeled: number }> => {
-    const data = new Uint8ClampedArray(await Bun.file(FIX + '/' + m.raw).arrayBuffer());
+    const data = new Uint8ClampedArray(await Bun.file(join(FIX, m.raw)).arrayBuffer());
+    if (data.length !== m.width * m.height * 4) {
+      throw new Error(`${m.raw}: expected ${m.width * m.height * 4} RGBA bytes, got ${data.length}`);
+    }
     const img: C.RgbaImage = { width: m.width, height: m.height, data };
     const rows = L.rows?.[m.image] ?? 10;
-    const grid = C.clampGrid(L.grid[m.image], m.width, m.height);
+    const manualGrid = GRIDS[m.image];
+    if (!manualGrid) throw new Error(`missing manual grid for ${m.image} in docs/corpus/labels.json`);
+    const grid = C.clampGrid(manualGrid, m.width, m.height);
     const recs = C.recognizeCellsCore(img, grid, rows * 5, tpls, []);
     const labs = L.labels?.[m.image] ?? {};
     let correct = 0, labeled = 0;
@@ -91,7 +111,7 @@ async function runLoio(): Promise<void> {
   let baseTotal = 0, harvTotal = 0;
   for (const m of labeledImages) {
     const b = await evalTop1(m, baseline);
-    const active = baseline.map((t) => {
+    const active = basePatches.map((t) => {
       const h = HARVEST_SOURCES[t.bee];
       return h && h.image !== m.image && harvestByBee.has(t.bee)
         ? { ...t, rgba: harvestByBee.get(t.bee)! } : t;
@@ -109,37 +129,29 @@ async function runLoio(): Promise<void> {
 }
 
 
-const PY_FIXTURES = `
-import glob, json, os, sys
-from PIL import Image
-src, out = sys.argv[1], sys.argv[2]
-os.makedirs(out, exist_ok=True)
-meta = []
-for p in sorted(glob.glob(os.path.join(src, '*'))):
-    if not os.path.isfile(p): continue
-    im = Image.open(p).convert('RGBA')
-    name = os.path.basename(p)
-    raw = os.path.splitext(name)[0] + '.rgba'
-    with open(os.path.join(out, raw), 'wb') as f:
-        f.write(im.tobytes())
-    meta.append({'image': name, 'raw': raw, 'width': im.width, 'height': im.height})
-json.dump(meta, open(os.path.join(out, 'meta.json'), 'w'), indent=1)
-print('fixtures:', len(meta))
-`;
-
-async function pythonEnv(): Promise<{ bin: string; env: Record<string, string | undefined> }> {
-  const env: Record<string, string | undefined> = { ...process.env };
-  // Fixtures need python3 with Pillow (`pip install Pillow`); override via PYTHON_BIN if needed.
-  return { bin: env.PYTHON_BIN ?? 'python3', env };
+function checkCorpus(): void {
+  const expected = Object.keys(L.grid ?? {});
+  if (!existsSync(CORPUS) || !readdirSync(CORPUS).length) {
+    throw new Error(
+      `Corpus images not found in ${CORPUS}. Place the ${expected.length} images listed in ` +
+      'docs/corpus/README.md there, or set CORPUS_DIR to their directory.',
+    );
+  }
+  const present = new Set(readdirSync(CORPUS));
+  const missing = expected.filter((name) => !present.has(name));
+  if (missing.length) {
+    throw new Error(
+      `Missing ${missing.length} corpus image(s) in ${CORPUS}: ${missing.join(', ')}. ` +
+      'See docs/corpus/README.md for sources, or set CORPUS_DIR.',
+    );
+  }
 }
 
 async function ensureFixtures(): Promise<Meta[]> {
-  const { bin, env } = await pythonEnv();
-  const r = Bun.spawnSync([bin, '-c', PY_FIXTURES, CORPUS, FIX], { env });
-  if (r.exitCode !== 0) {
-    throw new Error('Pillow fixture generation failed: ' + new TextDecoder().decode(r.stderr));
-  }
-  return JSON.parse(await Bun.file(FIX + '/meta.json').text()) as Meta[];
+  assertPillow();
+  const out = runPythonScript(join(import.meta.dir, 'fixtures.py'), [CORPUS, FIX]);
+  console.log(out.trim());
+  return JSON.parse(await Bun.file(join(FIX, 'meta.json')).text()) as Meta[];
 }
 
 interface Meta { image: string; raw: string; width: number; height: number }
@@ -198,11 +210,7 @@ interface ImageLog {
   okPrecisionDen: number;
 }
 
-const templates: C.GameTemplate[] = C.buildTemplatesFromPatches(
-  fixtures
-    .filter((f) => f.kind !== 'synthcomp')
-    .map((f) => ({ bee: f.bee, src: f.src, rgba: new Uint8ClampedArray(Buffer.from(f.rgbaB64, 'base64')) })),
-);
+const templates: C.GameTemplate[] = loadCommittedFixtures(fixtures).templates;
 
 const COARSE = [-0.12, -0.06, 0, 0.06, 0.12];
 const FINE = [-0.03, 0, 0.03];
@@ -227,24 +235,29 @@ function colorSim(p: C.PatchDesc, t: C.PatchDesc): number {
   return 0.55 * h + 0.27 * boxSim(p, t) + 0.18 * Math.max(0, 1 - meanDist * 1.6);
 }
 
-/** Best (template, shift) component decomposition for one bee, mirroring recognizePatchCore. */
+/** Best (template, shift) component decomposition for one bee, mirroring the
+ *  core's 5x5 coarse + 3x3 fine shift search around the winning (tpl, fx, fy). */
 function componentsForBee(img: C.RgbaImage, cx: number, cy: number, ch: number, bee: string) {
   const tpls = templates.filter((t) => t.bee === bee);
   if (!tpls.length) return null;
-  let best: { rgb: number; edge: number; color: number; total: number; fx: number; fy: number } | null = null;
-  for (const fy of [...COARSE, ...FINE]) {
-    for (const fx of [...COARSE, ...FINE]) {
-      const p = C.descriptorFromRgba(C.samplePatch(img, cx, cy, ch, fx, fy));
-      for (const t of tpls) {
-        const rgb = dot(p.rgb, t.rgb, NPIX * 3);
-        const edge = dot(p.edge, t.edge, NPIX);
-        const color = colorSim(p, t);
-        const total = 0.6 * rgb + 0.26 * edge + 0.14 * color;
-        if (!best || total > best.total) best = { rgb, edge, color, total, fx, fy };
-      }
+  type Best = { tpl: C.GameTemplate; rgb: number; edge: number; color: number; total: number; fx: number; fy: number };
+  const state: { best: Best | null } = { best: null };
+  const evalShift = (fx: number, fy: number, candidates: C.GameTemplate[]): void => {
+    const p = C.descriptorFromRgba(C.samplePatch(img, cx, cy, ch, fx, fy));
+    for (const t of candidates) {
+      const rgb = dot(p.rgb, t.rgb, NPIX * 3);
+      const edge = dot(p.edge, t.edge, NPIX);
+      const color = colorSim(p, t);
+      const total = 0.6 * rgb + 0.26 * edge + 0.14 * color;
+      if (!state.best || total > state.best.total) state.best = { tpl: t, rgb, edge, color, total, fx, fy };
     }
+  };
+  for (const fy of COARSE) for (const fx of COARSE) evalShift(fx, fy, tpls);
+  if (state.best) {
+    const base = state.best;
+    for (const dy of FINE) for (const dx of FINE) evalShift(base.fx + dx, base.fy + dy, [base.tpl]);
   }
-  return best;
+  return state.best;
 }
 
 function fmt(n: number, d = 3): string { return n.toFixed(d); }
@@ -315,6 +328,7 @@ function errorWhy(
 }
 
 async function main(): Promise<void> {
+  checkCorpus();
   if (LOIO_MODE) { await runLoio(); return; }
   const meta = await ensureFixtures();
   const imageLogs: ImageLog[] = [];
@@ -323,16 +337,20 @@ async function main(): Promise<void> {
   const confusions = new Map<string, number>();
 
   for (const m of meta) {
-    const data = new Uint8ClampedArray(await Bun.file(FIX + '/' + m.raw).arrayBuffer());
+    const data = new Uint8ClampedArray(await Bun.file(join(FIX, m.raw)).arrayBuffer());
+    if (data.length !== m.width * m.height * 4) {
+      throw new Error(`${m.raw}: expected ${m.width * m.height * 4} RGBA bytes, got ${data.length}`);
+    }
     const img: C.RgbaImage = { width: m.width, height: m.height, data };
     const manual = L.grid?.[m.image];
     const rowOverride = L.rows?.[m.image];
-    const candidates = AUTO_MODE ? [] : ROWS_TO_TRY.map((rows) => evalCandidate(img, C.autoDetectGridCore(img, rows), rows));
+    // Candidates are evaluated lazily only when auto-detection is needed (M12).
+    let candidates: GridCandidate[] = [];
     let rows: number;
     let grid: C.GridParams;
     let gridSource: 'auto' | 'manual' | 'fallback';
     let autoMeanMargin: number | null = null;
-    let autoFellBack: number | null = null;
+    let autoFellBack: boolean | null = null;
     if (AUTO_MODE) {
       const dets = ROWS_TO_TRY.map((r) => C.autoDetectGridWithDiagnosticsCore(img, r, templates));
       const best = dets.sort((a, b) => b.score - a.score)[0];
@@ -340,12 +358,14 @@ async function main(): Promise<void> {
       grid = best.grid;
       gridSource = best.fellBack ? 'fallback' : 'auto';
       autoMeanMargin = best.meanMargin;
-      autoFellBack = best.fellBack ? 1 : 0;
+      autoFellBack = best.fellBack;
+      candidates = ROWS_TO_TRY.map((r) => evalCandidate(img, C.autoDetectGridCore(img, r), r));
     } else if (manual) {
       grid = C.clampGrid(manual, m.width, m.height);
       rows = rowOverride ?? 10;
       gridSource = 'manual';
     } else {
+      candidates = ROWS_TO_TRY.map((r) => evalCandidate(img, C.autoDetectGridCore(img, r), r));
       const sane = candidates.filter((c) => c.sanity && !c.nearDefault);
       const pool = sane.length ? sane : candidates.filter((c) => c.sanity);
       const best = (pool.length ? pool : candidates).sort((a, b) => b.heuristic - a.heuristic)[0];
@@ -360,10 +380,13 @@ async function main(): Promise<void> {
     }
     const trace: C.CellStageTrace[] = [];
     const finalRecs = C.recognizeCellsCore(img, grid, rows * 5, templates, trace);
-    const gridMatch = manual
+    // Non-tautological gridMatch: compare the auto-detected grid against the
+    // manual reference (never the clamped manual grid against itself).
+    const autoDiag = manual ? C.autoDetectGridWithDiagnosticsCore(img, rows, templates) : null;
+    const gridMatch = manual && autoDiag
       ? rows === (rowOverride ?? 10) &&
-        Math.hypot(grid.cx - manual.cx, grid.cy - manual.cy) < 0.25 * manual.ch &&
-        Math.abs(grid.cw - manual.cw) < 0.25 * manual.cw
+        Math.hypot(autoDiag.grid.cx - manual.cx, autoDiag.grid.cy - manual.cy) < 0.25 * manual.ch &&
+        Math.abs(autoDiag.grid.cw - manual.cw) < 0.25 * manual.cw
       : null;
     const imageLabels = L.labels?.[m.image] ?? {};
     const cells: CellLog[] = [];
@@ -493,7 +516,7 @@ async function main(): Promise<void> {
   const lines: string[] = [];
   lines.push('# Corpus decision logs (round 1)');
   lines.push('');
-  lines.push('Generated by `bun scripts/bench-corpus.ts` on the current `src/lib/recognizeCore.ts`.');
+  lines.push(`Generated by \`bun scripts/bench-corpus.ts\`${AUTO_MODE ? ' --auto' : ''} on the current \`src/lib/recognizeCore.ts\` (Pillow ${PILLOW_VERSION}, Bun ${Bun.version}).`);
   lines.push('Decision = final `recognizeCellsCore` (masked rescoring + hive-wide EM + cluster tying);');
   lines.push('`patchOnly` = `recognizePatchCore` on the same cell without hive-wide inference.');
   lines.push('');
@@ -520,14 +543,17 @@ async function main(): Promise<void> {
   lines.push('');
   lines.push('## Per-image grid decisions');
   lines.push('');
-  lines.push('| Image | Rows | Grid | Source | Sanity candidates (rows: heuristic) |');
-  lines.push('|---|---:|---|---|---|');
+  lines.push('| Image | Rows | Grid | Source | Auto matches manual? | Sanity candidates (rows: heuristic) |');
+  lines.push('|---|---:|---|---|---|---|');
   for (const il of imageLogs) {
-    const cands = il.gridCandidates.map((c) => `${c.rows}:${fmt(c.heuristic, 2)}${c.sanity ? '' : '*'}`).join(' ');
-    lines.push(`| ${il.image} | ${il.rows} | ${fmtGrid(il.grid)} | ${il.gridSource} | ${cands} |`);
+    const cands = il.gridCandidates.length
+      ? il.gridCandidates.map((c) => `${c.rows}:${fmt(c.heuristic, 2)}${c.sanity ? '' : '*'}`).join(' ')
+      : '(manual grid; candidates skipped)';
+    const match = il.gridMatch === null ? 'n/a' : (il.gridMatch ? 'yes' : 'no');
+    lines.push(`| ${il.image} | ${il.rows} | ${fmtGrid(il.grid)} | ${il.gridSource} | ${match} | ${cands} |`);
   }
   lines.push('');
-  lines.push('* = grid failed geometric sanity (ratio / bounds / scale).');
+  lines.push('* = grid failed geometric sanity (ratio / bounds / scale). `Auto matches manual?` compares the auto-detected grid to `docs/corpus/labels.json` (not the clamped manual grid to itself).');
   lines.push('');
   lines.push('## Per-cell decisions (labeled cells + errors)');
   lines.push('');
@@ -558,14 +584,31 @@ async function main(): Promise<void> {
   lines.push('');
   lines.push('## Perspective-board images (logged separately — not in flat Hive View stats)');
   lines.push('');
-  lines.push('`16-reddit-vfreobi8bz5g1.jpeg` (angled 3D board photo, tilted grid, Blessing');
-  lines.push('balloon occlusion, levels 14/15): flat-grid approximation rows=10,');
-  lines.push('cx=769 cy=665 cw=210 ch=195 → **0/50 `ok`**, 43 `check`, 7 `none`,');
-  lines.push('mean score 0.283. **Labeled per-row accuracy: N/A** (0 confident visual labels;');
-  lines.push('bottom-row bees are foreshortened/tilted away from camera, not front-facing');
-  lines.push('like template crops). Detector status split: top half (rows 6–10) 1/25 `ok`,');
-  lines.push('mean 0.266; bottom half (rows 1–5) 0/25 `ok`, mean 0.300. Full per-row table');
-  lines.push('and taxonomy entry in `docs/corpus/failure-analysis.md`.');
+  const persp = imageLogs.find((il) => il.image === '16-reddit-vfreobi8bz5g1.jpeg');
+  if (persp) {
+    const cells = persp.cells;
+    const count = (status: string) => cells.filter((c) => c.status === status).length;
+    const mean = cells.length ? cells.reduce((a, c) => a + c.score, 0) / cells.length : 0;
+    const halfStats = (top: boolean) => {
+      const h = cells.filter((c) => (colRow(c.idx).row >= 5) === top);
+      return {
+        ok: h.filter((c) => c.status === 'ok').length,
+        n: h.length,
+        mean: h.length ? h.reduce((a, c) => a + c.score, 0) / h.length : 0,
+      };
+    };
+    const top = halfStats(true), bottom = halfStats(false);
+    lines.push(`\`${persp.image}\` (angled 3D board photo, tilted grid, Blessing`);
+    lines.push(`balloon occlusion, levels 14/15): flat-grid approximation rows=${persp.rows},`);
+    lines.push(`${fmtGrid(persp.grid)} → **${count('ok')}/${cells.length} \`ok\`**, ${count('check')} \`check\`, ${count('none')} \`none\`,`);
+    lines.push(`mean score ${fmt(mean)}. **Labeled per-row accuracy: N/A** (0 confident visual labels;`);
+    lines.push('bottom-row bees are foreshortened/tilted away from camera, not front-facing');
+    lines.push(`like template crops). Detector status split: top half (rows 6–10) ${top.ok}/${top.n} \`ok\`,`);
+    lines.push(`mean ${fmt(top.mean)}; bottom half (rows 1–5) ${bottom.ok}/${bottom.n} \`ok\`, mean ${fmt(bottom.mean)}. Full per-row table`);
+    lines.push('and taxonomy entry in `docs/corpus/failure-analysis.md`.');
+  } else {
+    lines.push('`16-reddit-vfreobi8bz5g1.jpeg` not present in the current corpus run; see `docs/corpus/failure-analysis.md`.');
+  }
   lines.push('');
   await Bun.write(OUT_MD, lines.join('\n'));
   console.log('cheapRankRecall:', JSON.stringify(rankStats));
