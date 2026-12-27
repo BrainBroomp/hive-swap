@@ -51,20 +51,22 @@ export const GAME_MUTATION_COLORS: Readonly<Record<string, string>> = nullProtoC
 
 /**
  * Stable identity hues for active-combo groups on the board (Okabe-Ito based,
- * colorblind-distinguishable). Indexed by a combo's position in the board's
+ * colorblind-distinguishable) in high-lightness/high-saturation variants so
+ * perimeters pop on saturated bee hexes; the outline's dark casing stroke
+ * (ComboOutlines) keeps light hues visible on pale cells. Indexed by a combo's position in the board's
  * active-combo list and always paired with a non-color cue (the same index
  * rendered as a number badge), so groups stay traceable when hues repeat
  * after the eighth combo.
  */
 export const COMBO_HUES: readonly { bg: string; fg: string }[] = [
-  { bg: '#E69F00', fg: '#231a00' },
-  { bg: '#56B4E9', fg: '#082f49' },
-  { bg: '#009E73', fg: '#ffffff' },
-  { bg: '#F0E442', fg: '#231a00' },
-  { bg: '#0072B2', fg: '#ffffff' },
-  { bg: '#D55E00', fg: '#ffffff' },
-  { bg: '#CC79A7', fg: '#231a00' },
-  { bg: '#a3a3a3', fg: '#171717' },
+  { bg: '#FFB300', fg: '#231a00' },
+  { bg: '#4CC9FF', fg: '#06283d' },
+  { bg: '#00D084', fg: '#052e1b' },
+  { bg: '#FFEB3B', fg: '#231a00' },
+  { bg: '#2D9CFF', fg: '#06283d' },
+  { bg: '#FF6B35', fg: '#2b0e00' },
+  { bg: '#FF8FBA', fg: '#3d0a1e' },
+  { bg: '#D4D4D4', fg: '#171717' },
 ];
 
 /** Neutral fallback for unknown mutation ids (never a prototype key). */

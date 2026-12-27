@@ -391,6 +391,7 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
       }))}
       boardW={BASE_BOARD_W}
       boardH={baseH}
+      cellW={BASE_CELL_W}
     />
     <BoardHints {arrow} boardW={BASE_BOARD_W} boardH={baseH} />
   </div>

@@ -154,8 +154,8 @@
         {#if combo && comboIndex != null && comboHue && !preview && showComboBadge}
           <span
             aria-hidden="true"
-            class="pointer-events-none absolute top-[11%] right-[15%] z-[6] grid size-[21px] place-items-center rounded-full text-[12px] leading-none font-extrabold tabular-nums"
-            style="background:{comboHue.bg};color:{comboHue.fg};box-shadow:inset 0 0 0 1.5px rgba(0,0,0,0.4)"
+            class="pointer-events-none absolute top-[8%] right-[12%] z-[6] grid size-[28px] place-items-center rounded-full text-[15px] leading-none font-black tabular-nums"
+            style="background:{comboHue.bg};color:{comboHue.fg};box-shadow:0 0 0 2px rgba(0,0,0,0.7),0 2px 6px rgba(0,0,0,0.45)"
             >{comboIndex + 1}</span>
         {/if}
       </span>

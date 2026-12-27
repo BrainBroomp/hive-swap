@@ -243,7 +243,7 @@
         >
           <span
             aria-hidden="true"
-            class="grid size-[18px] flex-none place-items-center rounded-full text-[10px] leading-none font-extrabold tabular-nums"
+            class="grid size-[22px] flex-none place-items-center rounded-full text-[11px] leading-none font-extrabold tabular-nums"
             style="background:{COMBO_HUES[i % COMBO_HUES.length].bg};color:{COMBO_HUES[i % COMBO_HUES.length].fg}"
             >{i + 1}</span>
           <span>{c.combo.name}</span>
