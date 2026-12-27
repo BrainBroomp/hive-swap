@@ -40,6 +40,8 @@ import {
   mutationProbFromFeatures,
   perspectiveWarnCore,
   recognizeCellsCore,
+  recognizeCellsCoreAsync,
+  RecognitionAbortedError,
   recognizePatchCore,
   refineGridByIconsCore,
   SYNTH_SRC_BASE,
@@ -1441,5 +1443,31 @@ describe('F08 core invariants and single-source constants (QR-16 / QR-17)', () =
     const c = clampGrid({ cx: NaN, cy: Infinity, cw: NaN, ch: NaN }, 1000, 800);
     expect(Object.values(c).every(Number.isFinite)).toBe(true);
     expect(defaultGrid(1000, 800, 10).cw / defaultGrid(1000, 800, 10).ch).toBeCloseTo(CELL_ASPECT, 10);
+  });
+
+  test('chunked core matches sync core exactly, reports real progress and honours abort', async () => {
+    const rows = 5, size = 25, ch = 64, cw = ch * CELL_ASPECT;
+    const { img, grid } = hiveImage(rows, ch);
+    for (let i = 0; i < size; i++) {
+      const { x, y } = cellCenter(i, rows, grid);
+      drawBox(img, x, y, cw, ch, [150, 170, 180]);
+    }
+    const sync = recognizeCellsCore(img, grid, size, templates);
+    const progress: number[] = [];
+    const asyncRecs = await recognizeCellsCoreAsync(img, grid, size, templates, {
+      onProgress: (done, total) => { expect(total).toBe(size); progress.push(done); },
+      yieldEvery: 3,
+    });
+    expect(progress).toEqual(Array.from({ length: size }, (_, i) => i + 1));
+    expect(asyncRecs.map((r) => [r.bee, r.score, r.status, r.giftedProb, r.mutationProb]))
+      .toEqual(sync.map((r) => [r.bee, r.score, r.status, r.giftedProb, r.mutationProb]));
+    const ac = new AbortController();
+    const partial: number[] = [];
+    await expect(recognizeCellsCoreAsync(img, grid, size, templates, {
+      signal: ac.signal,
+      yieldEvery: 1,
+      onProgress: (done) => { partial.push(done); if (done === 2) ac.abort(); },
+    })).rejects.toBeInstanceOf(RecognitionAbortedError);
+    expect(partial).toEqual([1, 2]);
   });
 });

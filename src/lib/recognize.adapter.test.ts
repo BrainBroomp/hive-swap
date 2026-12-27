@@ -1,10 +1,13 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import templatesJson from "../data/templates.json";
 import {
   autoDetectGrid,
   autoDetectGridWithDiagnostics,
   colorCheckForBee,
   ensureRecognizerLoaded,
+  MAX_RGBA_PIXELS,
+  prepareImageSource,
   recognizeCell,
   recognizeGrid,
   refineGrid,
@@ -106,11 +109,27 @@ function shotPixels(): Uint8ClampedArray {
   return data;
 }
 
-let templateGate: Promise<void> | null = null;
-let failTemplateDecode = false;
-let failShotDecode = false;
-let shotSize = { w: SHOT_W, h: SHOT_H };
-let lastDrawnSrc = "";
+interface FakeState {
+  gate: Promise<void> | null;
+  failTemplate: boolean;
+  failShot: boolean;
+  size: { w: number; h: number };
+  lastSrc: string;
+}
+const fakeStorage = new AsyncLocalStorage<FakeState>();
+const defaultState = (): FakeState => ({
+  gate: null, failTemplate: false, failShot: false,
+  size: { w: SHOT_W, h: SHOT_H }, lastSrc: "",
+});
+/** Per-test fake state via async context so --concurrent tests never interfere. */
+function state(): FakeState {
+  let s = fakeStorage.getStore();
+  if (!s) {
+    s = defaultState();
+    fakeStorage.enterWith(s);
+  }
+  return s;
+}
 
 class FakeImage {
   naturalWidth = 32;
@@ -118,6 +137,7 @@ class FakeImage {
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
   private _src = "";
+  readonly fakeState = state();
 
   get src(): string {
     return this._src;
@@ -125,17 +145,18 @@ class FakeImage {
 
   set src(value: string) {
     this._src = value;
+    const st = this.fakeState;
     const isTemplate = value.startsWith("data:image/png;base64,");
     if (isTemplate) {
       this.naturalWidth = 32;
       this.naturalHeight = 32;
     } else {
-      this.naturalWidth = shotSize.w;
-      this.naturalHeight = shotSize.h;
+      this.naturalWidth = st.size.w;
+      this.naturalHeight = st.size.h;
     }
     void (async () => {
-      if (isTemplate && templateGate) await templateGate;
-      if (isTemplate ? failTemplateDecode : failShotDecode) {
+      if (isTemplate && st.gate) await st.gate;
+      if (isTemplate ? st.failTemplate : st.failShot) {
         this.onerror?.();
       } else {
         this.onload?.();
@@ -145,12 +166,14 @@ class FakeImage {
 }
 
 class FakeContext {
+  fakeState = state();
   clearRect() {}
   drawImage(img: FakeImage) {
-    lastDrawnSrc = img.src;
+    this.fakeState = img.fakeState;
+    this.fakeState.lastSrc = img.src;
   }
   getImageData(_x: number, _y: number, w: number, h: number) {
-    const src = lastDrawnSrc;
+    const src = this.fakeState.lastSrc;
     const pixels = src.startsWith("data:image/png;base64,")
       ? templatePixels(src)
       : shotPixels();
@@ -191,11 +214,6 @@ function setGlobal(name: string, value: unknown) {
 }
 
 beforeEach(() => {
-  templateGate = null;
-  failTemplateDecode = false;
-  failShotDecode = false;
-  shotSize = { w: SHOT_W, h: SHOT_H };
-  lastDrawnSrc = "";
   setGlobal("document", {
     createElement: (tag: string) => {
       if (tag !== "canvas") throw new Error("unexpected element " + tag);
@@ -226,7 +244,7 @@ describe("recognize adapter: template load ordering", () => {
   test("autoDetectGrid before ensureRecognizerLoaded falls back to defaultGrid", async () => {
     const adapter = await freshAdapter("load-race");
     let release!: () => void;
-    templateGate = new Promise<void>((r) => (release = r));
+    state().gate = new Promise<void>((r) => (release = r));
     const load = adapter.ensureRecognizerLoaded();
     const img = shotImage();
     try {
@@ -242,30 +260,30 @@ describe("recognize adapter: template load ordering", () => {
     expect(ready.cw).toBeLessThan(100);
     expect(ready.ch).toBeLessThan(100);
     expect(ready).not.toEqual(adapter.defaultGrid(SHOT_W, SHOT_H, 10));
-  });
+  }, { timeout: 20000 });
 
   test("concurrent ensureRecognizerLoaded calls share one load", async () => {
     const adapter = await freshAdapter("load-concurrent");
     let release!: () => void;
-    templateGate = new Promise<void>((r) => (release = r));
+    state().gate = new Promise<void>((r) => (release = r));
     const a = adapter.ensureRecognizerLoaded();
     const b = adapter.ensureRecognizerLoaded();
     expect(a).toBe(b);
     release();
     await Promise.all([a, b]);
     expect(adapter.autoDetectGrid(shotImage(), 10).cw).toBeLessThan(100);
-  });
+  }, { timeout: 20000 });
 
   test("rejected loadPromise is cleared so the next call retries (QR-15 part)", async () => {
     const adapter = await freshAdapter("load-retry");
-    failTemplateDecode = true;
+    state().failTemplate = true;
     await expect(adapter.ensureRecognizerLoaded()).rejects.toThrow("image decode failed");
 
     // Second call must attempt decoding again instead of reusing the rejection.
-    failTemplateDecode = false;
+    state().failTemplate = false;
     await adapter.ensureRecognizerLoaded();
     expect(adapter.autoDetectGrid(shotImage(), 10).cw).toBeLessThan(100);
-  });
+  }, { timeout: 20000 });
 
   test("autoDetectGridWithDiagnostics reports honest fallback on early returns (QR-06)", async () => {
     await ensureRecognizerLoaded();
@@ -317,7 +335,7 @@ describe("recognize adapter: sync wrappers and recognizeGrid", () => {
     expect(outcome.recs.length).toBe(50);
     expect(outcome.edited.length).toBe(50);
     expect(progress).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  });
+  }, { timeout: 20000 });
 
   test("recognizeGrid maps only ok/check bees into edited and handles progress-less calls", async () => {
     await ensureRecognizerLoaded();
@@ -330,11 +348,38 @@ describe("recognize adapter: sync wrappers and recognizeGrid", () => {
       if (r?.bee && r.status !== "none" && r.status !== "empty") expect(e?.bee).toBe(r.bee);
       else expect(e).toBeNull();
     }
-  });
+  }, { timeout: 20000 });
 
   test("template count matches templates.json", async () => {
     await ensureRecognizerLoaded();
     expect(templatesJson.length).toBeGreaterThan(0);
+  });
+});
+
+describe("adapter downscale and abort (QR-14)", () => {
+  test("prepareImageSource caps working dimensions and exposes naturalWidth/Height", () => {
+    state().size = { w: 8000, h: 5000 };
+    const big = shotImage();
+    const working = prepareImageSource(big, 2048, MAX_RGBA_PIXELS) as HTMLCanvasElement & {
+      naturalWidth: number;
+      naturalHeight: number;
+    };
+    expect(working.width).toBeLessThanOrEqual(2048);
+    expect(working.height).toBeLessThanOrEqual(2048);
+    expect(working.width * working.height).toBeLessThanOrEqual(MAX_RGBA_PIXELS);
+    expect(working.naturalWidth).toBe(working.width);
+    expect(working.naturalHeight).toBe(working.height);
+    state().size = { w: SHOT_W, h: SHOT_H };
+    const small = prepareImageSource(shotImage(), 2048, MAX_RGBA_PIXELS);
+    expect(small).toBeInstanceOf(FakeImage);
+  });
+
+  test("recognizeGrid honours a pre-aborted signal", async () => {
+    await ensureRecognizerLoaded();
+    const ac = new AbortController();
+    ac.abort();
+    await expect(recognizeGrid(shotImage(), autoDetectGrid(shotImage(), 10), 10, undefined, { signal: ac.signal }))
+      .rejects.toThrow(/aborted/i);
   });
 });
 

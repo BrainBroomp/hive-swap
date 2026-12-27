@@ -1617,47 +1617,72 @@ export function tieVisualClusters(
   }
 }
 
-export function recognizeCellsCore(
+/** Raised by the chunked core when an AbortSignal cancels recognition. */
+export class RecognitionAbortedError extends Error {
+  constructor() {
+    super('Recognition aborted');
+    this.name = 'AbortError';
+  }
+}
+
+interface HiveWorkState {
+  rows: number;
+  size: number;
+  recs: CellRecognition[];
+  scores: Float64Array[];
+  vectors: (Float32Array | null)[];
+  frozen: boolean[];
+  patchBee: (string | null)[];
+}
+
+function initHiveWork(size: number): HiveWorkState {
+  return {
+    rows: Math.round(size / 5),
+    size,
+    recs: new Array(size),
+    scores: new Array(size),
+    vectors: new Array(size).fill(null),
+    frozen: new Array(size).fill(false),
+    patchBee: new Array(size).fill(null),
+  };
+}
+
+/** One cell's patch + masked rescoring + cluster vector (shared by sync/async). */
+function prepareHiveCell(
+  st: HiveWorkState,
   img: RgbaImage,
   grid: GridParams,
-  size: number,
+  i: number,
   templates: GameTemplate[],
   trace?: CellStageTrace[],
-): CellRecognition[] {
-  const rows = Math.round(size / 5);
-  const recs: CellRecognition[] = new Array(size);
-  const scores: Float64Array[] = new Array(size);
-  const centers: { x: number; y: number }[] = new Array(size);
-  const vectors: (Float32Array | null)[] = new Array(size).fill(null);
-  const frozen: boolean[] = new Array(size).fill(false);
-  const patchBee: (string | null)[] = new Array(size).fill(null);
-
-  for (let i = 0; i < size; i++) {
-    const { x, y } = cellCenter(i, rows, grid);
-    centers[i] = { x, y };
-    const r = recognizePatchCore(img, x, y, grid.ch, templates);
-    const sc = r.scores ? Float64Array.from(r.scores) : new Float64Array(BEE_IDS.length).fill(-1);
-    scores[i] = sc;
-    recs[i] = r;
-    patchBee[i] = r.bee;
-    const margin = (r.top[0]?.score ?? 0) - (r.top[1]?.score ?? 0);
-    // High-confidence patch-only ok cells are frozen: hive-wide inference may
-    // not change their bee, and they are the only valid cluster-tie anchors.
-    frozen[i] = r.status === 'ok' && r.score >= OK_SCORE && margin >= OK_MARGIN;
-    if (r.status !== 'empty' && !r.empty) {
-      const pMargin = (r.top[0]?.score ?? 0) - (r.top[1]?.score ?? 0);
-      if (!frozen[i] && pMargin <= MASKED_MARGIN_MAX) maskedRescoreTop3(r, sc, img, x, y, grid.ch, templates);
-      vectors[i] = clusterVector(descriptorFromRgba(samplePatch(img, x, y, grid.ch, 0, 0), grid.ch >= DIGIT_MASK_MIN_CH && grid.ch <= DIGIT_MASK_MAX_CH));
-    }
-    if (trace) {
-      let mb = -1;
-      if (r.status !== 'empty' && !r.empty) {
-        for (let b = 0; b < BEE_IDS.length; b++) if (mb < 0 || sc[b] > sc[mb]) mb = b;
-      }
-      trace[i] = { patch: patchBee[i], masked: mb >= 0 ? BEE_IDS[mb] : null, em: null, final: null, frozen: frozen[i] };
-    }
+): void {
+  const { x, y } = cellCenter(i, st.rows, grid);
+  const r = recognizePatchCore(img, x, y, grid.ch, templates);
+  const sc = r.scores ? Float64Array.from(r.scores) : new Float64Array(BEE_IDS.length).fill(-1);
+  st.scores[i] = sc;
+  st.recs[i] = r;
+  st.patchBee[i] = r.bee;
+  const margin = (r.top[0]?.score ?? 0) - (r.top[1]?.score ?? 0);
+  // High-confidence patch-only ok cells are frozen: hive-wide inference may
+  // not change their bee, and they are the only valid cluster-tie anchors.
+  st.frozen[i] = r.status === 'ok' && r.score >= OK_SCORE && margin >= OK_MARGIN;
+  if (r.status !== 'empty' && !r.empty) {
+    const pMargin = (r.top[0]?.score ?? 0) - (r.top[1]?.score ?? 0);
+    if (!st.frozen[i] && pMargin <= MASKED_MARGIN_MAX) maskedRescoreTop3(r, sc, img, x, y, grid.ch, templates);
+    st.vectors[i] = clusterVector(descriptorFromRgba(samplePatch(img, x, y, grid.ch, 0, 0), grid.ch >= DIGIT_MASK_MIN_CH && grid.ch <= DIGIT_MASK_MAX_CH));
   }
+  if (trace) {
+    let mb = -1;
+    if (r.status !== 'empty' && !r.empty) {
+      for (let b = 0; b < BEE_IDS.length; b++) if (mb < 0 || sc[b] > sc[mb]) mb = b;
+    }
+    trace[i] = { patch: st.patchBee[i], masked: mb >= 0 ? BEE_IDS[mb] : null, em: null, final: null, frozen: st.frozen[i] };
+  }
+}
 
+/** EM frequency prior + final adjusted top-1/status (shared by sync/async). */
+function applyEmFinal(st: HiveWorkState, trace?: CellStageTrace[]): void {
+  const { recs, scores, frozen, patchBee, size } = st;
   // --- EM frequency prior -------------------------------------------------
   const nb = BEE_IDS.length;
   const counts = new Float64Array(nb);
@@ -1737,7 +1762,16 @@ export function recognizeCellsCore(
     r.scores = adj;
     if (trace) trace[i].em = r.bee;
   }
+}
 
+/** Cluster tying, gifted/mutation heads and perspective warning (shared). */
+function applyHeads(
+  st: HiveWorkState,
+  img: RgbaImage,
+  grid: GridParams,
+  trace?: CellStageTrace[],
+): void {
+  const { recs, vectors, frozen, size, rows } = st;
   // --- Visual cluster tying (union-find) ----------------------------------
   tieVisualClusters(recs, vectors, frozen);
 
@@ -1791,7 +1825,56 @@ export function recognizeCellsCore(
   }
 
   if (trace) for (let i = 0; i < size; i++) trace[i].final = recs[i].bee;
-  return recs;
+}
+
+/** Synchronous hive-wide inference (identical phases to the async variant). */
+export function recognizeCellsCore(
+  img: RgbaImage,
+  grid: GridParams,
+  size: number,
+  templates: GameTemplate[],
+  trace?: CellStageTrace[],
+): CellRecognition[] {
+  const st = initHiveWork(size);
+  for (let i = 0; i < size; i++) prepareHiveCell(st, img, grid, i, templates, trace);
+  applyEmFinal(st, trace);
+  applyHeads(st, img, grid, trace);
+  return st.recs;
+}
+
+export interface ChunkedCoreOptions {
+  signal?: AbortSignal;
+  /** Called with real completed cell count (0..size) during patch evaluation. */
+  onProgress?: (done: number, total: number) => void;
+  /** Cells between event-loop yields (default 2). */
+  yieldEvery?: number;
+}
+
+/** Chunked main-thread hive-wide inference: yields to the UI and honours abort
+ *  at cell boundaries. Produces byte-identical results to recognizeCellsCore. */
+export async function recognizeCellsCoreAsync(
+  img: RgbaImage,
+  grid: GridParams,
+  size: number,
+  templates: GameTemplate[],
+  options: ChunkedCoreOptions = {},
+  trace?: CellStageTrace[],
+): Promise<CellRecognition[]> {
+  const { signal, onProgress, yieldEvery = 2 } = options;
+  const yieldToUi = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  if (signal?.aborted) throw new RecognitionAbortedError();
+  const st = initHiveWork(size);
+  for (let i = 0; i < size; i++) {
+    if (signal?.aborted) throw new RecognitionAbortedError();
+    prepareHiveCell(st, img, grid, i, templates, trace);
+    if (onProgress) onProgress(i + 1, size);
+    if (i % Math.max(1, yieldEvery) === yieldEvery - 1) await yieldToUi();
+  }
+  if (signal?.aborted) throw new RecognitionAbortedError();
+  applyEmFinal(st, trace);
+  applyHeads(st, img, grid, trace);
+  if (signal?.aborted) throw new RecognitionAbortedError();
+  return st.recs;
 }
 
 // --------------------------------------------------------------- grid math

@@ -7,14 +7,17 @@
     colorCheckForBee,
     defaultGrid,
     ensureRecognizerLoaded,
+    prepareImageSource,
     recognizeGrid,
     refineGrid,
+    sourceSize,
     summarizeRecognition,
   } from "../lib/recognize";
   import type {
     CellRecognition,
     ColorCheck,
     GridParams,
+    ImageSource,
   } from "../lib/recognize";
   import { formatCount, i18n, PLURAL_FORMS, t, type Lang, type PluralForms } from "../lib/i18n.svelte";
   import { pushToast } from "../lib/toasts.svelte";
@@ -53,8 +56,14 @@
   type Step = "upload" | "calibrate" | "review";
 
   const MAX_FILE_BYTES = 25 * 1024 * 1024;
-  const MAX_PIXELS = 40_000_000;
-  const MAX_SIDE = 8192;
+  // Coarse pointers get a tighter input cap; every device downscales to a
+  // bounded working source before the RGBA snapshot (QR-14 / 24 F2).
+  const coarsePointer =
+    typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const MAX_PIXELS = coarsePointer ? 12_000_000 : 40_000_000;
+  const MAX_SIDE = coarsePointer ? 4096 : 8192;
+  const WORKING_MAX_SIDE = 2048;
+  const WORKING_MAX_PIXELS = 4_000_000;
   const COLOR_CACHE_LIMIT = 50;
 
   const uid = $props.id();
@@ -70,13 +79,14 @@
       : null;
 
   let step = $state<Step>("upload");
-  let img = $state.raw<HTMLImageElement | null>(null);
+  let img = $state.raw<ImageSource | null>(null);
   let imgUrl = $state<string | null>(null);
   let grid = $state<GridParams | null>(null);
   let recs = $state<(CellRecognition | null)[]>(new Array(50).fill(null));
   let edited = $state<Cell[]>(emptyCells());
   let busy = $state(false);
   let progress = $state({ done: 0, total: 0 });
+  let activeAbort: AbortController | null = null;
   let dirty = $state(false);
   let gridDirty = $state(false);
   // Whether the grid placement came from auto-detect/snap or the user's hand.
@@ -97,9 +107,7 @@
   const colorCache = new Map<string, ColorCheck | null>();
 
   const rows = $derived(Math.round(size / 5));
-  const natural = $derived(
-    img ? { w: img.naturalWidth, h: img.naturalHeight } : { w: 0, h: 0 },
-  );
+  const natural = $derived(img ? sourceSize(img) : { w: 0, h: 0 });
   const progressPct = $derived(
     progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0,
   );
@@ -134,6 +142,8 @@
     recs = new Array(50).fill(null);
     edited = emptyCells();
     busy = false;
+    activeAbort?.abort();
+    activeAbort = null;
     progress = { done: 0, total: 0 };
     dirty = false;
     gridDirty = false;
@@ -219,12 +229,14 @@
         return;
       }
       if (seq !== loadSeq) return;
+      // Downscale before any RGBA snapshot so the working set stays bounded.
+      const working = prepareImageSource(image, WORKING_MAX_SIDE, WORKING_MAX_PIXELS);
       // Only now that the new image decoded, passed limits and templates are
       // ready is it safe to release the previous object URL.
       revokePendingUrls(url);
-      img = image;
+      img = working;
       imgUrl = url;
-      grid = autoDetectGrid(image, rows);
+      grid = autoDetectGrid(working, rows);
       templatesReady = true;
       recs = new Array(50).fill(null);
       edited = emptyCells();
@@ -296,9 +308,15 @@
     dragOver = false;
   }
 
+  function cancelRecognition() {
+    activeAbort?.abort();
+  }
+
   async function runRecognition() {
     if (!img || !grid || busy) return;
     const seq = loadSeq;
+    const controller = new AbortController();
+    activeAbort = controller;
     busy = true;
     progress = { done: 0, total: size };
     statusMsg = "";
@@ -307,9 +325,17 @@
       await ensureRecognizerLoaded();
       templatesReady = true;
       if (seq !== loadSeq || !img || !grid) return;
-      const outcome = await recognizeGrid(img, grid, size, (done, total) => {
-        if (seq === loadSeq) progress = { done, total };
-      });
+      const outcome = await recognizeGrid(
+        img,
+        grid,
+        size,
+        (done, total) => {
+          if (seq === loadSeq) {
+            progress = { done, total };
+          }
+        },
+        { signal: controller.signal },
+      );
       if (seq !== loadSeq) return;
       recs = outcome.recs;
       edited = outcome.edited;
@@ -322,10 +348,14 @@
       step = "review";
     } catch (err) {
       if (seq !== loadSeq) return;
+      if (controller.signal.aborted) return;
       console.error(err);
       notify(t("import.recognitionFailed"), "warn");
     } finally {
-      if (seq === loadSeq) busy = false;
+      if (seq === loadSeq) {
+        busy = false;
+        activeAbort = null;
+      }
     }
   }
 
@@ -394,7 +424,11 @@
       confirmRerun = false;
       return;
     }
-    if (busy) return;
+    if (busy) {
+      e.preventDefault();
+      cancelRecognition();
+      return;
+    }
     e.preventDefault();
     requestClose();
   }
@@ -559,8 +593,15 @@
             aria-valuemax={progress.total}
             aria-valuetext={t("importModal.recognizingPct", { pct: formatCount(i18n.lang, progressPct) })}
           >
-            <div class="mb-1.5 text-xs font-bold tabular-nums text-text">
-              {t("importModal.recognizingPct", { pct: formatCount(i18n.lang, progressPct) })}
+            <div class="mb-1.5 flex items-center justify-between gap-2 text-xs font-bold tabular-nums text-text">
+              <span>{t("importModal.recognizingPct", { pct: formatCount(i18n.lang, progressPct) })}</span>
+              <button
+                type="button"
+                class={btnGhostSm}
+                onclick={cancelRecognition}
+              >
+                {t("action.cancel")}
+              </button>
             </div>
             <div class="h-[7px] overflow-hidden rounded-full bg-text/15">
               <div
@@ -767,7 +808,7 @@
         {:else if step === "review" && img && imgUrl && grid}
           <ImportReview
             {hiveId}
-            {img}
+            img={img as HTMLImageElement}
             {imgUrl}
             {grid}
             {size}

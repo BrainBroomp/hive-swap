@@ -6,9 +6,12 @@ import {
   COLOR_MID,
   COLOR_OK,
   N,
+  assertRgbaImage,
   autoDetectGridCore,
   autoDetectGridWithDiagnosticsCore,
   buildTemplatesFromPatches,
+  RecognitionAbortedError,
+  recognizeCellsCoreAsync,
   clampGrid,
   colorCheckBucket,
   colorCheckForBeeCore,
@@ -20,7 +23,6 @@ import {
   mutationFeatures,
   mutationHintFromFeatures,
   mutationProbFromFeatures,
-  recognizeCellsCore,
   recognizePatchCore,
   refineGridByIconsCore,
   summarizeRecognition,
@@ -105,7 +107,42 @@ export interface RecognitionOutcome {
 
 let loadPromise: Promise<void> | null = null;
 let gameTemplates: GameTemplate[] = [];
-const imageRgbaCache = new WeakMap<HTMLImageElement, RgbaImage>();
+/** Downscaled working source accepted by the adapter (QR-14). */
+export type ImageSource = HTMLImageElement | HTMLCanvasElement;
+/** Hard cap on the cached RGBA snapshot (2000x2000 = 16MB; QR-14/17). */
+export const MAX_RGBA_PIXELS = 4_000_000;
+const imageRgbaCache = new WeakMap<ImageSource, RgbaImage>();
+
+export function sourceSize(img: ImageSource): { w: number; h: number } {
+  const w = 'naturalWidth' in img ? img.naturalWidth : img.width;
+  const h = 'naturalHeight' in img ? img.naturalHeight : img.height;
+  return { w, h };
+}
+
+/** Downscale before snapshotting so the working RGBA stays bounded (QR-14). */
+export function prepareImageSource(
+  img: HTMLImageElement,
+  maxSide = 2048,
+  maxPixels = MAX_RGBA_PIXELS,
+): ImageSource {
+  const { w, h } = sourceSize(img);
+  if (!(w > 0 && h > 0)) throw new RangeError('prepareImageSource: invalid image dimensions');
+  if (w <= maxSide && h <= maxSide && w * h <= maxPixels) return img;
+  const scale = Math.min(maxSide / w, maxSide / h, Math.sqrt(maxPixels / (w * h)));
+  const dw = Math.max(1, Math.floor(w * scale));
+  const dh = Math.max(1, Math.floor(h * scale));
+  const canvas = makeCanvas(dw, dh) as HTMLCanvasElement & {
+    naturalWidth: number;
+    naturalHeight: number;
+  };
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('canvas 2d context unavailable');
+  ctx.drawImage(img, 0, 0, dw, dh);
+  // Keep HTMLImageElement-shaped dimensions for UI consumers (ImportReview viewBox).
+  Object.defineProperty(canvas, 'naturalWidth', { get: () => canvas.width });
+  Object.defineProperty(canvas, 'naturalHeight', { get: () => canvas.height });
+  return canvas;
+}
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -123,16 +160,20 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Full-image RGBA snapshot, cached per HTMLImageElement. */
-function rgbaFromImage(img: HTMLImageElement): RgbaImage {
+/** Bounded RGBA snapshot, cached per working image source. */
+function rgbaFromImage(img: ImageSource): RgbaImage {
   const cached = imageRgbaCache.get(img);
   if (cached) return cached;
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
+  const { w, h } = sourceSize(img);
+  if (!(w > 0 && h > 0) || w * h > MAX_RGBA_PIXELS) {
+    throw new RangeError('rgbaFromImage: image exceeds the pixel cap');
+  }
   const canvas = makeCanvas(w, h);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('canvas 2d context unavailable');
   ctx.drawImage(img, 0, 0);
   const snapshot: RgbaImage = { width: w, height: h, data: ctx.getImageData(0, 0, w, h).data };
+  assertRgbaImage(snapshot);
   imageRgbaCache.set(img, snapshot);
   return snapshot;
 }
@@ -168,7 +209,7 @@ export function ensureRecognizerLoaded(): Promise<void> {
  * hive-wide EM). Also computes giftedProb / mutationProb / mutationHint using
  * the absolute logistic only (relativeGold = 0, no hive median available).
  */
-export function recognizeCell(img: HTMLImageElement, cx: number, cy: number, ch: number): CellRecognition {
+export function recognizeCell(img: ImageSource, cx: number, cy: number, ch: number): CellRecognition {
   const rgba = rgbaFromImage(img);
   const r = recognizePatchCore(rgba, cx, cy, ch, gameTemplates);
   // rows=1 makes cellCenter(0, 1, grid) === (cx, cy).
@@ -186,7 +227,7 @@ export function recognizeCell(img: HTMLImageElement, cx: number, cy: number, ch:
  * specific bee (inner icon colours and box/rarity background separately).
  */
 export function colorCheckForBee(
-  img: HTMLImageElement,
+  img: ImageSource,
   cx: number,
   cy: number,
   ch: number,
@@ -196,12 +237,12 @@ export function colorCheckForBee(
 }
 
 /** Finds the main honeycomb in a full screenshot. */
-export function autoDetectGrid(img: HTMLImageElement, rows: number): GridParams {
+export function autoDetectGrid(img: ImageSource, rows: number): GridParams {
   return autoDetectGridCore(rgbaFromImage(img), rows, gameTemplates);
 }
 
 /** Auto grid detection with confidence / fallback diagnostics (additive API). */
-export function autoDetectGridWithDiagnostics(img: HTMLImageElement, rows: number) {
+export function autoDetectGridWithDiagnostics(img: ImageSource, rows: number) {
   return autoDetectGridWithDiagnosticsCore(rgbaFromImage(img), rows, gameTemplates);
 }
 
@@ -210,28 +251,31 @@ export function autoDetectGridWithDiagnostics(img: HTMLImageElement, rows: numbe
  * (ImportCalibration Snap button). Uses the cached full-image RGBA snapshot;
  * the core falls back to the input grid when too few icon observations exist.
  */
-export function refineGrid(img: HTMLImageElement, rows: number, grid: GridParams): GridParams {
+export function refineGrid(img: ImageSource, rows: number, grid: GridParams): GridParams {
   return refineGridByIconsCore(rgbaFromImage(img), rows, grid);
 }
 
-/** Recognizes all cells of a grid, yielding to the event loop between rows. */
+export interface RecognizeGridOptions {
+  /** Aborts chunked core evaluation between cells. */
+  signal?: AbortSignal;
+}
+
+/** Recognizes all cells of a grid with honest incremental progress and abort. */
 export async function recognizeGrid(
-  img: HTMLImageElement,
+  img: ImageSource,
   grid: GridParams,
   size: number,
   onProgress?: (done: number, total: number) => void,
+  options: RecognizeGridOptions = {},
 ): Promise<RecognitionOutcome> {
   await ensureRecognizerLoaded();
-  // Hive-wide inference (score matrix, masked rescoring, EM prior, cluster tying)
-  // runs in the pure core; yield once so the UI can paint before the heavy pass.
-  await new Promise((r) => setTimeout(r, 0));
-  const coreRecs = recognizeCellsCore(rgbaFromImage(img), grid, size, gameTemplates);
+  if (options.signal?.aborted) throw new RecognitionAbortedError();
+  const coreRecs = await recognizeCellsCoreAsync(rgbaFromImage(img), grid, size, gameTemplates, {
+    signal: options.signal,
+    onProgress,
+  });
   const recs: (CellRecognition | null)[] = new Array(50).fill(null);
-  for (let idx = 0; idx < size; idx++) {
-    recs[idx] = coreRecs[idx];
-    if (onProgress) onProgress(idx + 1, size);
-    if (idx % 3 === 2) await new Promise((r) => setTimeout(r, 0));
-  }
+  for (let idx = 0; idx < size; idx++) recs[idx] = coreRecs[idx];
   const edited: (Cell | null)[] = new Array(50).fill(null);
   for (let i = 0; i < size; i++) {
     const r = recs[i];
