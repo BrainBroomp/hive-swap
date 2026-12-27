@@ -1,5 +1,5 @@
 {
-  description = "HiveSwap dev shell — Bun 1.5.0 + Python/Pillow";
+  description = "HiveSwap dev shell — Bun 1.5.0";
   inputs = { nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable"; };
   outputs = { self, nixpkgs }:
     let
@@ -27,10 +27,9 @@
         default = pkgs.mkShell {
           packages = [
             (bun150 pkgs)
-            (pkgs.python3.withPackages (ps: [ ps.pillow ]))
           ];
           shellHook = ''
-            echo "bun $(bun --version) | python $(python3 --version) | Pillow $(python3 -c 'import PIL; print(PIL.__version__)')"
+            echo "bun $(bun --version)"
           '';
         };
       });

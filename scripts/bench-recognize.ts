@@ -8,7 +8,7 @@
  *       with 24 real templates + 46 shape-fallback glyphs (8558507).
  * NEW = current src/lib/recognizeCore.ts with 56 templates (22 real + 34 synth).
  */
-import { LABELS, UNKNOWN_CELLS } from '../dev/labels';
+import { LABELS, UNKNOWN_CELLS } from './bench-labels';
 import { BEES } from '../src/data/bees';
 import fixturesJson from '../src/lib/recognize.fixtures.json';
 import { cellCenter } from '../src/lib/hive';
@@ -370,7 +370,7 @@ const raw = new Uint8ClampedArray(await Bun.file(`${FIX}/docs-shot.rgba.raw`).ar
 
 
   if (!is16by9) {
-    say('**Robustness finding — screenshot geometry mismatch:** `docs/import-review-en.jpg` is **not** a 16:9 full-screen game capture; it is a 1600×1000 (8:5) UI screenshot with the game view embedded as a small sub-panel. Scaling `dev/labels.ts` `TRUE_GRID` by `(jpgW/1920, jpgH/1080)` is therefore invalid and grid (iii) is **skipped**. As shown below, NEW auto-detection still locates the embedded hive and agrees with the labels (36/39 top1), while OLD auto-detection locks onto a different gold region and collapses to near chance (1/39); a shared-grid OLD row is added to separate grid detection from recognition quality.');
+    say('**Robustness finding — screenshot geometry mismatch:** `docs/import-review-en.jpg` is **not** a 16:9 full-screen game capture; it is a 1600×1000 (8:5) UI screenshot with the game view embedded as a small sub-panel. Scaling `scripts/bench-labels.ts` `TRUE_GRID` by `(jpgW/1920, jpgH/1080)` is therefore invalid and grid (iii) is **skipped**. As shown below, NEW auto-detection still locates the embedded hive and agrees with the labels (36/39 top1), while OLD auto-detection locks onto a different gold region and collapses to near chance (1/39); a shared-grid OLD row is added to separate grid detection from recognition quality.');
     say();
   } else {
     say(`Aspect matches 16:9; scaled TRUE_GRID = ${fmtGrid(scaledTrue!)}.`);
@@ -444,7 +444,7 @@ const raw = new Uint8ClampedArray(await Bun.file(`${FIX}/docs-shot.rgba.raw`).ar
   say();
   say('- **OLD (before)**: verbatim pre-rewrite algorithm snapshot `scripts/bench-oldcore.ts` from commit `5a5b3bd` (7×7 shift search over 24 real templates from `8558507:src/data/templates.json`, plus 46 BSS Tools alpha-glyph shape-fallback templates from `8558507:src/data/fallback.json` capped at 0.62; no hive-wide inference).');
   say('- **NEW (after)**: current `src/lib/recognizeCore.ts` (per-bee colour pre-filter keeping the top 24 bees ≈32/56 templates fully shift-searched per cell, 5×5 coarse + 3×3 fine shift search, empty-crop detection, 56 templates = 22 real + 34 synthesized; single-cell `recognizePatchCore` used for the per-cell timing/accuracy comparison, hive-wide `recognizeCellsCore` reported separately).');
-  say('- **Ground truth**: `dev/labels.ts` (39 labeled cells of 50, 11 `UNKNOWN_CELLS` covered by beequips / uncertain). `top1` and `top3` are computed on the 39 labeled cells; `okCount` is status `ok` on labeled cells, `okPrecision` = (ok & correct) / ok; `checkCount`, `noneCount`, `emptyCount`, `unknownOk` are over all 50 cells.');
+  say('- **Ground truth**: `scripts/bench-labels.ts` (39 labeled cells of 50, 11 `UNKNOWN_CELLS` covered by beequips / uncertain). `top1` and `top3` are computed on the 39 labeled cells; `okCount` is status `ok` on labeled cells, `okPrecision` = (ok & correct) / ok; `checkCount`, `noneCount`, `emptyCount`, `unknownOk` are over all 50 cells.');
   say('- **Timing**: `performance.now()` around each per-cell call, 3 full passes, per-cell median of the 3 passes then median over 50 cells (and median 50-cell total). Bun/JIT warm-up means absolute ms are indicative, not cross-machine guarantees.');
   say('- **Patch classification (B/C/D)**: a 32×32 RGBA patch is wrapped as a 32×32 `RgbaImage` and classified at `cx=cy=16, ch=32/0.72`, so `samplePatch` returns the exact patch pixels.');
   say();
@@ -665,7 +665,7 @@ const raw = new Uint8ClampedArray(await Bun.file(`${FIX}/docs-shot.rgba.raw`).ar
   say('## Caveats');
   say();
   say('- `docs/import-review-en.jpg` is a JPEG-compressed UI screenshot, not the original PNG/RAW game capture; JPEG artifacts and the embedded downscaled game view alter pixel descriptors relative to the 32×32 PNG templates.');
-  say('- `dev/labels.ts` is heavily skewed: Vector ×16 and Precise ×8 account for 24 of 39 labeled cells, so random guessing over the 14 labeled bees would score roughly (16²+8²)/39² ≈ 15% top1; over 46 bees, chance is much lower. All 39 labeled bees are among the **14 original real-template bees**, so this screenshot cannot measure accuracy on the 32 bees that only NEW can mark `ok`. Treat top1 as a single-screenshot measurement, not a population estimate.');
+  say('- `scripts/bench-labels.ts` is heavily skewed: Vector ×16 and Precise ×8 account for 24 of 39 labeled cells, so random guessing over the 14 labeled bees would score roughly (16²+8²)/39² ≈ 15% top1; over 46 bees, chance is much lower. All 39 labeled bees are among the **14 original real-template bees**, so this screenshot cannot measure accuracy on the 32 bees that only NEW can mark `ok`. Treat top1 as a single-screenshot measurement, not a population estimate.');
   say('- Synth→real (B) and leave-one-out (F) transfers are **proxy** tests on 32×32 template patches, not independent real screenshots; they measure descriptor compatibility, not end-to-end accuracy on unseen hives. Section C is a benchmark artifact (missing synth templates for 10/12 bees) and must not be read as a transfer rate.');
   say('- Capability (D) counts bees eligible for `ok`, not accuracy on those bees; self-match rates are upper bounds measured on the templates themselves.');
   say('- Gifted/mutation counts (E) are unvalidated heuristic outputs with no ground truth.');
