@@ -1289,3 +1289,76 @@ describe('F05 patch scoring and pruning (QR-04 / QR-05)', () => {
     for (const s of r.scores!) expect(s).toBe(-1);
   });
 });
+
+describe('F06 descriptor construction (QR-10 / R7 / R9)', () => {
+  test('digit ROI masking neutralizes upper-left strokes without touching unmasked descriptors', () => {
+    const rgba = new Uint8ClampedArray(32 * 32 * 4);
+    for (let i = 0; i < 32 * 32; i++) {
+      const o = i * 4;
+      rgba[o] = 180; rgba[o + 1] = 200; rgba[o + 2] = 160; rgba[o + 3] = 255;
+    }
+    // White level-digit strokes with dark outline inside the upper-left ROI.
+    for (let y = 2; y < 9; y++) {
+      for (let x = 2; x < 10; x++) {
+        const o = (y * 32 + x) * 4;
+        const digit = (x === 3 || x === 7 || (y === 4 && x >= 3 && x <= 7));
+        rgba[o] = digit ? 250 : 20;
+        rgba[o + 1] = digit ? 250 : 20;
+        rgba[o + 2] = digit ? 245 : 20;
+      }
+    }
+    // A dark feature outside the ROI keeps the Sobel edge vector non-degenerate.
+    for (let y = 20; y < 25; y++) {
+      for (let x = 20; x < 25; x++) {
+        const o = (y * 32 + x) * 4;
+        rgba[o] = 30; rgba[o + 1] = 30; rgba[o + 2] = 30;
+      }
+    }
+    const plain = descriptorFromRgba(rgba);
+    const masked = descriptorFromRgba(rgba, true);
+    // Unmasked path is bit-identical to the default call.
+    expect(Array.from(descriptorFromRgba(rgba, false).rgb)).toEqual(Array.from(plain.rgb));
+    // Masked ROI contributes zero to RGB and Sobel edge vectors.
+    for (let y = 0; y < 12; y++) {
+      for (let x = 0; x < 14; x++) {
+        const i = y * 32 + x;
+        expect(masked.rgb[i * 3]).toBe(0);
+        expect(masked.rgb[i * 3 + 1]).toBe(0);
+        expect(masked.rgb[i * 3 + 2]).toBe(0);
+        expect(masked.edge[i]).toBe(0);
+      }
+    }
+    // Both descriptors remain L2-normalized; box colour is unaffected.
+    const norm = (v: Float32Array): number => Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+    expect(norm(masked.rgb)).toBeCloseTo(1, 5);
+    expect(norm(masked.edge)).toBeCloseTo(1, 5);
+    // Box colour shifts slightly because the ROI overlaps the left box strip.
+    for (let c = 0; c < 3; c++) expect(masked.box[c]).toBeCloseTo(plain.box[c], 2);
+    expect(Array.from(masked.rgb)).not.toEqual(Array.from(plain.rgb));
+  });
+
+  test('per-size adaptation tightens the sampled crop only for small cells', () => {
+    const W = 200;
+    const H = 200;
+    const data = new Uint8ClampedArray(W * H * 4);
+    // Vertical boundary at x=90 distinguishes 0.68*ch from 0.72*ch at ch=30.
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const o = (y * W + x) * 4;
+        data[o] = x < 90 ? 255 : 0;
+        data[o + 1] = 128;
+        data[o + 2] = 64;
+        data[o + 3] = 255;
+      }
+    }
+    const img: RgbaImage = { width: W, height: H, data };
+    const small = samplePatch(img, 100, 100, 30, 0, 0);
+    // 0.68*30/2 = 10.2 -> output x=2 centre at 90.89375: bilinear taps x=90
+    // (weight 0.106) and x=91 (0) -> ~27. The former 0.72*30 crop centres at
+    // 90.3875 -> ~156.
+    expect(small[(16 * 32 + 2) * 4]).toBeLessThan(50);
+    // Large cells keep the 0.72*ch crop: 0.72*64/2 = 23.04 -> x=2 at 79.84 < 90 -> 255.
+    const large = samplePatch(img, 100, 100, 64, 0, 0);
+    expect(large[(16 * 32 + 2) * 4]).toBe(255);
+  });
+});
