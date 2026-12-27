@@ -1,11 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { catalogBtnGhost as btnGhost, catalogBtnGhostSm as btnGhostSm, catalogBtnTarget as btnTarget, catalogChipCls as chipCls, catalogInputCls as inputCls, catalogStatusChip as statusChip } from "../lib/uiStyle";
-  import BeeTile from "./BeeTile.svelte";
+  import { catalogBtnGhost as btnGhost, catalogBtnGhostSm as btnGhostSm } from "../lib/uiStyle";
   import {
     COMBOS,
-    GIFT_TREAT,
-    MUTATION_TREAT,
     applyComboToCells,
     buildComboPlan,
     builtCombo,
@@ -28,16 +25,9 @@
     type MutationFilter,
   } from "../lib/comboCatalogModel";
   import type { Cell } from "../lib/hive";
-  import ComboShape from "./ComboShape.svelte";
-  import {
-    beeName,
-    comboNeedsLabel,
-    formatCount,
-    mutationName,
-    plural,
-    PLURAL_FORMS,
-  } from "../lib/i18n/index";
-  import type { Lang, PluralForms } from "../lib/i18n/index";
+  import CatalogToolbar from "./CatalogToolbar.svelte";
+  import ComboCard from "./ComboCard.svelte";
+  import { plural, PLURAL_FORMS } from "../lib/i18n/index";
   import { i18n, t } from "../lib/i18n.svelte";
 
   interface Props {
@@ -92,30 +82,7 @@
   let expandedCodes = $state<Set<string>>(new Set());
   let planCache = $state<Map<string, ComboPlan>>(new Map());
 
-  const STEP_FORMS: Record<Lang, PluralForms> = {
-    en: { one: "step", other: "steps" },
-    ru: { one: "шаг", few: "шага", many: "шагов", other: "шагов" },
-  };
 
-  const sizeFilters = $derived([
-    { value: 0, label: t("catalog.anySize") },
-    {
-      value: 3,
-      label: formatCount(i18n.lang, 3, PLURAL_FORMS.bees[i18n.lang]),
-    },
-    {
-      value: 4,
-      label: formatCount(i18n.lang, 4, PLURAL_FORMS.bees[i18n.lang]),
-    },
-    {
-      value: 5,
-      label: formatCount(i18n.lang, 5, PLURAL_FORMS.bees[i18n.lang]),
-    },
-    {
-      value: 6,
-      label: formatCount(i18n.lang, 6, PLURAL_FORMS.bees[i18n.lang]),
-    },
-  ]);
 
   const filters = $derived<CatalogFilters>({
     query,
@@ -286,11 +253,6 @@
     onApply(c.code);
   }
 
-  function treatLabel(treat: string | null): string {
-    if (treat === GIFT_TREAT) return t("catalog.treatStar");
-    if (treat === MUTATION_TREAT) return t("catalog.treatBitterberries");
-    return treat ?? "";
-  }
 </script>
 
 <div class="flex flex-col gap-3">
@@ -359,255 +321,49 @@
     </div>
   </div>
 
-  <div class="panel-card relative flex flex-col gap-3 p-3 pt-4">
-    <div class="flex flex-wrap gap-2">
-      <div class="relative min-w-[220px] flex-1">
-        <svg
-          class="text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
-        </svg>
-        <input
-          class={inputCls + " w-full pl-9"}
-          type="search"
-          placeholder={t("catalog.searchPlaceholder")}
-          bind:value={query}
-          oninput={clearHighlight}
-          aria-label={t("catalog.searchCombos")}
-        />
-      </div>
-      <select
-        class={inputCls + " min-w-[190px] cursor-pointer max-md:w-full"}
-        bind:value={sort}
-        onchange={clearHighlight}
-        aria-label={t("catalog.sortingAria")}
-      >
-        <option value="default">{t("catalog.sortByCode")}</option>
-        <option value="size">{t("catalog.sortLargest")}</option>
-        <option value="name">{t("catalog.sortByName")}</option>
-      </select>
-    </div>
-
-    <div class="flex flex-wrap items-start gap-x-[22px] gap-y-2.5">
-      <div class="flex flex-wrap items-center gap-2">
-        <span
-          id="catalog-group-size"
-          class=" text-muted text-[20px] leading-none font-semibold whitespace-nowrap max-md:text-[13px]"
-          >{t("catalog.size")}</span
-        >
-        <div
-          class="flex flex-wrap gap-[5px]"
-          role="group"
-          aria-labelledby="catalog-group-size"
-        >
-          {#each sizeFilters as s (s.value)}
-            <button
-              type="button"
-              class={chipCls}
-              data-active={sizeFilter === s.value}
-              aria-pressed={sizeFilter === s.value}
-              onclick={() => {
-                sizeFilter = s.value;
-                clearHighlight();
-              }}>{s.label}</button
-            >
-          {/each}
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <span
-          id="catalog-group-gifted"
-          class=" text-muted text-[20px] leading-none font-semibold whitespace-nowrap max-md:text-[13px]"
-          >{t("catalog.gifted")}</span
-        >
-        <div
-          class="flex flex-wrap gap-[5px]"
-          role="group"
-          aria-labelledby="catalog-group-gifted"
-        >
-          <button
-            type="button"
-            class={chipCls}
-            data-active={giftedFilter === "all"}
-            aria-pressed={giftedFilter === "all"}
-            onclick={() => {
-              giftedFilter = "all";
-              clearHighlight();
-            }}>{t("label.any")}</button
-          >
-          <button
-            type="button"
-            class={chipCls}
-            data-active={giftedFilter === "no"}
-            aria-pressed={giftedFilter === "no"}
-            onclick={() => {
-              giftedFilter = "no";
-              clearHighlight();
-            }}>{t("catalog.noGifted")}</button
-          >
-          <button
-            type="button"
-            class={chipCls}
-            data-active={giftedFilter === "yes"}
-            aria-pressed={giftedFilter === "yes"}
-            onclick={() => {
-              giftedFilter = "yes";
-              clearHighlight();
-            }}>★ {t("catalog.giftedRequired")}</button
-          >
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <span
-          id="catalog-group-mutation"
-          class=" text-muted text-[20px] leading-none font-semibold whitespace-nowrap max-md:text-[13px]"
-          >{t("label.mutation")}</span
-        >
-        <div
-          class="flex flex-wrap gap-[5px]"
-          role="group"
-          aria-labelledby="catalog-group-mutation"
-        >
-          <button
-            type="button"
-            class={chipCls}
-            data-active={mutationFilter === "all"}
-            aria-pressed={mutationFilter === "all"}
-            onclick={() => {
-              mutationFilter = "all";
-              clearHighlight();
-            }}>{t("label.any")}</button
-          >
-          <button
-            type="button"
-            class={chipCls}
-            data-active={mutationFilter === "no"}
-            aria-pressed={mutationFilter === "no"}
-            onclick={() => {
-              mutationFilter = "no";
-              clearHighlight();
-            }}>{t("catalog.noMutation")}</button
-          >
-          <button
-            type="button"
-            class={chipCls}
-            data-active={mutationFilter === "yes"}
-            aria-pressed={mutationFilter === "yes"}
-            onclick={() => {
-              mutationFilter = "yes";
-              clearHighlight();
-            }}>{t("catalog.withMutation")}</button
-          >
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <span
-          id="catalog-group-availability"
-          class=" text-muted text-[20px] leading-none font-semibold whitespace-nowrap max-md:text-[13px]"
-          >{t("catalog.availability")}</span
-        >
-        <div
-          class="flex flex-wrap gap-[5px]"
-          role="group"
-          aria-labelledby="catalog-group-availability"
-        >
-          <button
-            type="button"
-            class={chipCls}
-            data-active={onlyBuildable}
-            aria-pressed={onlyBuildable}
-            aria-describedby={hasCurrent
-              ? undefined
-              : "catalog-only-buildable-hint"}
-            disabled={!hasCurrent}
-            onclick={() => {
-              onlyBuildable = !onlyBuildable;
-              clearHighlight();
-            }}
-            title={hasCurrent ? t("catalog.fromMyBeesTitle") : undefined}
-          >
-            {onlyBuildable ? "✓ " : ""}{t("catalog.fromMyBeesWithTreats")}
-          </button>
-          {#if !hasCurrent}
-            <span
-              id="catalog-only-buildable-hint"
-              class="text-muted text-[11px] leading-[1.3]"
-              >{t("catalog.fillCurrentFirst")}</span
-            >
-          {/if}
-          {#if anyFilter}
-            <button type="button" class={chipCls} onclick={resetFilters}
-              >✕ {t("action.resetFilters")}</button
-            >
-          {/if}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  {#if onlyBuildable && hasCurrent}
-    <div
-      class="rounded-control border-line-strong bg-panel-2 text-text mb-2.5 flex flex-wrap items-center gap-2.5 border px-3 py-2.5 text-[13px] leading-[1.45]"
-      role="note"
-    >
-      <svg
-        class="text-gold size-[18px] shrink-0"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z" /><path
-          d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5"
-        />
-      </svg>
-      <span class="flex-1">
-        {t("catalog.bannerLead")}<b class="text-gold-soft"
-          >{t("catalog.bannerEmphasis")}</b
-        >{t("catalog.bannerMiddle")}<b class="text-gold-soft tabular-nums"
-          >{t("catalog.bannerReady", { ready: banner.ready })}</b
-        >{t("catalog.bannerWithTreats")}<b class="text-gold-soft tabular-nums"
-          >{t("catalog.bannerUpgradeable", {
-            upgradeable: banner.upgradeable,
-          })}</b
-        >{t("catalog.bannerTail", { shown: banner.shown })}
-      </span>
-      <button type="button" class={chipCls} onclick={resetFilters}
-        >{t("catalog.showAll204")}</button
-      >
-    </div>
-  {/if}
-
-  <div class="text-muted px-[3px] text-[13px]">
-    {t("catalog.shownLead")}<b class="text-gold-soft tabular-nums"
-      >{filtered.length}</b
-    >{t("catalog.shownOfTotal", { total: COMBOS.length })}
-    {#if !hasCurrent}
-      <span> · {t("catalog.fillCurrentHint")}</span>
-    {:else}
-      <span>
-        · {t("catalog.ready")}:
-        <b class="text-gold-soft tabular-nums">{availability.readyCount}</b>
-        · {t("catalog.withTreats")}:
-        <b class="text-gold-soft tabular-nums"
-          >{availability.upgradeableCount}</b
-        >
-        {t("catalog.forHiveSize", { size })}</span
-      >
-    {/if}
-  </div>
+  <CatalogToolbar
+    {query}
+    {sort}
+    {sizeFilter}
+    {giftedFilter}
+    {mutationFilter}
+    {onlyBuildable}
+    {hasCurrent}
+    {anyFilter}
+    bannerReady={banner.ready}
+    bannerUpgradeable={banner.upgradeable}
+    bannerShown={banner.shown}
+    shownCount={filtered.length}
+    totalCount={COMBOS.length}
+    readyCount={availability.readyCount}
+    upgradeableCount={availability.upgradeableCount}
+    {size}
+    onQueryChange={(v) => {
+      query = v;
+      clearHighlight();
+    }}
+    onSortChange={(v) => {
+      sort = v;
+      clearHighlight();
+    }}
+    onSizeFilter={(v) => {
+      sizeFilter = v;
+      clearHighlight();
+    }}
+    onGiftedFilter={(v) => {
+      giftedFilter = v;
+      clearHighlight();
+    }}
+    onMutationFilter={(v) => {
+      mutationFilter = v;
+      clearHighlight();
+    }}
+    onToggleOnlyBuildable={() => {
+      onlyBuildable = !onlyBuildable;
+      clearHighlight();
+    }}
+    onResetFilters={resetFilters}
+  />
 
   {#if filtered.length === 0}
     <div
@@ -639,270 +395,23 @@
       class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]"
     >
       {#each filtered as entry (entry.combo.code)}
-        {const c = $derived(entry.combo)}
-        {const av = $derived(availability.byCode.get(c.code)!)}
-        {const fits = $derived(availability.fitsByCode.get(c.code) === true)}
-        {const mut = $derived(entry.mutation)}
-        {const inTarget = $derived(activeTargetCodes.has(c.code))}
-        {const inCurrent = $derived(activeCurrentCodes.has(c.code))}
-        {const missingMap = $derived(
-          new Map(av.missing.map((m) => [m.bee + "|" + m.gifted, m.count])),
-        )}
-        {const plan = $derived(planCache.get(c.code))}
-        <article
-          id="combo-card-{c.code}"
-          class="panel-card hover:border-gold/40 data-[highlight=true]:outline-gold relative flex min-w-0 scroll-mt-[90px] flex-col gap-2.5 p-3 transition-colors [contain-intrinsic-size:auto_250px] [content-visibility:auto] data-[highlight=true]:outline-3 data-[target=true]:outline-2 data-[target=true]:outline-green-700"
-          data-highlight={highlight === c.code}
-          data-target={inTarget && highlight !== c.code}
-        >
-          <div class="flex flex-col gap-3 md:flex-row md:items-start">
-            <div
-              class="rounded-control border-line-2 bg-input flex min-h-[92px] w-full flex-[0_0_126px] items-center justify-center border p-1 max-md:min-h-[68px] max-md:flex-[0_0_auto] md:w-auto"
-              role="img"
-              aria-label={t("catalog.shapeAria", {
-                name: c.name,
-                needs: entry.needs
-                  .map((n) => beeName(n.bee, i18n.lang) + " ×" + n.count)
-                  .join(", "),
-              })}
-            >
-              <ComboShape
-                combo={c}
-                maxW={118}
-                maxH={88}
-                frame={entry.built.color === "#ffffff"
-                  ? "var(--color-frame-a)"
-                  : entry.built.color}
-              />
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span
-                  class="text-faint font-mono text-[11px] font-semibold tabular-nums"
-                  >{c.code}</span
-                >
-                <h3 class=" text-text text-[22px] leading-[1.05] font-semibold">
-                  {c.name}
-                </h3>
-              </div>
-              <div class="mt-1.5 flex flex-wrap gap-[5px]">
-                <span
-                  class="text-faint text-[11.5px] font-semibold tabular-nums"
-                  >{plural(
-                    i18n.lang,
-                    c.slots.length,
-                    PLURAL_FORMS.bees[i18n.lang],
-                  )}</span
-                >
-                {#if entry.needGifted}
-                  <span
-                    class={statusChip +
-                      " border-gold-deep/50 !text-gold-soft !bg-transparent"}
-                    >★ {t("label.giftedRequired")}</span
-                  >
-                {/if}
-                {#if mut}
-                  <span
-                    class={statusChip +
-                      " border-violet/40 !bg-violet/10 !text-violet-soft"}
-                    title={t("catalog.mutationGroupTitle", {
-                      group: i18n.lang === "ru" ? mut.ru : mut.en,
-                    })}
-                  >
-                    {t("label.mutation")}: {mutationName(mut.id, i18n.lang)}
-                  </span>
-                {/if}
-                {#if inCurrent}
-                  <span
-                    class={statusChip +
-                      " border-cyan/30 !bg-cyan/10 !text-mint-soft"}
-                    >{t("label.activeNow")}</span
-                  >
-                {/if}
-                {#if inTarget}
-                  <span
-                    class={statusChip +
-                      " border-green/40 !bg-green/10 !text-green-soft"}
-                    >✓ {t("label.inTarget")}</span
-                  >
-                {/if}
-              </div>
-              <ul
-                class="text-muted marker:text-gold-deep mt-2 list-disc pl-4 text-[12.5px] leading-[1.45]"
-                lang="en"
-              >
-                {#each c.effect as e}
-                  <li>{e}</li>
-                {/each}
-              </ul>
-            </div>
-          </div>
-
-          <div class="border-line flex flex-col gap-2 border-t pt-2">
-            <div class="flex flex-wrap gap-[5px]">
-              {#each entry.needs as n (n.bee + "|" + n.gifted)}
-                {const miss = $derived(
-                  missingMap.get(n.bee + "|" + n.gifted) ?? 0,
-                )}
-                <span
-                  class="inline-flex items-center gap-1 rounded-[9px] border py-0.5 pr-1.5 pl-[3px] text-[11px] font-bold whitespace-nowrap tabular-nums {miss >
-                  0
-                    ? 'border-hazard/40 bg-hazard/10 text-hazard-soft'
-                    : 'border-line bg-panel-2 text-text'}"
-                  title={comboNeedsLabel(n, i18n.lang) +
-                    (miss > 0
-                      ? t("catalog.missingCount", { count: miss })
-                      : "")}
-                >
-                  <BeeTile bee={n.bee} gifted={n.gifted > 0} imgClass="bee-tile size-5 rounded-[5px] object-contain p-px" />
-                  <span
-                    >{n.count}× {beeName(n.bee, i18n.lang)}</span
-                  >
-                </span>
-              {/each}
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              {#if hasCurrent}
-                {#if !fits}
-                  <span
-                    class="text-hazard-soft text-[11.5px] leading-[1.3] font-bold"
-                    >{t("catalog.doesNotFitShort", { size })}</span
-                  >
-                {:else if av.status === "ready"}
-                  <span
-                    class="text-[11.5px] leading-[1.3] font-bold text-green-800"
-                    title={t("catalog.allBeesInHive")}
-                  >
-                    ✓ {t("label.buildableFromYours")}
-                  </span>
-                {:else if av.status === "upgradeable"}
-                  <span
-                    class="text-gold text-[11.5px] leading-[1.3] font-bold"
-                    title={t("catalog.allSpeciesInHive")}
-                  >
-                    {t("catalog.upgradeSteps", {
-                      count: formatCount(
-                        i18n.lang,
-                        av.upgradeSteps,
-                        STEP_FORMS[i18n.lang],
-                      ),
-                    })}
-                  </span>
-                {:else}
-                  <span
-                    class="text-hazard-soft text-[11.5px] leading-[1.3] font-bold"
-                    title={av.missing
-                      .map((m) => comboNeedsLabel(m, i18n.lang))
-                      .join(", ")}
-                  >
-                    {t("catalog.missing")}: {av.missing
-                      .map((m) => comboNeedsLabel(m, i18n.lang))
-                      .join(", ")}
-                  </span>
-                {/if}
-              {:else}
-                <span></span>
-              {/if}
-              <button
-                type="button"
-                class={btnTarget}
-                disabled={!fits}
-                onclick={() => handleApply(entry)}
-                title={fits
-                  ? t("catalog.stampTitle")
-                  : t("catalog.doesNotFitLong", { size })}
-              >
-                + {t("action.toTarget")}
-              </button>
-            </div>
-            {#if blockedStamp?.code === c.code}
-              <div
-                class="rounded-control border-hazard/40 bg-hazard/10 text-hazard-soft border px-2.5 py-2 text-[11.5px] leading-[1.4]"
-                role="alert"
-              >
-                <span>{blockedStamp.message}</span>
-                <button
-                  type="button"
-                  class={btnGhostSm + " mt-1.5"}
-                  onclick={onGoPlanner}>{t("catalog.openSwapPlan")}</button
-                >
-              </div>
-            {/if}
-            {#if av.status !== "ready"}
-              <details
-                class="border-line border-t pt-2"
-                ontoggle={(e) => togglePlan(c.code, e.currentTarget.open, c)}
-              >
-                <summary
-                  class="text-faint hover:text-gold-soft cursor-pointer text-[11.5px] leading-[1.3] font-bold"
-                >
-                  {#if plan}
-                    {#if av.status === "needs-bees"}
-                      {plan.steps.filter((s) => s.action === "obtain").length >
-                        0 &&
-                      plan.steps.length >
-                        plan.steps.filter((s) => s.action === "obtain").length
-                        ? t("catalog.stepsNeedBeesAndUpgrades", {
-                            count: plan.steps.length,
-                          })
-                        : t("catalog.stepsNeedBees", {
-                            count: plan.steps.length,
-                          })}
-                    {:else}
-                      {t("catalog.stepsFromYourBees", {
-                        count: plan.steps.length,
-                      })}
-                    {/if}
-                  {:else}
-                    {t("catalog.stepsEllipsis")}
-                  {/if}
-                </summary>
-                {#if plan}
-                  <ol
-                    class="mt-1.5 list-none pl-0 text-[11.5px] leading-[1.45]"
-                  >
-                    {#each plan.steps as step (step.order)}
-                      <li class="border-line border-b py-1 last:border-b-0">
-                        <b class="text-gold tabular-nums">{step.order}.</b>
-                        {#if step.action === "obtain"}
-                          {t("catalog.actionObtain")}
-                          <span class="text-muted"
-                            >({t("catalog.notInHive")})</span
-                          >
-                        {:else if step.action === "gift"}
-                          {t("catalog.actionGift")}
-                        {:else if step.action === "apply-mutation"}
-                          {t("catalog.actionApplyMutation")}
-                        {:else if step.action === "reroll-mutation"}
-                          {t("catalog.actionRerollMutation")}
-                        {/if}
-                        · {t("catalog.slot")}
-                        {step.slotIdx + 1}
-                        · {beeName(step.bee, i18n.lang)}
-                        {#if step.from && step.to && step.from !== step.to}
-                          · {mutationName(step.from, i18n.lang)} → {mutationName(
-                            step.to,
-                            i18n.lang,
-                          )}
-                        {:else if step.to}
-                          · {mutationName(step.to, i18n.lang)}
-                        {/if}
-                        {#if step.treat}
-                          · <b>{treatLabel(step.treat)}</b>
-                        {/if}
-                        {#if step.action === "reroll-mutation"}
-                          <span class="text-muted block pl-4">
-                            {t("catalog.rerollHint")}
-                          </span>
-                        {/if}
-                      </li>
-                    {/each}
-                  </ol>
-                {/if}
-              </details>
-            {/if}
-          </div>
-        </article>
+        <ComboCard
+          {entry}
+          av={availability.byCode.get(entry.combo.code)!}
+          fits={availability.fitsByCode.get(entry.combo.code) === true}
+          inCurrent={activeCurrentCodes.has(entry.combo.code)}
+          inTarget={activeTargetCodes.has(entry.combo.code)}
+          highlighted={highlight === entry.combo.code}
+          plan={planCache.get(entry.combo.code)}
+          {size}
+          {hasCurrent}
+          blockedMessage={blockedStamp?.code === entry.combo.code
+            ? blockedStamp.message
+            : null}
+          onTogglePlan={(open) => togglePlan(entry.combo.code, open, entry.combo)}
+          onApply={() => handleApply(entry)}
+          {onGoPlanner}
+        />
       {/each}
     </div>
   {/if}
