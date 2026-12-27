@@ -274,3 +274,86 @@ describe('swap (same-hive swap, cross-hive copy)', () => {
     expect(hivesReducer(s, { type: 'swap', a: cellSlot('current', 0), b: cellSlot('target', 0) })).toBe(s);
   });
 });
+
+describe('no-op dispatches do not pollute undo history (QR-28)', () => {
+  test('setCells with identical cells is a no-op', () => {
+    const cells = [bee('Vector', true, 'Attack')];
+    const s = hivesReducer(initHives(), { type: 'setCells', hive: 'current', cells });
+    expect(s.past.length).toBe(1);
+    expect(hivesReducer(s, { type: 'setCells', hive: 'current', cells })).toBe(s);
+    expect(s.past.length).toBe(1);
+  });
+
+  test('clearHive on an already-empty hive is a no-op', () => {
+    const s = initHives();
+    expect(hivesReducer(s, { type: 'clearHive', hive: 'target' })).toBe(s);
+    expect(s.past.length).toBe(0);
+  });
+
+  test('copyCurrentToTarget when target already equals current is a no-op', () => {
+    const s = run(initHives(),
+      { type: 'edit', hive: 'current', idx: 0, cell: bee('Basic') },
+      { type: 'copyCurrentToTarget' },
+    );
+    expect(s.past.length).toBe(2);
+    expect(hivesReducer(s, { type: 'copyCurrentToTarget' })).toBe(s);
+    expect(s.past.length).toBe(2);
+  });
+
+  test('resetAll on an already-empty size-50 state is a no-op', () => {
+    const s = initHives();
+    expect(hivesReducer(s, { type: 'resetAll' })).toBe(s);
+    expect(s.past.length).toBe(0);
+  });
+
+  test('loadDemo with an identical payload is a no-op (both action shapes)', () => {
+    const current = [bee('Basic')];
+    const target = [bee('Vector', true)];
+    const s = hivesReducer(initHives(), { type: 'loadDemo', cells: { current, target }, size: 50 });
+    expect(s.past.length).toBe(1);
+    expect(hivesReducer(s, { type: 'loadDemo', cells: { current, target }, size: 50 })).toBe(s);
+    expect(hivesReducer(s, { type: 'loadDemo', current, target })).toBe(s);
+    expect(s.past.length).toBe(1);
+  });
+
+  test('importCells with identical cells and size is a no-op', () => {
+    const cells = [bee('Rad')];
+    const s = hivesReducer(initHives(), { type: 'importCells', hive: 'target', cells, size: 35 });
+    expect(s.past.length).toBe(1);
+    expect(hivesReducer(s, { type: 'importCells', hive: 'target', cells, size: 35 })).toBe(s);
+    expect(s.past.length).toBe(1);
+  });
+
+  test('same-hive swap of identical cells (empty or same bee) is a no-op', () => {
+    const empty = initHives();
+    expect(hivesReducer(empty, { type: 'swap', a: 3, b: 17 })).toBe(empty);
+
+    const s = run(empty,
+      { type: 'edit', hive: 'current', idx: 3, cell: bee('Basic', true) },
+      { type: 'edit', hive: 'current', idx: 17, cell: bee('Basic', true) },
+    );
+    const before = s.past.length;
+    expect(hivesReducer(s, { type: 'swap', a: 3, b: 17 })).toBe(s);
+    expect(s.past.length).toBe(before);
+  });
+
+  test('cross-hive copy onto an identical destination cell is a no-op', () => {
+    const s = run(initHives(),
+      { type: 'edit', hive: 'current', idx: 2, cell: bee('Precise', true, 'Attack') },
+      { type: 'edit', hive: 'target', idx: 9, cell: bee('Precise', true, 'Attack') },
+    );
+    const before = s.past.length;
+    expect(hivesReducer(s, { type: 'swap', a: cellSlot('current', 2), b: cellSlot('target', 9) })).toBe(s);
+    expect(s.past.length).toBe(before);
+  });
+
+  test('no-op dispatches preserve the redo stack', () => {
+    const s = run(initHives(),
+      { type: 'edit', hive: 'current', idx: 0, cell: bee('Basic') },
+      { type: 'undo' },
+    );
+    expect(s.future.length).toBe(1);
+    expect(hivesReducer(s, { type: 'clearHive', hive: 'target' })).toBe(s);
+    expect(s.future.length).toBe(1);
+  });
+});

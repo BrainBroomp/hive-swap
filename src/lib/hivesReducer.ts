@@ -58,6 +58,15 @@ export function slotIndex(slot: number): number {
   return slot % MAX_SIZE;
 }
 
+/**
+ * Hidden-slot invariant: slots `state.size .. MAX_SIZE - 1` are not rendered or
+ * counted, but are deliberately preserved across `setSize` so shrinking and
+ * re-expanding a hive restores them (pinned by hives.test.ts). `validIdx`
+ * therefore bounds to MAX_SIZE rather than state.size: `edit`/`clearCell` can
+ * address hidden slots, while visible-hive bulk operations (`giftAll`) iterate
+ * only `i < state.size` and intentionally leave hidden cells' gifted flags
+ * untouched. Hidden cells are never cleared by `setSize`.
+ */
 function validIdx(idx: number): boolean {
   return Number.isInteger(idx) && idx >= 0 && idx < MAX_SIZE;
 }
@@ -75,7 +84,25 @@ function pushSnapshot(past: Snapshot[], snap: Snapshot): Snapshot[] {
   return [...past.slice(-(HISTORY_LIMIT - 1)), snap];
 }
 
+/** Canonical equality of the user-visible snapshot (size + every cell). */
+function sameSnapshot(a: Snapshot, b: Snapshot): boolean {
+  if (a.size !== b.size) return false;
+  for (let i = 0; i < MAX_SIZE; i++) {
+    if (cellKey(a.current[i]) !== cellKey(b.current[i])) return false;
+    if (cellKey(a.target[i]) !== cellKey(b.target[i])) return false;
+  }
+  return true;
+}
+
+/**
+ * Single commit point for all state-changing actions. Returns the identical
+ * state reference when the resulting snapshot is canonically equal to the
+ * current one, so no-op dispatches never push a duplicate undo snapshot or
+ * clear the redo stack (covers setCells, clearHive, copyCurrentToTarget,
+ * resetAll, loadDemo, importCells, and identical-cell same-/cross-hive swaps).
+ */
 function commit(state: HivesState, next: Snapshot): HivesState {
+  if (sameSnapshot(state, next)) return state;
   return {
     size: next.size,
     current: cloneCells(next.current),
@@ -107,9 +134,11 @@ export function initHives(persisted?: PersistedState | null): HivesState {
 /**
  * Load a suggested hive into one slot, validating its size before any state change.
  *
- * Mirrors the setSize-if-needed + setCells dispatch pair exactly: when the size
- * changes, two snapshots are pushed to `past`; otherwise one. Throws RangeError
- * for sizes outside HIVE_SIZES without mutating `state`.
+ * Called as a single store dispatch (no separate setSize + setCells dispatch
+ * pair remains on the store path). Its history semantics are intentionally
+ * pinned by loadSuggested.test.ts: when the size changes, two snapshots are
+ * pushed to `past` (one for the size step, one for the cells step); otherwise
+ * one. Throws RangeError for sizes outside HIVE_SIZES without mutating `state`.
  */
 export function applySuggestedHive(
   state: HivesState,
