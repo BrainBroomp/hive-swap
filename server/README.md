@@ -1,6 +1,6 @@
 # HiveSwap public hives API (reference backend)
 
-Single-file [Bun](https://bun.sh) + `bun:sqlite` server for publishing and voting on
+Modular [Bun](https://bun.sh) + `bun:sqlite` server (`server.ts` composition entry plus `store.ts`, `security.ts`, `validation.ts`, `types.ts`) for publishing and voting on
 public / suggested hives. No external services, no accounts, one `.db` file.
 
 > **Deployment note:** production Explore uses the hosted Supabase backend; this
@@ -169,8 +169,8 @@ Deletion is rate-limited separately (default 5/min/IP) and cascades to votes (`O
 
 ## Deploy on a rented VPS
 
-1. Install Bun (e.g. `curl -fsSL https://bun.sh/install | bash`) and copy `server/server.ts`
-   plus `src/data/bees.ts` (the server imports the bee list from there) to `/opt/hiveswap/`.
+1. Install Bun (e.g. `curl -fsSL https://bun.sh/install | bash`) and copy the `server/` directory
+   plus `src/data/bees.ts` (validation imports the bee list from there) to `/opt/hiveswap/`.
 2. Create a dedicated user and data dir:
 
    ```bash
