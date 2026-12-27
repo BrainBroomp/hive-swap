@@ -6,16 +6,13 @@ public / suggested hives. No external services, no accounts, one `.db` file.
 ## Run locally
 
 ```bash
-# With the repo dev shell (Bun 1.5.0)
-nix develop --command bun run server/server.ts
-# or plain bun
 bun run server/server.ts
 # or
 bun run server
 ```
 
 Default listen address: `http://0.0.0.0:8787`, DB at `./hives.db`.
-Run tests with `nix develop --command bun test server/server.test.ts`.
+Run tests with `bun test server/server.test.ts`.
 
 ## Environment variables
 

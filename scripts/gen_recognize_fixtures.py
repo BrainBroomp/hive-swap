@@ -8,7 +8,7 @@ fixtures (kind='synthcomp', src=9000+i) for the leave-one-out transfer test:
 each of the 14 original real bees' face webp composited on its own measured box
 colour at the calibrated geometry (40x40, offset (-4, 0)).
 
-Run: nix develop --command python3 scripts/gen_recognize_fixtures.py
+Run: python3 scripts/gen_recognize_fixtures.py (requires Pillow: pip install Pillow)
 """
 
 from __future__ import annotations

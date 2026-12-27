@@ -1,8 +1,8 @@
 /**
  * Before/after bee-recognition benchmark (Bun, headless).
  *
- * Run: nix develop --command python3 scripts/bench_recognize_fixtures.py
- *      nix develop --command bun scripts/bench-recognize.ts
+ * Run: python3 scripts/bench_recognize_fixtures.py (requires Pillow: pip install Pillow)
+ *      bun scripts/bench-recognize.ts
  *
  * OLD = pre-rewrite algorithm snapshot scripts/bench-oldcore.ts (5a5b3bd)
  *       with 24 real templates + 46 shape-fallback glyphs (8558507).
