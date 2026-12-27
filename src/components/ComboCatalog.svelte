@@ -240,12 +240,19 @@
   function handleApply(entry: IndexedCombo) {
     const c = entry.combo;
     const res = applyComboToCells(target, c, size);
-    if (!res || !res.active) {
+    if (!res || !res.active || res.lostCombos.length > 0) {
       blockedStamp = {
         code: c.code,
         message: !res
           ? t("catalog.doesNotFitLong", { size })
-          : t("catalog.blockedOverlap"),
+          : res.lostCombos.length > 0
+            ? t("catalog.blockedByCombos", {
+                name: c.name,
+                list: res.lostCombos
+                  .map((code) => COMBOS.find((x) => x.code === code)?.name ?? code)
+                  .join(", "),
+              })
+            : t("catalog.blockedOverlap"),
       };
       return;
     }

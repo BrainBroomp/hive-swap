@@ -497,7 +497,7 @@
     hivesStore.dispatch({ type: "setCells", hive: "target", cells: res.cells });
     selected = null;
     const bits = [
-      res.active
+      res.active && res.lostCombos.length === 0
         ? t("app.comboAddedToTarget", { name: combo.name })
         : t("app.comboStampedInactive", { name: combo.name }),
     ];

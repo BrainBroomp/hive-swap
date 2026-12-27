@@ -1112,4 +1112,60 @@ describe('combos', () => {
     expect(sameMultiset(multiset(final), before)).toBe(true);
     expect(plan.steps.filter((s) => s.action === 'swap').every((s) => s.tempCellIdx !== undefined)).toBe(true);
   });
+
+  // 20) Sequential "+ To target" stamps must not silently break earlier active
+  // combos. The old baseScore-only search let HC330 steal cells from
+  // HC302/HC304/HC306 on this exact empty-50 sequence.
+  it('preserves every previously active combo across sequential stamps into an empty 50 target', () => {
+    const sequence = ['HC301', 'HC302', 'HC304', 'HC306', 'HC317', 'HC319', 'HC321', 'HC330'];
+    let cells = emptyCells();
+    const stamped: string[] = [];
+    for (const code of sequence) {
+      const res = applyComboToCells(cells, COMBOS.find((c) => c.code === code)!, 50);
+      check(!!res, `${code} stamp returned null`);
+      if (!res) continue;
+      check(res.active, `${code} not active after stamp`);
+      check(res.lostCombos.length === 0, `${code} broke active combos: ${res.lostCombos.join(', ')}`);
+      cells = res.cells;
+      stamped.push(code);
+      const active = new Set(findActiveCombos(cells, 50).map((a) => a.code));
+      for (const prev of stamped) check(active.has(prev), `${prev} lost after stamping ${code}`);
+    }
+    expect(stamped).toEqual(sequence);
+    expectNoFailures();
+  });
+
+  // 21) When no placement can keep the active combos, lostCombos names them.
+  it('reports conflicting active combos when a stamp is impossible on a crowded 25 target', () => {
+    const size = 25;
+    let cells = emptyCells();
+    for (const code of ['HC301', 'HC302', 'HC304', 'HC306', 'HC308', 'HC310']) {
+      const res = applyComboToCells(cells, COMBOS.find((c) => c.code === code)!, size)!;
+      expect(res.active).toBe(true);
+      expect(res.lostCombos).toEqual([]);
+      cells = res.cells;
+    }
+    const res = applyComboToCells(cells, COMBOS.find((c) => c.code === 'HC303')!, size)!;
+    expect(res).not.toBeNull();
+    expect(res.active).toBe(true);
+    expect(res.lostCombos).toEqual(expect.arrayContaining(['HC301', 'HC302', 'HC308']));
+    for (const code of res.lostCombos) {
+      expect(findActiveCombos(res.cells, size).some((a) => a.code === code)).toBe(false);
+    }
+  });
+
+  // 22) A bigger stamp that completely covers a smaller active combo is a
+  // subsumption, not a loss (the smaller shape is absorbed by the bigger one).
+  it('does not count a subsumed smaller combo as lost', () => {
+    const small = COMBOS.find((c) => c.code === 'HC301')!;
+    const big = COMBOS.find((c) => c.code === 'HC389')!;
+    const first = applyComboToCells(emptyCells(), small, 50)!;
+    const prev = findActiveCombos(first.cells, 50)[0];
+    expect(prev.code).toBe('HC301');
+    const second = applyComboToCells(first.cells, big, 50)!;
+    expect(second.active).toBe(true);
+    expect(second.lostCombos).toEqual([]);
+    expect(prev.cells.every((c) => second.placement.cells.includes(c))).toBe(true);
+    expect(findActiveCombos(second.cells, 50).map((a) => a.code)).toEqual(['HC389']);
+  });
 });

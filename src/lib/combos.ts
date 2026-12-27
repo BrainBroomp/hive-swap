@@ -258,6 +258,8 @@ interface IndexedPlacement {
  * without ever missing one.
  */
 const PLACEMENT_INDEX = new Map<string, Map<number, IndexedPlacement[]>>();
+/** Every placement containing a given cell index (for incremental active rescans). */
+const PLACEMENTS_BY_CELL = new Map<number, IndexedPlacement[]>();
 let TOTAL_INDEXED_PLACEMENTS = 0;
 for (const b of BUILT_COMBOS) {
   const bee = b.combo.slots[0].bee;
@@ -273,8 +275,102 @@ for (const b of BUILT_COMBOS) {
     const bucket = byCell.get(pl.cells[0]);
     if (bucket) bucket.push(entry);
     else byCell.set(pl.cells[0], [entry]);
+    for (const c of pl.cells) {
+      let byIndex = PLACEMENTS_BY_CELL.get(c);
+      if (!byIndex) {
+        byIndex = [];
+        PLACEMENTS_BY_CELL.set(c, byIndex);
+      }
+      byIndex.push(entry);
+    }
     TOTAL_INDEXED_PLACEMENTS++;
   }
+}
+
+type ExactCandidate = { b: BuiltCombo; pl: ComboPlacement };
+
+/** Greedy priority: bigger combos first, then original combo order, then row/col. */
+function compareCandidates(x: ExactCandidate, y: ExactCandidate): number {
+  return (
+    y.b.slotCount - x.b.slotCount ||
+    x.b.index - y.b.index ||
+    x.pl.row - y.pl.row ||
+    x.pl.col - y.pl.col
+  );
+}
+
+function collectExactCandidates(cells: Cell[], size: number): ExactCandidate[] {
+  const candidates: ExactCandidate[] = [];
+  for (let i = 0; i < size; i++) {
+    const cell = cells[i];
+    if (!cell) continue;
+    const bucket = PLACEMENT_INDEX.get(cell.bee)?.get(i);
+    if (!bucket) continue;
+    for (const { b, pl, maxCell } of bucket) {
+      if (maxCell < size && matchesAt(cells, b.combo, pl.cells)) candidates.push({ b, pl });
+    }
+  }
+  candidates.sort(compareCandidates);
+  return candidates;
+}
+
+/** Greedy selection shared by full scans and incremental rescans (BSS Tools' `yt`). */
+function greedyActive(sortedCandidates: ExactCandidate[]): ActiveCombo[] {
+  const usedCells = new Set<number>();
+  const usedCombos = new Set<string>();
+  const active: ActiveCombo[] = [];
+  for (const { b, pl } of sortedCandidates) {
+    if (usedCombos.has(b.combo.code)) continue;
+    if (pl.cells.some((c) => usedCells.has(c))) continue;
+    usedCombos.add(b.combo.code);
+    pl.cells.forEach((c) => usedCells.add(c));
+    active.push({ combo: b.combo, code: b.combo.code, color: b.color, cells: pl.cells });
+  }
+  return active;
+}
+
+/**
+ * Exact active combos after a stamp, reusing the base hive's sorted exact
+ * candidates and only re-checking placements that touch a changed cell. A
+ * placement that becomes newly exact must contain at least one changed cell,
+ * so the result is identical to findActiveCombos(planCells, size).
+ */
+function activeCombosAfterDelta(
+  baseCandidates: ExactCandidate[],
+  cells: Cell[],
+  planCells: Cell[],
+  size: number,
+): ActiveCombo[] {
+  const touched: number[] = [];
+  for (let i = 0; i < size; i++) {
+    const a = cells[i];
+    const b = planCells[i];
+    if (a === b) continue;
+    if (a && b && a.bee === b.bee && a.gifted === b.gifted && a.mutation === b.mutation) continue;
+    touched.push(i);
+  }
+  if (!touched.length) return greedyActive(baseCandidates);
+  const affected = new Map<ComboPlacement, BuiltCombo>();
+  for (const i of touched) {
+    for (const entry of PLACEMENTS_BY_CELL.get(i) ?? []) affected.set(entry.pl, entry.b);
+  }
+  const added: ExactCandidate[] = [];
+  for (const [pl, b] of affected) {
+    if (pl.cells.every((c) => c < size) && matchesAt(planCells, b.combo, pl.cells)) {
+      added.push({ b, pl });
+    }
+  }
+  added.sort(compareCandidates);
+  // Merge the sorted base list (minus affected placements) with the new ones.
+  const candidates: ExactCandidate[] = [];
+  let j = 0;
+  for (const c of baseCandidates) {
+    if (affected.has(c.pl)) continue;
+    while (j < added.length && compareCandidates(added[j], c) < 0) candidates.push(added[j++]);
+    candidates.push(c);
+  }
+  while (j < added.length) candidates.push(added[j++]);
+  return greedyActive(candidates);
 }
 
 export interface ActiveScanResult {
@@ -292,36 +388,12 @@ export interface ActiveScanResult {
  * The inverted index only prunes candidates; the greedy comparator is unchanged.
  */
 export function findActiveCombosDetailed(cells: Cell[], size: number): ActiveScanResult {
-  const candidates: { b: BuiltCombo; pl: ComboPlacement }[] = [];
-  for (let i = 0; i < size; i++) {
-    const cell = cells[i];
-    if (!cell) continue;
-    const byCell = PLACEMENT_INDEX.get(cell.bee);
-    if (!byCell) continue;
-    const bucket = byCell.get(i);
-    if (!bucket) continue;
-    for (const { b, pl, maxCell } of bucket) {
-      if (maxCell < size && matchesAt(cells, b.combo, pl.cells)) candidates.push({ b, pl });
-    }
-  }
-  candidates.sort(
-    (x, y) =>
-      y.b.slotCount - x.b.slotCount ||
-      x.b.index - y.b.index ||
-      x.pl.row - y.pl.row ||
-      x.pl.col - y.pl.col,
-  );
-  const usedCells = new Set<number>();
-  const usedCombos = new Set<string>();
-  const active: ActiveCombo[] = [];
-  for (const { b, pl } of candidates) {
-    if (usedCombos.has(b.combo.code)) continue;
-    if (pl.cells.some((c) => usedCells.has(c))) continue;
-    usedCombos.add(b.combo.code);
-    pl.cells.forEach((c) => usedCells.add(c));
-    active.push({ combo: b.combo, code: b.combo.code, color: b.color, cells: pl.cells });
-  }
-  return { active, candidatesChecked: candidates.length, totalPlacements: TOTAL_INDEXED_PLACEMENTS };
+  const candidates = collectExactCandidates(cells, size);
+  return {
+    active: greedyActive(candidates),
+    candidatesChecked: candidates.length,
+    totalPlacements: TOTAL_INDEXED_PLACEMENTS,
+  };
 }
 
 export function findActiveCombos(cells: Cell[], size: number): ActiveCombo[] {
@@ -585,6 +657,8 @@ export interface ApplyComboResult {
   emptyFilled: number;
   /** Whether the stamped combo is actually active afterwards (not blocked by a bigger combo). */
   active: boolean;
+  /** Previously active combo codes broken by this stamp (empty when all are preserved or subsumed). */
+  lostCombos: string[];
 }
 
 interface ComboStampPlan {
@@ -850,6 +924,31 @@ function samePlacement(a: ComboPlacement, b: ComboPlacement): boolean {
   );
 }
 
+interface EvaluatedStampPlan {
+  plan: ComboStampPlan;
+  newActive: boolean;
+  /** True when the stamp removes a bee species from the hive (breaks swap-plan feasibility). */
+  losesSpecies: boolean;
+  preserved: number;
+  lostCombos: string[];
+}
+
+function losesBeeSpecies(before: Cell[], after: Cell[], size: number): boolean {
+  const counts = new Map<string, number>();
+  for (let i = 0; i < size; i++) {
+    const c = before[i];
+    if (c) counts.set(c.bee, (counts.get(c.bee) ?? 0) + 1);
+  }
+  for (let i = 0; i < size; i++) {
+    const c = after[i];
+    if (!c) continue;
+    const n = counts.get(c.bee) ?? 0;
+    if (n === 0) return true;
+    counts.set(c.bee, n - 1);
+  }
+  return false;
+}
+
 export function applyComboToCells(
   cells: Cell[],
   combo: Combo,
@@ -866,10 +965,16 @@ export function applyComboToCells(
   const pool = match ? [match] : options;
   const plans = pool.map((pl) => planComboStamp(cells, combo, size, pl));
   if (stats) stats.plansChecked += plans.length;
+  // Active combos already in the target must survive the stamp (or be subsumed
+  // by the new shape), so adding combos one by one never silently breaks earlier ones.
+  // collectExactCandidates + greedyActive is exactly findActiveCombos(cells, size),
+  // and the candidate list is reused for incremental rescans of every plan.
+  if (stats) stats.activeChecks++;
+  const baseCandidates = collectExactCandidates(cells, size);
+  const prevActive = greedyActive(baseCandidates);
+  const prevByCode = new Map(prevActive.map((a) => [a.code, a.cells]));
+
   // Process in descending baseScore order (then the original tie-breakers).
-  // Because the active bonus is a fixed +500 and baseScore is non-increasing
-  // here, we can stop as soon as we have an active best (no later plan can beat
-  // it or win a tie) or when even +500 cannot lift a later plan over the best.
   plans.sort(
     (x, y) =>
       y.baseScore - x.baseScore ||
@@ -878,33 +983,80 @@ export function applyComboToCells(
       x.placement.row - y.placement.row ||
       x.placement.col - y.placement.col,
   );
-  let best: ComboStampPlan | null = null;
+
+  let bestFeasible: ComboStampPlan | null = null;
+  let bestOverall: EvaluatedStampPlan | null = null;
   for (const plan of plans) {
-    if (best) {
-      if (best.active) break;
-      if (plan.baseScore + ACTIVE_BONUS <= best.baseScore) break;
-    }
-    // The stamped combo is only useful if it is actually active afterwards.
+    // All feasible plans carry the same +ACTIVE_BONUS, and the sort order is
+    // identical to isBetterPlan's tie-breakers, so no later plan can beat the
+    // first feasible one.
+    if (bestFeasible) break;
     // Greedy active detection prefers bigger combos, so a larger overlapping
-    // combo could otherwise "steal" the cells of the shape we just built.
-    if (stats) stats.activeChecks++;
-    plan.active = findActiveCombos(plan.cells, size).some((a) => a.code === combo.code);
-    if (!best || isBetterPlan(plan, best)) best = plan;
+    // combo could otherwise "steal" the cells of the shape we just built or of
+    // a combo that was already active in the target.
+    const afterActive = activeCombosAfterDelta(baseCandidates, cells, plan.cells, size);
+    const afterCodes = new Set(afterActive.map((a) => a.code));
+    const newActive = afterCodes.has(combo.code);
+    plan.active = newActive;
+    const placed = new Set(plan.placement.cells);
+    const lostCombos: string[] = [];
+    let preserved = 0;
+    for (const [code, prevCells] of prevByCode) {
+      if (afterCodes.has(code) || prevCells.every((c) => placed.has(c))) preserved++;
+      else lostCombos.push(code);
+    }
+    if (newActive && lostCombos.length === 0) {
+      bestFeasible = plan;
+      break;
+    }
+    const evaluated: EvaluatedStampPlan = {
+      plan,
+      newActive,
+      losesSpecies: losesBeeSpecies(cells, plan.cells, size),
+      preserved,
+      lostCombos,
+    };
+    if (
+      !bestOverall ||
+      (newActive !== bestOverall.newActive
+        ? newActive
+        : evaluated.losesSpecies !== bestOverall.losesSpecies
+          ? !evaluated.losesSpecies
+          : preserved !== bestOverall.preserved
+            ? preserved > bestOverall.preserved
+            : isBetterPlan(plan, bestOverall.plan))
+    ) {
+      bestOverall = evaluated;
+    }
   }
-  if (!best) return null;
+  const chosen = bestFeasible ?? bestOverall?.plan;
+  if (!chosen) return null;
+  // Final confirmation against the canonical active scan (also keeps stats.activeChecks
+  // counting full findActiveCombos calls).
+  if (stats) stats.activeChecks++;
+  const finalActive = findActiveCombos(chosen.cells, size);
+  const finalCodes = new Set(finalActive.map((a) => a.code));
+  const active = finalCodes.has(combo.code);
+  const placed = new Set(chosen.placement.cells);
+  const lostCombos = bestFeasible
+    ? []
+    : [...prevByCode.keys()].filter(
+        (code) => !finalCodes.has(code) && !prevByCode.get(code)!.every((c) => placed.has(c)),
+      );
   return {
-    cells: best.cells,
-    placement: best.placement,
-    matched: best.matched,
-    upgraded: best.upgraded,
-    giftedAdded: best.giftedAdded,
-    mutationChanged: best.mutationChanged,
-    destroyedMutations: best.destroyedMutations,
-    preservedMutations: best.preservedMutations,
-    swapped: best.swapped,
-    overwritten: best.overwritten,
-    emptyFilled: best.emptyFilled,
-    active: !!best.active,
+    cells: chosen.cells,
+    placement: chosen.placement,
+    matched: chosen.matched,
+    upgraded: chosen.upgraded,
+    giftedAdded: chosen.giftedAdded,
+    mutationChanged: chosen.mutationChanged,
+    destroyedMutations: chosen.destroyedMutations,
+    preservedMutations: chosen.preservedMutations,
+    swapped: chosen.swapped,
+    overwritten: chosen.overwritten,
+    emptyFilled: chosen.emptyFilled,
+    active,
+    lostCombos,
   };
 }
 
