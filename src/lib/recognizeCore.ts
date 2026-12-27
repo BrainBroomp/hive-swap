@@ -716,13 +716,14 @@ export function emptyMetricsFromRgba(patch32: Uint8ClampedArray | Uint8Array, de
     }
   }
   return {
-    edgeInner: sum / count,
+    edgeInner: count > 0 ? sum / count : 0,
     colorDev: Math.hypot(d.innerMean[0] - d.box[0], d.innerMean[1] - d.box[1], d.innerMean[2] - d.box[2]),
-    darkFrac: dark / innerCount,
+    darkFrac: innerCount > 0 ? dark / innerCount : 0,
   };
 }
 
 export function isPatchEmpty(m: EmptyMetrics): boolean {
+  if (!Number.isFinite(m.edgeInner) || !Number.isFinite(m.colorDev) || !Number.isFinite(m.darkFrac)) return false;
   return m.edgeInner < EMPTY_EDGE_MAX && m.colorDev < EMPTY_COLOR_DEV_MAX && m.darkFrac < EMPTY_DARK_FRAC_MAX;
 }
 
@@ -1142,6 +1143,7 @@ const BORDER_NON_GOLD_MAX = 0.55;
 const GOLD_BEVEL_MEDIAN_MIN = 0.45;
 
 function logistic(z: number): number {
+  if (!Number.isFinite(z)) return 0;
   return 1 / (1 + Math.exp(-z));
 }
 
@@ -1175,6 +1177,11 @@ function ringRawFeatures(
   idx: number,
   rows = 10,
 ): Omit<GiftedRingFeatures, 'relativeGold'> {
+  if (
+    !Number.isFinite(grid.cw) || !Number.isFinite(grid.ch) ||
+    grid.cw <= 0 || grid.ch <= 0 || !Number.isFinite(rows) || rows <= 0 ||
+    !Number.isFinite(img.width) || !Number.isFinite(img.height)
+  ) return { goldFrac: 0, continuity: 0, bloom: 0, symmetry: 0, borderNonGoldFrac: 0 };
   const { x: cx, y: cy } = cellCenter(idx, rows, grid);
   const ch = grid.ch;
   // Scale sample count with the perimeter so small cells are sampled densely
@@ -1253,12 +1260,18 @@ export function giftedRingFeatures(
   rows = 10,
 ): GiftedRingFeatures {
   const raw = ringRawFeatures(img, grid, idx, rows);
-  return { ...raw, relativeGold: raw.goldFrac - medianGoldFrac };
+  return { ...raw, relativeGold: Number.isFinite(medianGoldFrac) ? raw.goldFrac - medianGoldFrac : 0 };
 }
 
 /** Logistic gifted probability from ring features; resolution guard ch<28 -> 0. */
 export function giftedProbFromFeatures(f: GiftedRingFeatures, ch: number): number {
-  if (ch < GIFTED_MIN_CH || f.borderNonGoldFrac > BORDER_NON_GOLD_MAX) return 0;
+  if (
+    !Number.isFinite(ch) || ch < GIFTED_MIN_CH ||
+    !Number.isFinite(f.goldFrac) || !Number.isFinite(f.continuity) ||
+    !Number.isFinite(f.symmetry) || !Number.isFinite(f.relativeGold) ||
+    !Number.isFinite(f.bloom) || !Number.isFinite(f.borderNonGoldFrac) ||
+    f.borderNonGoldFrac > BORDER_NON_GOLD_MAX
+  ) return 0;
   const z =
     GIFTED_BIAS +
     GIFTED_WEIGHTS.goldFrac * f.goldFrac +
@@ -1287,21 +1300,32 @@ export interface MutationHint {
 }
 
 function hueOfHex(hex: string): number {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return -1;
   const n = parseInt(hex.slice(1), 16);
   return rgbToHsv((n >> 16) & 255, (n >> 8) & 255, n & 255).h;
 }
 
 /** Mutation digit colours from GAME_MUTATION_COLORS, mapped to hue angles. */
 const MUTATION_HUES: { group: string; hue: number }[] = Object.entries(GAME_MUTATION_COLORS)
-  .map(([group, hex]) => ({ group, hue: hueOfHex(hex) }));
+  .map(([group, hex]) => ({ group, hue: hueOfHex(hex) }))
+  .filter((m) => m.hue >= 0);
 
 function hueDistance(a: number, b: number): number {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return 180;
   const d = Math.abs(a - b) % 360;
   return Math.min(d, 360 - d);
 }
 
 /** Adapter threshold for setting Cell.mutation from mutationHint. */
 export const MUTATION_HINT_THRESHOLD = 0.75;
+/** Precision-derived cap on emitted hint confidence (QR-11 / F07).
+ *  On the 37 named / 276 null mutation labels, conf>=0.75 yielded 1 exact
+ *  group out of 4 auto-applied hints (25% precision), and even conf>=0.95
+ *  stayed at 1/3 — no threshold supports automatic group writes. Capping
+ *  below the adapter threshold keeps the hint visible in review UI while
+ *  preventing unverified auto-apply; integration should also raise
+ *  MUTATION_HINT_THRESHOLD until a group-level feature exists. */
+export const MUTATION_CONFIDENCE_CAP = 0.70;
 
 /**
  * Samples the upper-left digit strip of one cell:
@@ -1311,11 +1335,18 @@ export const MUTATION_HINT_THRESHOLD = 0.75;
  * digits then give low satFrac while coloured mutation digits give high satFrac.
  */
 export function mutationFeatures(img: RgbaImage, grid: GridParams, idx: number, rows = 10): MutationFeatures {
+  const empty: MutationFeatures = { brightCount: 0, satFrac: 0, meanHue: -1, hintGroup: null, hintMargin: 0 };
+  if (
+    !Number.isFinite(grid.cw) || !Number.isFinite(grid.ch) ||
+    grid.cw <= 0 || grid.ch <= 0 || !Number.isFinite(rows) || rows <= 0 ||
+    !Number.isFinite(img.width) || !Number.isFinite(img.height)
+  ) return empty;
   const { x: cx, y: cy } = cellCenter(idx, rows, grid);
   const x0 = Math.max(0, Math.floor(cx - 0.55 * grid.cw));
   const x1 = Math.min(img.width - 1, Math.ceil(cx - 0.05 * grid.cw));
   const y0 = Math.max(0, Math.floor(cy - 0.45 * grid.ch));
   const y1 = Math.min(img.height - 1, Math.ceil(cy + 0.20 * grid.ch));
+  if (x1 < x0 || y1 < y0) return empty;
   const { width: W, height: H, data } = img;
   const isDark = (x: number, y: number): boolean => {
     if (x < 0 || x >= W || y < 0 || y >= H) return false;
@@ -1370,12 +1401,15 @@ export function mutationFeatures(img: RgbaImage, grid: GridParams, idx: number, 
     }
   }
   const satFrac = brightCount > 0 ? satCount / brightCount : 0;
-  const meanHue = satCount > 0
+  // Circular mean is undefined when opposite hues cancel (resultant ~0);
+  // requiring coherence avoids a spurious hue-0 (red) hint from mixed strokes.
+  const coherence = satCount > 0 ? Math.hypot(sinSum, cosSum) / satCount : 0;
+  const meanHue = satCount > 0 && coherence >= 0.3
     ? ((Math.atan2(sinSum, cosSum) * 180) / Math.PI + 360) % 360
     : -1;
   let hintGroup: string | null = null;
   let hintMargin = 0;
-  if (meanHue >= 0) {
+  if (meanHue >= 0 && MUTATION_HUES.length >= 2) {
     const ranked = MUTATION_HUES.map((m) => ({ group: m.group, d: hueDistance(meanHue, m.hue) }))
       .sort((a, b) => a.d - b.d);
     hintGroup = ranked[0].group;
@@ -1384,18 +1418,21 @@ export function mutationFeatures(img: RgbaImage, grid: GridParams, idx: number, 
   return { brightCount, satFrac, meanHue, hintGroup, hintMargin };
 }
 
-/** Logistic mutation probability: high when satFrac > 0.35 and brightCount >= 8;
+/** Logistic mutation probability: smooth in brightCount (no hard step at 8);
  *  brightCount < 4 means unknown -> 0. */
 export function mutationProbFromFeatures(f: MutationFeatures): number {
-  if (f.brightCount < 4) return 0;
-  const z = -4.0 + 9.0 * f.satFrac + (f.brightCount >= 8 ? 0.8 : -2.0);
-  return logistic(z);
+  if (!Number.isFinite(f.brightCount) || !Number.isFinite(f.satFrac) || f.brightCount < 4) return 0;
+  const countTerm = Math.max(-2.0, Math.min(0.8, -2.0 + (f.brightCount - 4) * 0.7));
+  return logistic(-4.0 + 9.0 * f.satFrac + countTerm);
 }
 
 /** Hint confidence = mutatedProb * clamp(margin / 30deg, 0, 1). */
 export function mutationHintFromFeatures(f: MutationFeatures, prob: number): MutationHint | null {
-  if (prob <= 0 || !f.hintGroup) return null;
-  return { group: f.hintGroup, confidence: prob * Math.max(0, Math.min(1, f.hintMargin / 30)) };
+  if (!Number.isFinite(prob) || prob <= 0 || !f.hintGroup || !Number.isFinite(f.hintMargin)) return null;
+  return {
+    group: f.hintGroup,
+    confidence: Math.min(MUTATION_CONFIDENCE_CAP, prob * Math.max(0, Math.min(1, f.hintMargin / 30))),
+  };
 }
 // --------------------------------------------------------------- hive-wide inference
 
@@ -1447,7 +1484,12 @@ export interface PerspectiveWarning {
 export function perspectiveWarnCore(img: RgbaImage, grid: GridParams, rows: number): PerspectiveWarning {
   const W = img.width;
   const H = img.height;
-  if (!W || !H) return { flagged: false, residual: 0, rowChGradient: 0 };
+  if (
+    !Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0 ||
+    !Number.isFinite(grid.cw) || !Number.isFinite(grid.ch) ||
+    grid.cw <= 0 || grid.ch <= 0 || !Number.isFinite(grid.cy) ||
+    !Number.isFinite(rows) || rows <= 0
+  ) return { flagged: false, residual: 0, rowChGradient: 0 };
   const sw = 480;
   const sh = Math.max(1, Math.round((H / W) * sw));
   const small = downscaleRgba(img, sw, sh);
@@ -1501,13 +1543,15 @@ export function perspectiveWarnCore(img: RgbaImage, grid: GridParams, rows: numb
     sxx += i * i;
     sxy += i * spacings[i];
   }
-  const slope = n > 2 ? (n * sxy - sx * sy) / (n * sxx - sx * sx) : 0;
+  const denom = n * sxx - sx * sx;
+  const slope = n > 2 && denom !== 0 ? (n * sxy - sx * sy) / denom : 0;
   const mean = spacings.reduce((a, b) => a + b, 0) / (n || 1);
-  const rowChGradient = Math.abs(slope) * Math.max(0, n - 1) / Math.max(1, mean);
+  const rowChGradient = Math.abs(slope) * Math.max(0, n - 1) / Math.max(1, Math.abs(mean));
   const residuals = rowY.map((y, i) => Math.abs(y - (grid.cy + (rows - 1 - i) * grid.ch)) / grid.ch);
   residuals.sort((a, b) => a - b);
   const residual = residuals[Math.floor(residuals.length / 2)] ?? 0;
-  return { flagged: rowChGradient > 0.3 || residual > 0.45, residual, rowChGradient };
+  const finite = Number.isFinite(rowChGradient) && Number.isFinite(residual);
+  return { flagged: finite && (rowChGradient > 0.3 || residual > 0.45), residual: finite ? residual : 0, rowChGradient: finite ? rowChGradient : 0 };
 }
 
 /**
@@ -1711,7 +1755,7 @@ export function recognizeCellsCore(
   const goldFracs = new Array<number>(size);
   for (let i = 0; i < size; i++) goldFracs[i] = ringRawFeatures(img, grid, i, rows).goldFrac;
   const sortedGold = Float64Array.from(goldFracs).sort();
-  const medianGold = size % 2
+  const medianGold = size === 0 ? 0 : size % 2
     ? sortedGold[Math.floor(size / 2)]
     : (sortedGold[size / 2 - 1] + sortedGold[size / 2]) / 2;
   // Gold-bevel skins raise every hex border so relativeGold collapses; split

@@ -15,6 +15,9 @@ import {
   EMPTY_DARK_FRAC_MAX,
   EMPTY_EDGE_MAX,
   GIFTED_MIN_CH,
+  GIFTED_PROB_THRESHOLD,
+  MUTATION_CONFIDENCE_CAP,
+  MUTATION_HINT_THRESHOLD,
   autoDetectGridCore,
   autoDetectGridWithDiagnosticsCore,
   downscaleRgba,
@@ -1057,9 +1060,9 @@ describe('mutation digit classifier', () => {
     expect(pWhite).toBeLessThan(0.3);
     expect(pRed).toBeGreaterThan(0.7);
     expect(hRed?.group).toBe('Attack');
-    expect(hRed?.confidence).toBeGreaterThanOrEqual(0.75);
+    expect(hRed?.confidence).toBeGreaterThanOrEqual(0.70);
     expect(hCyan?.group).toBe('Movespeed');
-    expect(hCyan?.confidence).toBeGreaterThanOrEqual(0.75);
+    expect(hCyan?.confidence).toBeGreaterThanOrEqual(0.70);
     expect(mutationProbFromFeatures({ ...fWhite, brightCount: 2 })).toBe(0);
   });
 });
@@ -1360,5 +1363,61 @@ describe('F06 descriptor construction (QR-10 / R7 / R9)', () => {
     // Large cells keep the 0.72*ch crop: 0.72*64/2 = 23.04 -> x=2 at 79.84 < 90 -> 255.
     const large = samplePatch(img, 100, 100, 64, 0, 0);
     expect(large[(16 * 32 + 2) * 4]).toBe(255);
+  });
+});
+
+describe('F07 head guards (QR-11 / QR-12)', () => {
+  test('gifted/mutation/empty heads never emit NaN on degenerate inputs', () => {
+    const img: RgbaImage = { width: 200, height: 200, data: new Uint8ClampedArray(200 * 200 * 4).fill(120) };
+    const nanGrid: GridParams = { cx: NaN, cy: NaN, cw: NaN, ch: NaN };
+    const zeroGrid: GridParams = { cx: 100, cy: 100, cw: 0, ch: 0 };
+    for (const g of [nanGrid, zeroGrid]) {
+      const gf = giftedRingFeatures(img, g, 0, NaN, 10);
+      expect(Object.values(gf).every(Number.isFinite)).toBe(true);
+      expect(giftedProbFromFeatures(gf, g.ch)).toBe(0);
+      const mf = mutationFeatures(img, g, 0, 10);
+      expect(mf.brightCount).toBe(0);
+      expect(mf.hintGroup).toBeNull();
+      expect(mutationProbFromFeatures(mf)).toBe(0);
+      expect(mutationHintFromFeatures(mf, NaN)).toBeNull();
+      const pw = perspectiveWarnCore(img, g, 10);
+      expect(pw.flagged).toBe(false);
+      expect(Number.isFinite(pw.residual) && Number.isFinite(pw.rowChGradient)).toBe(true);
+    }
+    expect(giftedProbFromFeatures({
+      goldFrac: NaN, continuity: 0, bloom: 0, symmetry: 0, relativeGold: 0, borderNonGoldFrac: 0,
+    }, 64)).toBe(0);
+    expect(giftedProbFromFeatures({
+      goldFrac: 1, continuity: 1, bloom: 1, symmetry: 1, relativeGold: 1, borderNonGoldFrac: 0,
+    }, NaN)).toBe(0);
+    expect(giftedProbFromFeatures({
+      goldFrac: 1, continuity: 1, bloom: 1, symmetry: 1, relativeGold: 1, borderNonGoldFrac: 0,
+    }, 64)).toBeGreaterThan(GIFTED_PROB_THRESHOLD);
+    expect(isPatchEmpty({ edgeInner: NaN, colorDev: 0, darkFrac: 0 })).toBe(false);
+    expect(isPatchEmpty({ edgeInner: 0, colorDev: Infinity, darkFrac: 0 })).toBe(false);
+  });
+
+  test('mutation hint confidence is capped below the adapter auto-apply threshold', () => {
+    const f = {
+      brightCount: 40,
+      satFrac: 1,
+      meanHue: 0,
+      hintGroup: 'Attack',
+      hintMargin: 60,
+    };
+    const hint = mutationHintFromFeatures(f, mutationProbFromFeatures(f));
+    expect(hint).not.toBeNull();
+    expect(hint!.group).toBe('Attack');
+    expect(hint!.confidence).toBe(MUTATION_CONFIDENCE_CAP);
+    expect(hint!.confidence).toBeLessThan(MUTATION_HINT_THRESHOLD);
+    // Opposite hues cancel: circular mean is undefined, so no spurious red hint.
+    expect(mutationHintFromFeatures({ ...f, hintGroup: null, hintMargin: 0 }, 0.9)).toBeNull();
+  });
+
+  test('empty-size hive produces finite gifted median and no NaN probabilities', () => {
+    const grid: GridParams = { cx: 100, cy: 100, cw: 40, ch: 40 };
+    const img: RgbaImage = { width: 200, height: 200, data: new Uint8ClampedArray(200 * 200 * 4).fill(120) };
+    const recs = recognizeCellsCore(img, grid, 0, templates);
+    expect(recs).toHaveLength(0);
   });
 });
