@@ -4,6 +4,7 @@
   import type { Cell } from '../lib/hive';
   import { PLURAL_FORMS, formatCount, i18n, t } from '../lib/i18n.svelte';
   import type { HiveId, SwapHint } from '../lib/uiTypes';
+  import { COMBO_HUES } from '../lib/beeVisual';
   import HiveBoard from './HiveBoard.svelte';
 
   interface Props {
@@ -220,6 +221,7 @@
       {onCellAction}
       {onClearCell}
       {onCellFocus}
+      onComboHover={(code) => (hoverCombo = code)}
       ariaLabel={t('panel.boardAria', { title })}
     />
   </div>
@@ -231,7 +233,7 @@
       <span class="eyebrow">
         {t('panel.activeCombosCount', { count: formatCount(i18n.lang, activeCombos.length) })}
       </span>
-      {#each activeCombos as c (c.code)}
+      {#each activeCombos as c, i (c.code)}
         <button
           type="button"
           class="inline-flex items-center gap-1.5 px-0.5 text-[11.5px] font-semibold text-muted transition-colors duration-[120ms] hover:text-gold-soft min-h-11 md:[@media(pointer:fine)]:min-h-6"
@@ -242,7 +244,11 @@
           onclick={() => onOpenCombo(c.code)}
           title="{c.combo.name} ({c.code}) — {c.combo.effect.join('; ')}"
         >
-          <span class="size-[7px] flex-none rounded-full" style:background={c.color}></span>
+          <span
+            aria-hidden="true"
+            class="grid size-[18px] flex-none place-items-center rounded-full text-[10px] leading-none font-extrabold tabular-nums"
+            style="background:{COMBO_HUES[i % COMBO_HUES.length].bg};color:{COMBO_HUES[i % COMBO_HUES.length].fg}"
+            >{i + 1}</span>
           <span>{c.combo.name}</span>
         </button>
       {/each}

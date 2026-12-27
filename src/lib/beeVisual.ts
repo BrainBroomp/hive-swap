@@ -49,6 +49,24 @@ export const GAME_MUTATION_COLORS: Readonly<Record<string, string>> = nullProtoC
   'Ability Rate': '#b8a5ed',
 });
 
+/**
+ * Stable identity hues for active-combo groups on the board (Okabe-Ito based,
+ * colorblind-distinguishable). Indexed by a combo's position in the board's
+ * active-combo list and always paired with a non-color cue (the same index
+ * rendered as a number badge), so groups stay traceable when hues repeat
+ * after the eighth combo.
+ */
+export const COMBO_HUES: readonly { bg: string; fg: string }[] = [
+  { bg: '#E69F00', fg: '#231a00' },
+  { bg: '#56B4E9', fg: '#082f49' },
+  { bg: '#009E73', fg: '#ffffff' },
+  { bg: '#F0E442', fg: '#231a00' },
+  { bg: '#0072B2', fg: '#ffffff' },
+  { bg: '#D55E00', fg: '#ffffff' },
+  { bg: '#CC79A7', fg: '#231a00' },
+  { bg: '#a3a3a3', fg: '#171717' },
+];
+
 /** Neutral fallback for unknown mutation ids (never a prototype key). */
 export const UNKNOWN_MUTATION_DOT_COLOR = '#e5e7eb';
 

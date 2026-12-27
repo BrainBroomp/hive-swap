@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cellBackground, mutationDotLabel } from '../lib/beeVisual';
+  import { cellBackground, COMBO_HUES, mutationDotLabel } from '../lib/beeVisual';
   import BeeTile from './BeeTile.svelte';
   import type { ActiveCombo } from '../lib/combos';
   import { COLS } from '../lib/hive';
@@ -10,6 +10,8 @@
     idx: number;
     cell: Cell | null;
     combo: ActiveCombo | undefined;
+    /** Position of this cell's combo in the board's active list (badge number = index + 1). */
+    comboIndex?: number;
     isSelected: boolean;
     isHl: boolean;
     hintRole: "a" | "b" | null;
@@ -32,12 +34,15 @@
     onDragOverCell?: (idx: number) => void;
     onDragLeaveCell?: (idx: number) => void;
     onDropCell?: (idx: number, e: DragEvent) => void;
+    /** Hover/focus combo-emphasis channel (HivePanel owns the state). */
+    onComboHover?: (code: string | null) => void;
   }
 
   let {
     idx,
     cell,
     combo,
+    comboIndex,
     isSelected,
     isHl,
     hintRole,
@@ -59,9 +64,13 @@
     onDragOverCell,
     onDragLeaveCell,
     onDropCell,
+    onComboHover,
   }: Props = $props();
 
   const isEmpty = $derived(!cell);
+  const comboHue = $derived(
+    comboIndex != null ? COMBO_HUES[comboIndex % COMBO_HUES.length] : null,
+  );
 
   function cellAria(idx: number, cell: Cell, combo: ActiveCombo | undefined, lang: Lang): string {
     const parts = [t('hive.slotLabel', { n: idx + 1 }), slotPosition(idx, lang)];
@@ -90,6 +99,9 @@
       <span
         aria-hidden="true"
         class="hex-clip absolute {combo && !hintRole ? 'inset-[3px]' : 'inset-[2px]'} {cell?.gifted && combo && !hintRole ? 'bg-gold' : isEmpty ? 'bg-bg-2' : 'bg-panel-3'}"
+        style:box-shadow={combo && comboHue && !preview
+          ? `inset 0 0 0 2px ${comboHue.bg}`
+          : undefined}
       ></span>
       <span
         class="hex-clip absolute flex items-center justify-center overflow-hidden transition-[filter] duration-[120ms]
@@ -139,6 +151,13 @@
             <path d="M12 5v14M5 12h14" />
           </svg>
         {/if}
+        {#if combo && comboIndex != null && comboHue && !preview}
+          <span
+            aria-hidden="true"
+            class="pointer-events-none absolute top-[11%] right-[15%] z-[6] grid size-[21px] place-items-center rounded-full text-[12px] leading-none font-extrabold tabular-nums"
+            style="background:{comboHue.bg};color:{comboHue.fg};box-shadow:inset 0 0 0 1.5px rgba(0,0,0,0.4)"
+            >{comboIndex + 1}</span>
+        {/if}
       </span>
 {/snippet}
 
@@ -181,7 +200,11 @@
           onfocus={() => {
             if (!interactive) return;
             onFocusCell?.(idx);
+            onComboHover?.(combo?.code ?? null);
           }}
+          onblur={() => onComboHover?.(null)}
+          onmouseenter={() => onComboHover?.(combo?.code ?? null)}
+          onmouseleave={() => onComboHover?.(null)}
           ondragstart={(e) => {
             if (!interactive || isEmpty) { e.preventDefault(); return; }
             onCellDragStart?.(idx, e);

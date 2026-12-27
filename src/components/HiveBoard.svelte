@@ -42,6 +42,8 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
     onClearCell?: (idx: number) => void;
     /** Single deduped focus notification (interactive boards only). */
     onCellFocus?: (idx: number) => void;
+    /** Combo hover/focus emphasis channel (parent owns the state). */
+    onComboHover?: (code: string | null) => void;
     ariaLabel?: string;
   }
 
@@ -64,6 +66,7 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
     onCellAction,
     onClearCell,
     onCellFocus,
+    onComboHover,
     ariaLabel,
   }: Props = $props();
 
@@ -118,6 +121,11 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
     for (const c of combos) for (const idx of c.cells) if (!map.has(idx)) map.set(idx, c);
     return map;
   });
+
+  // Stable per-combo identity index (board list order) for badges/legend.
+  const comboIndexByCode = $derived(
+    new Map(combos.map((c, i) => [c.code, i])),
+  );
 
   const hl = $derived(new Set(highlight ?? []));
 
@@ -220,6 +228,9 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
         {idx}
         cell={cells[idx] ?? null}
         combo={comboByCell.get(idx)}
+        comboIndex={comboByCell.get(idx)
+          ? comboIndexByCode.get(comboByCell.get(idx)!.code)
+          : undefined}
         isSelected={selected === idx}
         isHl={hl.has(idx)}
         hintRole={hint && hint.a === idx ? "a" : hint && hint.b === idx ? "b" : null}
@@ -241,6 +252,7 @@ import { clampFocusIdx, nextFocusIdx } from '../lib/boardNav';
         {onCellClick}
         {onCellContextMenu}
         {onCellDragStart}
+        {onComboHover}
         onFocusCell={(i) => {
           focusIdx = i;
           onCellFocus?.(i);
