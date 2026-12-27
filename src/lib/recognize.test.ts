@@ -1248,3 +1248,44 @@ describe('F02 cluster-tie consistency (QR-02)', () => {
     for (const r of recs) assertCarriedFields(r);
   });
 });
+
+describe('F05 patch scoring and pruning (QR-04 / QR-05)', () => {
+  test('QR-04: per-bee fine shift refines the runner-up around its own coarse optimum', () => {
+    const ch = 64;
+    const vector = patches.find((p) => p.bee === 'Vector' && p.src < 1000)!;
+    const bubble = patches.find((p) => p.bee === 'Bubble' && p.src < 1000)!;
+    const { img, grid } = hiveImage(5, ch);
+    const { x, y } = cellCenter(0, 5, grid);
+    // Vector at zero shift, Bubble at a +0.03ch fine offset (0.6 alpha).
+    pastePatch(img, vector.rgba, x, y, ch);
+    const fine = hiveImage(5, ch);
+    pastePatch(fine.img, bubble.rgba, x + 0.03 * ch, y, ch);
+    for (let i = 0; i < img.data.length; i += 4) {
+      for (let c = 0; c < 3; c++) {
+        img.data[i + c] = img.data[i + c] * 0.4 + fine.img.data[i + c] * 0.6;
+      }
+    }
+    const r = recognizePatchCore(img, x, y, ch, templates);
+    const vb = BEE_IDS.indexOf('Vector');
+    const bb = BEE_IDS.indexOf('Bubble');
+    // With fine shift only on the global winner, Bubble stays at its coarse
+    // score (0.6238) and ties Vector; per-bee refinement lifts it to 0.7488.
+    expect(r.scores![bb]).toBeGreaterThan(r.scores![vb] + 0.05);
+    expect(r.bee).toBe('Bubble');
+  });
+
+  test('QR-05: empty template set returns an explicit sentinel, never fabricated zero scores', () => {
+    const ch = 64;
+    const vector = patches.find((p) => p.bee === 'Vector' && p.src < 1000)!;
+    const { img, grid } = hiveImage(5, ch);
+    const { x, y } = cellCenter(0, 5, grid);
+    pastePatch(img, vector.rgba, x, y, ch);
+    const r = recognizePatchCore(img, x, y, ch, []);
+    expect(r.bee).toBeNull();
+    expect(r.status === 'none' || r.status === 'empty').toBe(true);
+    expect(r.top).toEqual([]);
+    expect(r.score).toBe(-1);
+    expect(r.scores).toBeDefined();
+    for (const s of r.scores!) expect(s).toBe(-1);
+  });
+});

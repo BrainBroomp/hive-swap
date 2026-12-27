@@ -592,8 +592,14 @@ function dot(a: Float32Array, b: Float32Array, len: number): number {
 
 /** Coarse offset search grid (fractions of cell height): 5x5, step 0.06 over [-0.12, 0.12]. */
 const COARSE_SHIFTS = [-0.12, -0.06, 0, 0.06, 0.12];
-/** Fine refinement around the coarse winner: 3x3 at +/-0.03. */
+/** Fine refinement around each candidate bee's coarse winner: 3x3 at +/-0.03. */
 const FINE_OFFSETS = [-0.03, 0, 0.03];
+/** Per-bee fine shift is bounded to the top 3 coarse bees within this score
+ *  window of the global winner (QR-04 / R5); wider windows regress LOO
+ *  (19/22 -> 18/22) while this bound improves 313-label corpus 90 -> 92/313
+ *  and keeps ms/cell below baseline. */
+const FINE_TOP_BEES = 3;
+const FINE_WINDOW = 0.02;
 /** Colour-only shifts for colorCheckForBeeCore (3x3). */
 const EDGE_SHIFTS = [-0.042, 0, 0.042];
 /** Bees kept after per-bee cheap box-colour + inner-histogram pruning. */
@@ -665,8 +671,8 @@ export function isPatchEmpty(m: EmptyMetrics): boolean {
  * Recognizes the bee in one hive cell of an RGBA screenshot.
  * Uses a per-bee cheap centre-crop box/inner-histogram pre-filter to keep the
  * top PRUNE_TOP_K bees (all their templates fully scored), a 5x5 coarse shift
- * search, and a 3x3 fine refinement
- * around the winning (template, shift). Three complementary signals are
+ * search, and a bounded 3x3 fine refinement around each of the top-3 coarse
+ * bees' own best shift (QR-04). Three complementary signals are
  * combined: pixel structure (RGB NCC), edge structure (Sobel NCC) and colour
  * (hue/saturation/value histogram + box and mean colour).
  * Flat solid-fill crops are reported as empty unless a bee matches very strongly
@@ -679,6 +685,20 @@ export function recognizePatchCore(
   ch: number,
   templates: GameTemplate[],
 ): CellRecognition {
+  // Explicit no-template handling (QR-05 / C5): never fabricate zero scores
+  // for unevaluated bees; return a finite out-of-range sentinel instead.
+  if (!templates.length) {
+    const centerRgba0 = samplePatch(img, cx, cy, ch, 0, 0);
+    const empty0 = isPatchEmpty(emptyMetricsFromRgba(centerRgba0));
+    return {
+      bee: null,
+      score: -1,
+      status: empty0 ? 'empty' : 'none',
+      top: [],
+      empty: empty0,
+      scores: new Float64Array(BEE_IDS.length).fill(-1),
+    };
+  }
   // Centre crop drives both empty detection and cheap template pruning.
   const centerRgba = samplePatch(img, cx, cy, ch, 0, 0);
   const center = descriptorFromRgba(centerRgba);
@@ -712,11 +732,13 @@ export function recognizePatchCore(
   const scores = new Float64Array(BEE_IDS.length);
   const gameScores = new Map<string, number>();
   const gameColor = new Map<string, number>();
-  const record = (bee: string, score: number, color: number): void => {
+  const beeBest = new Map<string, { tpl: GameTemplate; fx: number; fy: number; score: number; color: number }>();
+  const record = (bee: string, score: number, color: number, tpl?: GameTemplate, fx = 0, fy = 0): void => {
     const prev = gameScores.get(bee);
     if (prev === undefined || score > prev) {
       gameScores.set(bee, score);
       gameColor.set(bee, color);
+      if (tpl) beeBest.set(bee, { tpl, fx, fy, score, color });
     }
   };
 
@@ -729,25 +751,32 @@ export function recognizePatchCore(
         const edge = dot(p.edge, tpl.edge, NPIX);
         const col = colorSimilarity(p, tpl);
         const s = W_RGB * rgb + W_EDGE * edge + W_COLOR * col;
-        record(tpl.bee, s, col);
+        record(tpl.bee, s, col, tpl, fx, fy);
         if (!winner || s > winner.score) winner = { tpl, fx, fy, score: s, color: col };
       }
     }
   }
 
-  // Refine the winning (template, shift) on a 3x3 grid at +/-0.03.
+  // Per-bee fine shift for the top-3 coarse bees (QR-04 / R5): each bee
+  // refines its own best coarse shift, so margins and the EM matrix compare
+  // like with like. Bounded to FINE_TOP_BEES within FINE_WINDOW of winner.
   if (winner) {
-    const base = winner;
-    for (const dy of FINE_OFFSETS) {
-      for (const dx of FINE_OFFSETS) {
-        const fx = base.fx + dx;
-        const fy = base.fy + dy;
-        const p = descriptorFromRgba(samplePatch(img, cx, cy, ch, fx, fy));
-        const rgb = dot(p.rgb, base.tpl.rgb, NPIX * 3);
-        const edge = dot(p.edge, base.tpl.edge, NPIX);
-        const col = colorSimilarity(p, base.tpl);
-        const s = W_RGB * rgb + W_EDGE * edge + W_COLOR * col;
-        record(base.tpl.bee, s, col);
+    const topBees = [...beeBest.values()]
+      .sort((a, b) => b.score - a.score)
+      .filter((b) => b.score >= winner.score - FINE_WINDOW)
+      .slice(0, FINE_TOP_BEES);
+    for (const base of topBees) {
+      for (const dy of FINE_OFFSETS) {
+        for (const dx of FINE_OFFSETS) {
+          const fx = base.fx + dx;
+          const fy = base.fy + dy;
+          const p = descriptorFromRgba(samplePatch(img, cx, cy, ch, fx, fy));
+          const rgb = dot(p.rgb, base.tpl.rgb, NPIX * 3);
+          const edge = dot(p.edge, base.tpl.edge, NPIX);
+          const col = colorSimilarity(p, base.tpl);
+          const s = W_RGB * rgb + W_EDGE * edge + W_COLOR * col;
+          record(base.tpl.bee, s, col);
+        }
       }
     }
   }
