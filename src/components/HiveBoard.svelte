@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BEE_BY_ID, MUTATION_BY_ID } from '../data/bees';
+  import { MUTATION_BY_ID } from '../data/bees';
   import { BEE_ICON } from '../lib/beeAssets';
   import {
     GIFTED_MARKER,
@@ -11,7 +11,7 @@
   import type { ActiveCombo } from '../lib/combos';
   import { COLS, cellCenter, colRow, rowsForSize } from '../lib/hive';
   import type { Cell } from '../lib/hive';
-  import { beeLabel, i18n, mutationName, slotPosition, t, tr, type Lang } from '../lib/i18n.svelte';
+  import { beeLabel, beeName, i18n, mutationName, slotPosition, t, type Lang } from '../lib/i18n.svelte';
   import type { SwapHint } from '../lib/uiTypes';
 
   const BASE_CELL_W = 124;
@@ -202,24 +202,19 @@
       parts.push(beeLabel(cell.bee, lang));
       if (cell.gifted) parts.push(t('hive.giftedBee'));
       if (cell.mutation) parts.push(`${t('label.mutation')}: ${mutationName(cell.mutation, lang)}`);
-      if (combo) parts.push(tr(`комбо: ${combo.combo.name}`, `combo: ${combo.combo.name}`));
+      if (combo) parts.push(t('board.ariaCombo', { name: combo.combo.name }));
     } else {
       parts.push(t('label.empty'));
     }
     if (hint && (hint.a === idx || hint.b === idx)) {
-      parts.push(hint.a === idx ? tr('слот A', 'slot A') : tr('слот B', 'slot B'));
+      parts.push(hint.a === idx ? t('board.ariaSlotA') : t('board.ariaSlotB'));
     }
     return parts.join(', ');
   }
 
   function cellTitle(idx: number, cell: Cell): string {
-    if (!cell) return tr(`Слот ${idx + 1} — пусто`, `Slot ${idx + 1} — empty`);
-    const bee = BEE_BY_ID[cell.bee];
-    const mut = cell.mutation ? MUTATION_BY_ID[cell.mutation] : undefined;
-    return tr(
-      `Слот ${idx + 1} (${slotPosition(idx, 'ru')}): ${bee?.ru ?? cell.bee} (${cell.bee})${cell.gifted ? ' · подарочная' : ''}${mut ? ` · мутация: ${mut.ru}` : ''}`,
-      `Slot ${idx + 1} (${slotPosition(idx, 'en')}): ${bee?.id ?? cell.bee} (${cell.bee})${cell.gifted ? ' · gifted' : ''}${mut ? ` · mutation: ${mut.en}` : ''}`,
-    );
+    if (!cell) return t('board.emptySlotTitle', { slot: t('hive.slotLabel', { n: idx + 1 }) });
+    return t('board.title', { slot: t('hive.slotLabel', { n: idx + 1 }), position: slotPosition(idx, i18n.lang), name: beeName(cell.bee, i18n.lang), id: cell.bee, gifted: cell.gifted ? ' · ' + t('board.titleGifted') : '', mutation: cell.mutation ? ' · ' + t('board.titleMutation', { name: mutationName(cell.mutation, i18n.lang) }) : '' });
   }
 
   function moveFocus(next: number, e: KeyboardEvent) {
@@ -322,7 +317,7 @@
           {#if s.mut}
             <span
               class="pointer-events-none absolute bottom-[14%] left-[14%] z-[3] flex gap-[3px]"
-              title={preview ? undefined : tr(`Мутация: ${mutationName(s.mut.id, i18n.lang)} (${mutationDotLabel(s.mut.id)})`, `Mutation: ${mutationName(s.mut.id, i18n.lang)} (${mutationDotLabel(s.mut.id)})`)}
+              title={preview ? undefined : t('board.mutationDotAria', { name: mutationName(s.mut.id, i18n.lang), dot: mutationDotLabel(s.mut.id) })}
               aria-hidden="true"
             ><i class="block size-[5px] rounded-full" style:background={mutationDotColor(s.mut.id)}></i><i class="block size-[5px] rounded-full" style:background={mutationDotColor(s.mut.id)}></i><i class="block size-[5px] rounded-full" style:background={mutationDotColor(s.mut.id)}></i></span>
           {/if}
@@ -349,8 +344,8 @@
           <span
             class="pointer-events-none absolute right-[17%] top-[13%] z-[4] grid size-[22px] place-items-center rounded-full font-mono text-[11px] font-semibold leading-none {s.hintRole === 'a' ? 'bg-gold text-gold-ink' : 'bg-text text-bg'}"
             title={preview ? undefined : s.hintRole === 'a'
-              ? tr('Слот A — меняется местами с B', 'Slot A — swaps with B')
-              : tr('Слот B — меняется местами с A', 'Slot B — swaps with A')}
+              ? t('board.hintA')
+              : t('board.hintB')}
           >{s.hintRole.toUpperCase()}</span>
         {/if}
       </span>

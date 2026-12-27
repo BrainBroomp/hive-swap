@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ActiveCombo } from '../lib/combos';
   import type { Cell } from '../lib/hive';
-  import { PLURAL_FORMS, formatCount, i18n, t, tr } from '../lib/i18n.svelte';
+  import { PLURAL_FORMS, formatCount, i18n, t } from '../lib/i18n.svelte';
   import type { HiveId, SwapHint } from '../lib/uiTypes';
   import HiveBoard from './HiveBoard.svelte';
 
@@ -144,8 +144,8 @@
         type="button"
         class={btnNatro}
         onclick={onOpenNatro}
-        title={tr('Natro Macro: импорт списка пчёл и экспорт этого хайва', 'Natro Macro: import a bee list and export this hive')}
-        aria-label={tr('Natro Macro: импорт списка пчёл и экспорт этого хайва', 'Natro Macro: import a bee list and export this hive')}
+        title={t('panel.natroAria')}
+        aria-label={t('panel.natroAria')}
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3" />
@@ -159,10 +159,10 @@
         disabled={counts.filled === 0}
         aria-pressed={allGifted}
         title={allGifted
-          ? tr('Все пчёлы подарочные — нажмите, чтобы снять отметку', 'All bees are gifted — press to remove the mark')
-          : tr('Отметить всех пчёл подарочными', 'Mark every bee in the hive as gifted')}
+          ? t('panel.giftAllOn')
+          : t('panel.giftAllOff')}
         aria-label={allGifted
-          ? tr('Снять отметку подарочности со всех', 'Remove gifted mark from all bees')
+          ? t('panel.giftAllAria')
           : t('hive.giftAll')}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
@@ -175,8 +175,8 @@
           type="button"
           class={btn}
           onclick={onCopyFromCurrent}
-          title={tr('Скопировать текущий хайв в целевой', 'Copy the current hive into the target hive')}
-          aria-label={tr('Скопировать текущий хайв в целевой', 'Copy the current hive into the target hive')}
+          title={t('panel.copyCurrentAria')}
+          aria-label={t('panel.copyCurrentAria')}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 19V5m0 0-5 5m5-5 5 5" />
@@ -189,7 +189,7 @@
         class={iconBtn + ' md:hidden'}
         onclick={onUndo}
         disabled={!canUndo}
-        title={tr('Отменить последнее действие', 'Undo the last action')}
+        title={t('panel.undoAria')}
         aria-label={t('hive.undo')}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -227,7 +227,7 @@
       {onCellAction}
       {onClearCell}
       {onCellFocus}
-      ariaLabel={tr(`${title}: интерактивная сетка хайва`, `${title}: interactive hive grid`)}
+      ariaLabel={t('panel.boardAria', { title })}
     />
   </div>
 
@@ -236,7 +236,7 @@
       <span class="text-[11.5px] text-faint">{t('hive.noActiveCombos')}</span>
     {:else}
       <span class="eyebrow">
-        {tr(`Активные комбо · ${activeCombos.length}`, `Active combos · ${activeCombos.length}`)}
+        {t('panel.activeCombosCount', { count: formatCount(i18n.lang, activeCombos.length) })}
       </span>
       {#each activeCombos as c (c.code)}
         <button

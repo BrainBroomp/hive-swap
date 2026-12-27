@@ -94,11 +94,3 @@ export function t<K extends MessageKey>(
   ) => string;
   return fn(i18n.lang, key, args[0] as Record<string, string | number> | undefined);
 }
-
-/**
- * Reactive inline RU/EN fallback for labels not yet in the typed catalog.
- * @deprecated Migrate to t('key'); new tr() calls are blocked by the ratchet test.
- */
-export function tr(ru: string, en: string): string {
-  return i18n.lang === 'ru' ? ru : en;
-}

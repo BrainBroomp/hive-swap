@@ -4,7 +4,7 @@
   import { BEE_ICON } from '../lib/beeAssets';
   import { MUTATION_COLORS } from '../lib/beeVisual';
   import type { Cell } from '../lib/hive';
-  import { beeName, i18n, mutationName, rarityLabel, searchHaystack, t, tr } from '../lib/i18n.svelte';
+  import { beeName, i18n, mutationName, rarityLabel, searchHaystack, t } from '../lib/i18n.svelte';
   import type { Brush, SelectedCell, Tool } from '../lib/uiTypes';
   import { DRAG_BEE_MIME } from '../lib/uiTypes';
 
@@ -96,7 +96,7 @@
       data-active={tool === 'brush'}
       aria-pressed={tool === 'brush'}
       onclick={() => onToolChange('brush')}
-      title={tr('Кисть: кликните по ячейке, чтобы поставить пчёлку', 'Brush: click a cell to place the selected bee')}
+      title={t('palette.brushTitle')}
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m14 4 6 6-8 8-6-6 8-8Z" /><path d="M6 12 3 21l9-3" />
@@ -109,7 +109,7 @@
       data-active={tool === 'select'}
       aria-pressed={tool === 'select'}
       onclick={() => onToolChange('select')}
-      title={tr('Выбор: кликните по ячейке, чтобы изменить подарок или мутацию', 'Select: click a cell to edit its gifted status or mutation')}
+      title={t('palette.selectTitle')}
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m5 3 14 9-6 1-3 6-5-16Z" />
@@ -151,7 +151,7 @@
       data-active={brush.gifted}
       aria-pressed={brush.gifted}
       onclick={() => onBrushChange({ ...brush, gifted: !brush.gifted })}
-      title={tr('Ставить подарочных пчёл', 'Place gifted bees (some combos require them)')}
+      title={t('palette.giftedTitle')}
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
@@ -215,8 +215,8 @@
           type="button"
           class="ml-auto grid size-11 flex-none place-items-center rounded-md border border-line-2 bg-panel-2 text-muted transition-colors duration-[120ms] hover:border-gold hover:text-text md:[@media(pointer:fine)]:size-8"
           onclick={onDeselect}
-          title={tr('Снять выделение', 'Deselect')}
-          aria-label={tr('Снять выделение', 'Deselect')}
+          title={t('palette.deselect')}
+          aria-label={t('palette.deselect')}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />
@@ -231,7 +231,7 @@
             data-active={selectedCell.gifted}
             aria-pressed={selectedCell.gifted}
             onclick={() => onSelectedCellChange((c) => (c ? { ...c, gifted: !c.gifted } : c))}
-            title={tr('Переключить подарочность выбранной пчёлы', 'Toggle gifted status of the selected bee')}
+            title={t('palette.toggleGifted')}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" />
@@ -283,7 +283,7 @@
     </div>
     {#if filtered.length === 0}
       <div class="py-3 text-center text-[12.5px] text-faint">
-        {tr('Ничего не найдено. Измените запрос или фильтр редкости.', 'Nothing found. Try another query or reset the rarity filter.')}
+        {t('palette.nothingFound')}
       </div>
     {/if}
   </div>
@@ -291,6 +291,6 @@
   <p class="border-t border-line pt-2.5 text-[10.5px] leading-relaxed text-faint">
     <span class="mr-1 inline-block size-[9px] rounded-full border border-gold align-[-1px]"></span>{t('label.gifted')} ·
     <span class="mx-0.5 inline-flex gap-[3px] align-[-1px]" aria-hidden="true"><i class="block size-[5px] rounded-full bg-text/80"></i><i class="block size-[5px] rounded-full bg-text/80"></i><i class="block size-[5px] rounded-full bg-text/80"></i></span>
-    {tr('мутация', 'mutation')}
+    {t('palette.mutationLegend')}
   </p>
 </section>

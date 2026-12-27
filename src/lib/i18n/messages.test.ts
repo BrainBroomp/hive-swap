@@ -92,24 +92,32 @@ describe('message catalog', () => {
     expect(unreachable).toEqual([]);
   });
 
-  test('tr() ratchet: no new bypass calls in components or App.svelte', () => {
+  test('tr() ratchet: zero bypass calls in production src files', () => {
     // QA baseline: 441 bypasses; F16 pinned the ceiling at 441.
-    // F33 migrated 174 tr() calls (ImportReview 86, PlanPanel 35, ComboCatalog 53)
-    // plus 9 inline lang branches; exact count after F33: 263.
-    // F34 migrated 141 tr() calls (App 48, ExploreGallery 51, NatroModal 42)
-    // plus 3 inline lang branches; exact count after F34: 122.
-    // F35 must only decrease it down to 0.
-    const files = [
-      ...readdirSync(join(ROOT, 'src/components'))
-        .filter((f) => f.endsWith('.svelte'))
-        .map((f) => join(ROOT, 'src/components', f)),
-      join(ROOT, 'src/App.svelte'),
-    ];
-    const count = files.reduce(
-      (sum, f) => sum + (readFileSync(f, 'utf8').match(/\btr\s*\(/g)?.length ?? 0),
-      0,
-    );
-    expect(count).toBeLessThanOrEqual(122);
+    // F33 migrated 174 tr() calls + 9 inline lang branches → 263.
+    // F34 migrated 141 tr() calls + 3 inline lang branches → 122.
+    // F35 migrated the remaining 122 tr() calls + 1 inline lang branch and
+    // deleted tr() from i18n.svelte.ts, pinning production src at 0.
+    // Scope: every .ts/.svelte under src/ EXCEPT *.test.ts, so this file's own
+    // ratchet/comment literals and DOM-shim assertions are not counted.
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (
+          (entry.name.endsWith('.ts') || entry.name.endsWith('.svelte')) &&
+          !entry.name.endsWith('.test.ts')
+        ) {
+          files.push(path);
+        }
+      }
+    };
+    walk(join(ROOT, 'src'));
+    const offenders = files
+      .map((f) => [f, readFileSync(f, 'utf8').match(/\btr\s*\(/g)?.length ?? 0] as const)
+      .filter(([, n]) => n > 0);
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -170,7 +178,6 @@ describe('DOM language sync (QR-77)', () => {
 
       expect(mod.t('app.title')).toBe(messages.ru['app.title']);
       expect(mod.t('hive.slotLabel', { n: 3 })).toBe('Слот 3');
-      expect(mod.tr('RU', 'EN')).toBe('RU');
 
       mod.setLang('en');
       expect(mod.i18n.lang).toBe('en');
@@ -179,7 +186,6 @@ describe('DOM language sync (QR-77)', () => {
       expect(doc.documentElement.lang).toBe('en');
       expect(doc.title).toBe(messages.en['app.title']);
       expect(meta.attrs.content).toBe(messages.en['app.metaDescription']);
-      expect(mod.tr('RU', 'EN')).toBe('EN');
 
       // Guarded non-DOM / private-mode paths must not throw.
       Object.defineProperty(globalThis, 'document', {

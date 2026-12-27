@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { COLS, cellCenter, hexPoints } from '../lib/hive';
-  import { t, tr } from '../lib/i18n.svelte';
+  import { t } from '../lib/i18n.svelte';
   import { clampGrid } from '../lib/recognize';
   import type { GridParams } from '../lib/recognize';
 
@@ -249,31 +249,25 @@
     </div>
     {/if}
     <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs leading-[1.4] text-muted">
-      <button type="button" class={btnGhostSm} onclick={() => (imageOpen = !imageOpen)} aria-expanded={imageOpen} disabled={busy}>{imageOpen ? tr('Скрыть скриншот', 'Hide screenshot') : tr('Показать скриншот', 'Show screenshot')}</button>
+      <button type="button" class={btnGhostSm} onclick={() => (imageOpen = !imageOpen)} aria-expanded={imageOpen} disabled={busy}>{imageOpen ? t('import.hideScreenshot') : t('import.showScreenshot')}</button>
       {#if natural.w > 0}
         <span>{natural.w}×{natural.h} px</span>
       {/if}
       <span>
-        {tr(
-          'тяните сетку по картинке, точная настройка — ползунками и стрелками',
-          'drag the grid on the image, fine-tune with the sliders and arrows',
-        )}
+        {t('importModal.calibrationDragHint')}
       </span>
     </div>
   </div>
 
   <aside class="flex min-w-0 flex-col gap-3">
     <div class=" rounded-[13px] border border-gold/40 bg-panel-2 px-3 py-2.5 text-[12.5px] leading-[1.5] text-text">
-      {tr('Двигайте ', 'Drag the ')}<b class="text-gold-soft">{tr('всю сетку', 'whole grid')}</b>{tr(
-        ' по картинке: белые шестиугольники должны лечь ровно на золотые соты хайва. Номера — это номера слотов (1 — нижний левый).',
-        ' by pulling the picture: the white hexagons should sit right on the golden hive cells. Numbers are slot numbers (1 — bottom-left).',
-      )}
+      {t('importModal.calibrationLead')}<b class="text-gold-soft">{t('importModal.calibrationEmphasis')}</b>{t('importModal.calibrationTail')}
     </div>
 
     <ul class=" flex flex-col gap-1 rounded-[13px] border border-line-2 bg-panel-2 px-3 py-2 text-[12px] leading-[1.4] text-muted">
-      <li><b class="text-gold-soft">✓</b> {tr('Войдите в просмотр хайва (Hive View)', 'Use Hive View')}</li>
-      <li><b class="text-gold-soft">✓</b> {tr('Снимите все биквипы с пчёл', 'Take off all beequips')}</li>
-      <li><b class="text-gold-soft">✓</b> {tr('Лучше всего — скриншот всего экрана', 'Full-screen screenshot is best')}</li>
+      <li><b class="text-gold-soft">✓</b> {t('importModal.calibrationStepHiveView')}</li>
+      <li><b class="text-gold-soft">✓</b> {t('importModal.calibrationStepBeequips')}</li>
+      <li><b class="text-gold-soft">✓</b> {t('importModal.calibrationStepFullScreen')}</li>
     </ul>
 
     <button
@@ -284,11 +278,11 @@
       class="chip self-start [@media(pointer:coarse)]:min-h-11 data-[active=true]:border-gold-deep data-[active=true]:bg-gold/30 data-[active=true]:text-text"
     >
       <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-      {tr('Пропорции 1 : 1.0814', 'Aspect lock 1 : 1.0814')}
+      {t('importModal.aspectLock')}
     </button>
 
     <label for={cwId} class="flex flex-col gap-[5px] text-[12.5px] text-muted">
-      <span>{tr('Шаг колонок', 'Column step')} <b class="text-text">{grid.cw.toFixed(1)} px</b></span>
+      <span>{t('importModal.columnStep')} <b class="text-text">{grid.cw.toFixed(1)} px</b></span>
       <input
         id={cwId}
         type="range"
@@ -303,7 +297,7 @@
     </label>
 
     <label for={chId} class="flex flex-col gap-[5px] text-[12.5px] text-muted">
-      <span>{tr('Шаг рядов', 'Row step')} <b class="text-text">{grid.ch.toFixed(1)} px</b></span>
+      <span>{t('importModal.rowStep')} <b class="text-text">{grid.ch.toFixed(1)} px</b></span>
       <input
         id={chId}
         type="range"
@@ -318,42 +312,42 @@
     </label>
 
     <div class="flex flex-col gap-1.5">
-      <div class="flex flex-wrap gap-1.5" role="group" aria-label={tr('Сдвинуть сетку', 'Nudge grid')}>
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label={t('importModal.nudgeGridAria')}>
         <button
           type="button"
           class={nudgeBtn}
           disabled={busy}
-          aria-label={tr('Сдвинуть сетку влево', 'Move grid left')}
-          title={tr('Влево на 1 px (Shift — 10 px)', 'Left 1 px (Shift = 10 px)')}
+          aria-label={t('importModal.nudgeLeftAria')}
+          title={t('importModal.nudgeLeftTitle')}
           onclick={(e) => nudge(-1, 0, e)}
         >←</button>
         <button
           type="button"
           class={nudgeBtn}
           disabled={busy}
-          aria-label={tr('Сдвинуть сетку вправо', 'Move grid right')}
-          title={tr('Вправо на 1 px (Shift — 10 px)', 'Right 1 px (Shift = 10 px)')}
+          aria-label={t('importModal.nudgeRightAria')}
+          title={t('importModal.nudgeRightTitle')}
           onclick={(e) => nudge(1, 0, e)}
         >→</button>
         <button
           type="button"
           class={nudgeBtn}
           disabled={busy}
-          aria-label={tr('Сдвинуть сетку вверх', 'Move grid up')}
-          title={tr('Вверх на 1 px (Shift — 10 px)', 'Up 1 px (Shift = 10 px)')}
+          aria-label={t('importModal.nudgeUpAria')}
+          title={t('importModal.nudgeUpTitle')}
           onclick={(e) => nudge(0, -1, e)}
         >↑</button>
         <button
           type="button"
           class={nudgeBtn}
           disabled={busy}
-          aria-label={tr('Сдвинуть сетку вниз', 'Move grid down')}
-          title={tr('Вниз на 1 px (Shift — 10 px)', 'Down 1 px (Shift = 10 px)')}
+          aria-label={t('importModal.nudgeDownAria')}
+          title={t('importModal.nudgeDownTitle')}
           onclick={(e) => nudge(0, 1, e)}
         >↓</button>
       </div>
       <span class="text-[11.5px] text-muted">
-        {tr('Точный сдвиг: 1 px · с Shift: 10 px', 'Fine nudge: 1 px · with Shift: 10 px')}
+        {t('importModal.fineNudgeHint')}
       </span>
     </div>
 
@@ -364,10 +358,7 @@
     </div>
 
     <div class="text-[11.5px] leading-[1.45] text-muted">
-      {tr(
-        'Подсказка: если хайв на 25–45 слотов, закройте окно и выберите нужное число слотов вверху планировщика — сетка построится по нижним рядам.',
-        'Tip: if the hive has 25–45 slots, close the window and pick the slot count at the top of the planner — the grid is built from the bottom rows.',
-      )}
+      {t('importModal.calibrationTip')}
     </div>
 
     <div class="mt-auto flex flex-wrap justify-between gap-2 pt-1">

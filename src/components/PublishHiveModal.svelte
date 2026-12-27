@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { countBees, type Cell } from '../lib/hive';
-  import { t, tr } from '../lib/i18n.svelte';
+  import { formatCount, i18n, PLURAL_FORMS, t, type MessageKey } from '../lib/i18n.svelte';
   import {
     NetworkError,
     getHiveApi,
@@ -28,23 +28,27 @@
   const PUBLISH_TIMEOUT_MS = 15_000;
   const auth = getSupabaseAuth();
 
-  const ERROR_TEXT = {
-    name: ['Название должно быть от 1 до 80 символов', 'Name must be 1–80 characters'],
-    author: ['Автор: не более 40 символов', 'Author must be at most 40 characters'],
-    note: ['Заметка: не более 1000 символов', 'Note must be at most 1000 characters'],
-    noteSupabase: ['Заметка: не более 280 символов', 'Note must be at most 280 characters'],
-    network: ['Ошибка сети или таймаут', 'Network or timeout error'],
-    auth: ['Войдите через Google, чтобы опубликовать хайв', 'Sign in with Google to publish'],
-    rate: ['Слишком много запросов. Повторите позже', 'Too many requests. Please retry later'],
-    rateWait: ['Слишком много запросов. Повторите через ', 'Too many requests. Retry in '],
-    secs: [' с', ' s'],
-    failed: ['Не удалось опубликовать хайв', 'Could not publish the hive'],
-    signIn: ['Войти через Google', 'Sign in with Google'],
-  } as const;
+  const ERROR_KEY: Record<
+    'name' | 'author' | 'note' | 'noteSupabase' | 'network' | 'auth' | 'rate' | 'failed' | 'signIn',
+    MessageKey
+  > = {
+    name: 'publish.errorName',
+    author: 'publish.errorAuthor',
+    note: 'publish.errorNote',
+    noteSupabase: 'publish.errorNoteSupabase',
+    network: 'explore.networkError',
+    auth: 'publish.errorAuth',
+    rate: 'explore.tooManyLater',
+    failed: 'publish.errorFailed',
+    signIn: 'explore.signInGoogle',
+  };
 
-  function msg(code: keyof typeof ERROR_TEXT): string {
-    const pair = ERROR_TEXT[code];
-    return tr(pair[0], pair[1]);
+  function msg(code: keyof typeof ERROR_KEY): string {
+    return t(ERROR_KEY[code]);
+  }
+
+  function retryWaitText(seconds: number): string {
+    return t('explore.tooManyRetryIn', { seconds: formatCount(i18n.lang, seconds) });
   }
 
   let shellEl: HTMLDivElement | undefined = $state();
@@ -69,7 +73,7 @@
   const displayError = $derived(
     rateLimited
       ? retryCountdown > 0
-        ? msg('rateWait') + retryCountdown + msg('secs')
+        ? retryWaitText(retryCountdown)
         : msg('rate')
       : error,
   );
@@ -115,7 +119,7 @@
     opener = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
-    name = tr('Мой хайв на ' + size + ' слотов', 'My ' + size + '-slot hive');
+    name = t('publish.defaultName', { size: formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang]) });
     author = '';
     note = '';
     includeTarget = !!targetCells;
@@ -205,7 +209,7 @@
       return { text: msg('auth'), auth: true };
     if (status === 429)
       return {
-        text: retryAfterMs ? msg('rateWait') + Math.ceil(retryAfterMs / 1000) + msg('secs') : msg('rate'),
+        text: retryAfterMs ? retryWaitText(Math.ceil(retryAfterMs / 1000)) : msg('rate'),
         retryAfterMs,
         auth: false,
       };
@@ -305,9 +309,9 @@
     >
       <header class="border-line flex items-start justify-between gap-3 border-b p-4 pt-[18px]">
         <div>
-          <div class="eyebrow">{tr('Поделиться хайвом', 'Share a hive')}</div>
+          <div class="eyebrow">{t('publish.eyebrow')}</div>
           <h2 id={titleId} class="mt-1 text-[20px] leading-tight font-semibold text-text">
-            {tr('Опубликовать хайв', 'Publish hive')}
+            {t('app.publishHive')}
           </h2>
         </div>
         <button
@@ -325,21 +329,21 @@
 
       <form class="flex flex-col gap-3 overflow-y-auto p-4" onsubmit={submit}>
         <label class="flex flex-col gap-1 text-[12.5px] font-bold text-muted">
-          {tr('Название *', 'Name *')}
+          {t('publish.nameLabel')}
           <input class={field} bind:value={name} maxlength={80} aria-invalid={!!fieldErrors.name} />
           {#if fieldErrors.name}
             <span class="text-danger-soft text-[11.5px] font-semibold" role="alert">{fieldErrors.name}</span>
           {/if}
         </label>
         <label class="flex flex-col gap-1 text-[12.5px] font-bold text-muted">
-          {tr('Автор (необязательно)', 'Author (optional)')}
-          <input class={field} bind:value={author} maxlength={40} placeholder={tr('Аноним', 'Anonymous')} aria-invalid={!!fieldErrors.author} />
+          {t('publish.authorLabel')}
+          <input class={field} bind:value={author} maxlength={40} placeholder={t('explore.anonymous')} aria-invalid={!!fieldErrors.author} />
           {#if fieldErrors.author}
             <span class="text-danger-soft text-[11.5px] font-semibold" role="alert">{fieldErrors.author}</span>
           {/if}
         </label>
         <label class="flex flex-col gap-1 text-[12.5px] font-bold text-muted">
-          {tr('Заметка', 'Note')}
+          {t('publish.noteLabel')}
           <textarea class={field + ' min-h-[76px] resize-y'} bind:value={note} maxlength={280} rows={3} aria-invalid={!!fieldErrors.note}></textarea>
           {#if fieldErrors.note}
             <span class="text-danger-soft text-[11.5px] font-semibold" role="alert">{fieldErrors.note}</span>
@@ -348,14 +352,11 @@
         {#if targetCells}
           <label class="flex items-center gap-2 text-[12.5px] font-bold text-muted">
             <input type="checkbox" bind:checked={includeTarget} />
-            {tr('Включить целевой хайв', 'Include target hive')}
+            {t('publish.includeTarget')}
           </label>
         {/if}
         <div class="text-muted text-[12px]">
-          {tr(
-            'Пчёл в текущем хайве: ' + countBees(hiveCells, size) + ' · слотов: ' + size,
-            'Bees in current hive: ' + countBees(hiveCells, size) + ' · slots: ' + size,
-          )}
+          {t('publish.hiveSummary', { bees: formatCount(i18n.lang, countBees(hiveCells, size)), size: formatCount(i18n.lang, size) })}
         </div>
         {#if displayError}
           <div class="rounded-control border-danger/60 bg-panel-2/80 text-danger-soft border px-3 py-2 text-[12.5px] font-semibold" role="alert">
@@ -373,8 +374,8 @@
           </button>
           <button type="submit" class={btnPrimary} disabled={busy}>
             {busy
-              ? tr('Публикация…', 'Publishing…')
-              : tr('Опубликовать', 'Publish')}
+              ? t('publish.publishing')
+              : t('publish.publish')}
           </button>
         </footer>
       </form>

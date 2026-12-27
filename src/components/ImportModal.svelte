@@ -15,7 +15,7 @@
     ColorCheck,
     GridParams,
   } from "../lib/recognize";
-  import { i18n, t, tr } from "../lib/i18n.svelte";
+  import { formatCount, i18n, PLURAL_FORMS, t, type Lang, type PluralForms } from "../lib/i18n.svelte";
   import { pushToast } from "../lib/toasts.svelte";
   import type { ToastKind } from "../lib/uiTypes";
   import ImportCalibration from "./ImportCalibration.svelte";
@@ -43,6 +43,11 @@
     onApply,
     onToast,
   }: Props = $props();
+
+  const ROWS: Record<Lang, PluralForms> = {
+    en: { one: 'row', other: 'rows' },
+    ru: { one: 'ряд', few: 'ряда', many: 'рядов', other: 'рядов' },
+  };
 
   type Step = "upload" | "calibrate" | "review";
 
@@ -176,20 +181,14 @@
   function loadFile(file: File) {
     if (!file.type.startsWith("image/")) {
       notify(
-        tr(
-          "Это не изображение. Нужен PNG/JPG/WebP со скриншотом хайва.",
-          "That is not an image. A PNG/JPG/WebP screenshot of the hive is required.",
-        ),
+        t("importModal.notAnImage"),
         "warn",
       );
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
       notify(
-        tr(
-          "Файл больше 25 МБ — выберите меньший скриншот.",
-          "File is larger than 25 MB — choose a smaller screenshot.",
-        ),
+        t("importModal.fileTooLarge"),
         "error",
       );
       return;
@@ -214,10 +213,7 @@
       const h = image.naturalHeight;
       if (w * h > MAX_PIXELS || w > MAX_SIDE || h > MAX_SIDE) {
         fail(
-          tr(
-            "Слишком большое изображение: максимум 8192 px по стороне и 40 млн пикселей.",
-            "Image is too large: max 8192 px per side and 40 million pixels.",
-          ),
+          t("importModal.imageTooLarge"),
           "error",
         );
         return;
@@ -330,10 +326,7 @@
       confirmClose = false;
       confirmRerun = false;
       const s = summarizeRecognition(outcome.recs, outcome.edited, size);
-      statusMsg = tr(
-        `Распознавание завершено: ${s.ok} уверенно, ${s.check} проверить, ${s.none} не распознано, ${s.empty} пусто.`,
-        `Recognition complete: ${s.ok} confident, ${s.check} to check, ${s.none} not recognized, ${s.empty} empty.`,
-      );
+      statusMsg = t("importModal.recognitionSummary", { ok: formatCount(i18n.lang, s.ok), check: formatCount(i18n.lang, s.check), none: formatCount(i18n.lang, s.none), empty: formatCount(i18n.lang, s.empty) });
       notify(statusMsg, "ok");
       step = "review";
     } catch (err) {
@@ -477,10 +470,7 @@
       >
         <div class="min-w-0">
           <div class="eyebrow">
-            {tr(
-              "Импорт из скриншота · " + hiveTitle,
-              "Screenshot import · " + hiveTitle,
-            )}
+            {t("importModal.eyebrow", { title: hiveTitle })}
           </div>
           <h2
             bind:this={titleEl}
@@ -490,7 +480,7 @@
           >
             {stepTitle}
           </h2>
-          <ol class="mt-2 flex items-center gap-1.5" aria-label={tr('Шаги импорта', 'Import steps')}>
+          <ol class="mt-2 flex items-center gap-1.5" aria-label={t("importModal.stepsAria")}>
             <li class="flex items-center gap-1.5" aria-current={step === 'upload' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {step === 'upload' ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'upload' ? 'text-text' : 'text-muted max-xs:hidden'}">{t('import.stepUpload')}</span></li>
             <li class="flex items-center gap-1.5" aria-current={step === 'calibrate' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {(step === 'calibrate' || step === 'review') ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {(step === 'calibrate' || step === 'review') ? 'text-text' : 'text-muted max-xs:hidden'}">{t('import.stepCalibrate')}</span></li>
             <li class="flex items-center gap-1.5" aria-current={step === 'review' ? 'step' : undefined}><span class="h-1.5 w-8 rounded-full {step === 'review' ? 'bg-gold' : 'bg-text/25'}"></span><span class="text-[11px] font-bold {step === 'review' ? 'text-text' : 'text-muted max-xs:hidden'}">{t('import.stepReview')}</span></li>
@@ -498,10 +488,7 @@
         </div>
         <div class="flex items-center gap-2">
           <span class="chip !cursor-default tabular-nums max-xs:hidden">
-            {tr(
-              size + " слотов · " + rows + " рядов",
-              size + " slots · " + rows + " rows",
-            )}
+            {t("importModal.sizeRows", { size: formatCount(i18n.lang, size, PLURAL_FORMS.slots[i18n.lang]), rows: formatCount(i18n.lang, rows, ROWS[i18n.lang]) })}
           </span>
           <button
             type="button"
@@ -530,18 +517,12 @@
         <div
           class="border-danger/50 bg-panel-2/70 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-5"
           role="group"
-          aria-label={tr("Подтверждение", "Confirmation")}
+          aria-label={t("import.confirmation")}
         >
           <span class="text-[12.5px] font-bold text-danger-soft">
             {confirmClose
-              ? tr(
-                  "Есть несохранённые правки. Отменить их и закрыть?",
-                  "You have unsaved edits. Discard them and close?",
-                )
-              : tr(
-                  "Отменить правки и вернуться к настройке сетки?",
-                  "Discard edits and return to grid alignment?",
-                )}
+              ? t("importModal.discardCloseWarning")
+              : t("importModal.discardRecalibrateWarning")}
           </span>
           <div class="flex flex-wrap items-center gap-1.5">
             <button
@@ -559,8 +540,8 @@
               }}
             >
               {confirmClose
-                ? tr("Отменить и закрыть", "Discard & close")
-                : tr("Отменить и перейти к сетке", "Discard & recalibrate")}
+                ? t("importModal.discardClose")
+                : t("importModal.discardRecalibrate")}
             </button>
             <button
               type="button"
@@ -570,7 +551,7 @@
                 confirmRerun = false;
               }}
             >
-              {tr("Оставить правки", "Keep editing")}
+              {t("importModal.keepEditing")}
             </button>
           </div>
         </div>
@@ -585,16 +566,10 @@
             aria-valuenow={progress.done}
             aria-valuemin={0}
             aria-valuemax={progress.total}
-            aria-valuetext={tr(
-              `Распознаём пчёлок… ${progressPct}%`,
-              `Recognizing bees… ${progressPct}%`,
-            )}
+            aria-valuetext={t("importModal.recognizingPct", { pct: formatCount(i18n.lang, progressPct) })}
           >
             <div class="mb-1.5 text-xs font-bold tabular-nums text-text">
-              {tr(
-                `Распознаём пчёлок… ${progressPct}%`,
-                `Recognizing bees… ${progressPct}%`,
-              )}
+              {t("importModal.recognizingPct", { pct: formatCount(i18n.lang, progressPct) })}
             </div>
             <div class="h-[7px] overflow-hidden rounded-full bg-text/15">
               <div
@@ -617,10 +592,7 @@
                 class="flex items-center gap-2 pt-1 text-[15px] leading-snug font-semibold text-gold-soft"
               >
                 <svg class="size-5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4V7Z" /><circle cx="12" cy="13" r="3.5" /></svg>
-                {tr(
-                  "Как сделать скриншот, чтобы пчёлы распознались",
-                  "How to take a screenshot so bees are recognized",
-                )}
+                {t("importModal.guideTitle")}
               </div>
               <ol
                 class="mt-2.5 grid list-none grid-cols-1 gap-2 p-0 lg:grid-cols-3"
@@ -634,18 +606,12 @@
                   >
                   <span>
                     <b class="block text-[13px] font-extrabold text-gold-ink">
-                      {tr(
-                        "Снимите все биквипы с пчёл",
-                        "Take off all beequips from your bees",
-                      )}
+                      {t("importModal.guideStep1Title")}
                     </b>
                     <span
                       class="mt-0.5 block text-[11.5px] font-semibold text-gold-ink/70"
                     >
-                      {tr(
-                        "Биквипы закрывают морды пчёл, и распознавание ошибается.",
-                        "Bequips cover bee faces and make recognition guess wrong.",
-                      )}
+                      {t("importModal.guideStep1Detail")}
                     </span>
                   </span>
                 </li>
@@ -658,18 +624,12 @@
                   >
                   <span>
                     <b class="block text-[13px] font-extrabold text-gold-ink">
-                      {tr(
-                        "Войдите в просмотр хайва (Hive View) и снимите весь экран",
-                        "Enter Hive View and capture the whole screen",
-                      )}
+                      {t("importModal.guideStep2Title")}
                     </b>
                     <span
                       class="mt-0.5 block text-[11.5px] font-semibold text-gold-ink/70"
                     >
-                      {tr(
-                        "Не одного окна и не части экрана — нужен весь экран целиком, как в игре.",
-                        "Not a single window or a part of the screen — the full screen, straight from the game.",
-                      )}
+                      {t("importModal.guideStep2Detail")}
                     </span>
                   </span>
                 </li>
@@ -682,18 +642,12 @@
                   >
                   <span>
                     <b class="block text-[13px] font-extrabold text-gold-ink">
-                      {tr(
-                        "Не обрезайте хайв и заранее выберите число слотов",
-                        "Do not crop the hive and pick the slot count first",
-                      )}
+                      {t("importModal.guideStep3Title")}
                     </b>
                     <span
                       class="mt-0.5 block text-[11.5px] font-semibold text-gold-ink/70"
                     >
-                      {tr(
-                        "Число слотов (25–50) выбирается вверху планировщика — сетка строится по нижним рядам.",
-                        "Pick the slot count (25–50) at the top of the planner — the grid is built from the bottom rows.",
-                      )}
+                      {t("importModal.guideStep3Detail")}
                     </span>
                   </span>
                 </li>
@@ -706,10 +660,7 @@
               accept="image/*"
               class="hidden"
               onchange={onFileChange}
-              aria-label={tr(
-                "Выбрать файл скриншота",
-                "Choose a screenshot file",
-              )}
+              aria-label={t("importModal.chooseScreenshotAria")}
             />
 
             <div
@@ -717,10 +668,7 @@
                 ? 'border-gold bg-panel-3'
                 : 'bg-panel-2'}"
               role="group"
-              aria-label={tr(
-                "Область загрузки скриншота",
-                "Screenshot drop zone",
-              )}
+              aria-label={t("importModal.dropZoneAria")}
               data-over={dragOver}
               ondragover={(e) => {
                 e.preventDefault();
@@ -752,33 +700,21 @@
                 {t("import.dropScreenshot")}
               </h3>
               <p class="text-[13.5px] text-muted">
-                {#if i18n.lang === "ru"}
-                  или <span
-                    class="text-gold-pale underline underline-offset-[3px]"
-                    >выберите файл</span
-                  >, или вставьте из буфера обмена (<kbd class={kbdCls}
-                    >Ctrl</kbd
-                  >+<kbd class={kbdCls}>V</kbd>)
-                {:else}
-                  or <span
-                    class="text-gold-pale underline underline-offset-[3px]"
-                    >choose a file</span
-                  >, or paste from the clipboard (<kbd class={kbdCls}>Ctrl</kbd
-                  >+<kbd class={kbdCls}>V</kbd>)
-                {/if}
+                {t("importModal.dropOrLead")}<span
+                  class="text-gold-pale underline underline-offset-[3px]"
+                  >{t("importModal.dropOrFile")}</span
+                >{t("importModal.dropOrTail")}<kbd class={kbdCls}>Ctrl</kbd
+                >+<kbd class={kbdCls}>V</kbd>)
               </p>
               <button
                 type="button"
                 class={btnPrimary}
                 onclick={() => fileRef?.click()}
               >
-                {tr("Выбрать файл", "Choose file")}
+                {t("importModal.chooseFile")}
               </button>
               <p class="text-muted max-w-[640px] text-[12px] leading-[1.45]">
-                {tr(
-                  "Лучше всего — полный скриншот вида хайва, как в игре (PNG, JPG, WebP, до 25 МБ). Картинка обрабатывается только в вашем браузере и никуда не загружается.",
-                  "Best is a full Hive View screenshot straight from the game (PNG, JPG, WebP, up to 25 MB). The image is processed only in your browser and never uploaded.",
-                )}
+                {t("importModal.uploadHint")}
               </p>
             </div>
           </div>
