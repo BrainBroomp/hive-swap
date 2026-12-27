@@ -11,6 +11,7 @@
     type PublicHive,
     type Vote,
   } from '../lib/publicHives';
+  import { getSupabaseAuth, type SupabaseAuthApi } from '../lib/supabaseHives';
   import { pushToast } from '../lib/toasts.svelte';
 
   interface Props {
@@ -37,6 +38,50 @@
   let loading = $state(true);
   let votes = $state<Record<string, Vote>>(loadVotes());
   let reqSeq = 0;
+
+  // Minimal Google auth controls; active only when Supabase config values are present.
+  const auth: SupabaseAuthApi | null = getSupabaseAuth();
+  let authEmail = $state<string | null>(null);
+  let authBusy = $state(false);
+  let authError = $state<string | null>(null);
+
+  $effect(() => {
+    if (!auth) return;
+    let active = true;
+    void auth
+      .getSession()
+      .then((s) => { if (active) authEmail = s?.user.email ?? null; })
+      .catch(() => {});
+    const off = auth.onChange((s) => { authEmail = s?.user.email ?? null; });
+    return () => { active = false; off(); };
+  });
+
+  async function signInGoogle() {
+    if (!auth || authBusy) return;
+    authBusy = true;
+    authError = null;
+    try {
+      await auth.signInWithGoogle();
+    } catch (e) {
+      authError = (e as Error).message;
+    } finally {
+      authBusy = false;
+    }
+  }
+
+  async function signOut() {
+    if (!auth || authBusy) return;
+    authBusy = true;
+    authError = null;
+    try {
+      await auth.signOut();
+      authEmail = null;
+    } catch (e) {
+      authError = (e as Error).message;
+    } finally {
+      authBusy = false;
+    }
+  }
 
   function loadVotes(): Record<string, Vote> {
     try {
@@ -163,10 +208,27 @@
           {tr('Готовые хайвы от сообщества', 'Community hive builds')}
         </h1>
       </div>
-      <button type="button" class={btnPaper} onclick={resetFilters}>
-        {tr('Сбросить фильтры', 'Reset filters')}
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        {#if auth}
+          {#if authEmail}
+            <span class="text-muted text-[12px] font-semibold">{authEmail}</span>
+            <button type="button" class={btnPaper} onclick={signOut} disabled={authBusy}>
+              {tr('Выйти', 'Sign out')}
+            </button>
+          {:else}
+            <button type="button" class={btnPaper} onclick={signInGoogle} disabled={authBusy}>
+              {tr('Войти через Google', 'Sign in with Google')}
+            </button>
+          {/if}
+        {/if}
+        <button type="button" class={btnPaper} onclick={resetFilters}>
+          {tr('Сбросить фильтры', 'Reset filters')}
+        </button>
+      </div>
     </div>
+    {#if authError}
+      <p class="text-danger-soft mt-1 text-[12px] font-semibold" role="alert">{authError}</p>
+    {/if}
 
     <div class="mt-3 flex flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-2 max-md:items-start max-md:[&>label]:flex-col max-md:[&>label]:items-start max-md:[&_input:not([type='checkbox'])]:w-full max-md:[&_select]:w-full">
       <div class="flex flex-wrap items-center gap-1 max-md:col-span-2" role="group" aria-label={tr('Размер хайва', 'Hive size')}>

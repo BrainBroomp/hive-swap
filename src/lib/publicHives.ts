@@ -2,6 +2,7 @@ import { BEE_BY_ID, BEES } from '../data/bees';
 import { BUILT_COMBOS, applyComboToCells } from './combos';
 import { buildDemo } from './demo';
 import { HIVE_SIZES, cloneCells, type Cell, type CellData } from './hive';
+import { getSupabaseHiveApi } from './supabaseHives';
 
 export interface HiveStats {
   giftedCount: number;
@@ -439,8 +440,10 @@ export function getLocalHiveApi(): LocalHiveApi {
   return (localSingleton ??= new LocalHiveApi());
 }
 
-/** Empty API base -> local adapter; otherwise HTTP adapter with a persistent voter token. */
+/** Supabase when both config values exist; else empty API base -> local, otherwise HTTP. */
 export function getHiveApi(): HiveApi {
+  const supabase = getSupabaseHiveApi();
+  if (supabase) return supabase;
   const w = typeof window !== 'undefined'
     ? (window as { __HIVESWAP_API_URL__?: string })
     : undefined;
