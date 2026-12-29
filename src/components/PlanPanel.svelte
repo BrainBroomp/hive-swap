@@ -9,6 +9,7 @@
   import type { Cell } from "../lib/hive";
   import { countBees, parseKey } from "../lib/hive";
   import HiveBoard from "./HiveBoard.svelte";
+  import ComboUnlockPanel from "./ComboUnlockPanel.svelte";
   import PlanControls from "./PlanControls.svelte";
   import PlanStepRow from "./PlanStepRow.svelte";
   import { beeName, plural, PLURAL_FORMS } from "../lib/i18n/index";
@@ -629,6 +630,13 @@
       </button>
     </div>
   {/if}
+
+  <ComboUnlockPanel
+    current={current}
+    {size}
+    activeCodes={activeCurrent.map((c) => c.code)}
+    onOpenCombo={onOpenCombo}
+  />
 
   {#if filledCur > 0 && filledTgt > 0}
     <div class="border-line flex flex-col gap-2 border-t pt-[11px] xl:order-7">
