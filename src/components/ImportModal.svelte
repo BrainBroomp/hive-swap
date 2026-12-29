@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { cellCenter, emptyCells } from "../lib/hive";
+  import { emptyCells } from "../lib/hive";
   import type { Cell } from "../lib/hive";
   import {
     autoDetectGrid,
-    colorCheckForBee,
     ensureRecognizerLoaded,
     prepareImageSource,
     recognizeGrid,
@@ -12,24 +11,21 @@
   } from "../lib/recognize";
   import type {
     CellRecognition,
-    ColorCheck,
     GridParams,
     ImageSource,
   } from "../lib/recognize";
   import { formatCount, i18n, t } from "../lib/i18n.svelte";
   import {
-    BoundedCache,
     clipboardImageFile,
-    cropPreviewDataUrl,
-    exceedsImageCaps,
     focusableIn,
     importCapsForPointer,
     isEditableTarget,
     PendingObjectUrls,
     progressPercent,
-    validateImportFile,
     type ImportStep,
   } from "../lib/importFlow";
+  import { decodeImportImage } from "../lib/importLoad";
+  import { ImportPreview } from "../lib/importPreview";
   import { pushToast } from "../lib/toasts.svelte";
   import type { ToastKind } from "../lib/uiTypes";
   import ImportCalibrateStep from "./ImportCalibrateStep.svelte";
@@ -102,7 +98,10 @@
 
   const pendingUrls = new PendingObjectUrls();
   let loadSeq = 0;
-  const colorCache = new BoundedCache<string, ColorCheck | null>(CAPS.COLOR_CACHE_LIMIT);
+  const preview = new ImportPreview(
+    () => ({ img, grid, rows, templatesReady }),
+    CAPS.COLOR_CACHE_LIMIT,
+  );
 
   const rows = $derived(Math.round(size / 5));
   const natural = $derived(img ? sourceSize(img) : { w: 0, h: 0 });
@@ -139,7 +138,7 @@
     confirmClose = false;
     confirmRerun = false;
     statusMsg = "";
-    colorCache.clear();
+    preview.clear();
   }
 
   // Object URLs are released on replace, on error, on close and on unmount.
@@ -164,75 +163,51 @@
     if (open) titleEl?.focus();
   });
 
-  function loadFile(file: File) {
-    const kind = validateImportFile(file, CAPS.MAX_FILE_BYTES);
-    if (kind === "notImage") {
-      notify(t("importModal.notAnImage"), "warn");
+  async function loadFile(file: File) {
+    const result = await decodeImportImage(file, {
+      caps: CAPS,
+      urls: pendingUrls,
+      beginLoad: () => ++loadSeq,
+      isCurrent: (seq) => seq === loadSeq,
+      createObjectURL: (f) => URL.createObjectURL(f),
+      makeImage: () => new Image(),
+      ensureTemplates: ensureRecognizerLoaded,
+      prepare: (image) =>
+        prepareImageSource(image, CAPS.WORKING_MAX_SIDE, CAPS.WORKING_MAX_PIXELS),
+      messages: {
+        notImage: t("importModal.notAnImage"),
+        tooLarge: t("importModal.fileTooLarge"),
+        imageTooLarge: t("importModal.imageTooLarge"),
+        recognitionFailed: t("import.recognitionFailed"),
+        openImageFailed: t("import.openImageFailed"),
+      },
+    });
+    if (!result.ok) {
+      if (result.reason === "failure") {
+        resetState();
+        notify(result.msg, result.kind);
+      } else if (result.reason === "validation") {
+        notify(result.msg, result.kind);
+      }
       return;
     }
-    if (kind === "tooLarge") {
-      notify(t("importModal.fileTooLarge"), "error");
-      return;
-    }
-    const seq = ++loadSeq;
-    const url = URL.createObjectURL(file);
-    pendingUrls.add(url);
-    const image = new Image();
-    const fail = (msg: string, kind: NotifyKind = "warn") => {
-      if (seq !== loadSeq) return;
-      // Consistent reset on failure: release the failed URL and the previous
-      // one, then return to upload with no stale img/grid/step left behind.
-      pendingUrls.clear();
-      resetState();
-      notify(msg, kind);
-    };
-    image.onload = async () => {
-      // Out-of-order load: let the active load or resetState own cleanup.
-      if (seq !== loadSeq) return;
-      const w = image.naturalWidth;
-      const h = image.naturalHeight;
-      if (exceedsImageCaps(w, h, CAPS)) {
-        fail(
-          t("importModal.imageTooLarge"),
-          "error",
-        );
-        return;
-      }
-      // Templates must be decoded before any template-dependent auto-detection;
-      // otherwise autoDetectGrid scores every hypothesis 0 and falls back to
-      // the shape-agnostic default grid.
-      try {
-        await ensureRecognizerLoaded();
-      } catch (err) {
-        console.error(err);
-        fail(t("import.recognitionFailed"), "error");
-        return;
-      }
-      if (seq !== loadSeq) return;
-      // Downscale before any RGBA snapshot so the working set stays bounded.
-      const working = prepareImageSource(image, CAPS.WORKING_MAX_SIDE, CAPS.WORKING_MAX_PIXELS);
-      // Only now that the new image decoded, passed limits and templates are
-      // ready is it safe to release the previous object URL.
-      pendingUrls.revokeExcept(url);
-      img = working;
-      imgUrl = url;
-      grid = autoDetectGrid(working, rows);
-      templatesReady = true;
-      recs = new Array(50).fill(null);
-      edited = emptyCells();
-      busy = false;
-      progress = { done: 0, total: 0 };
-      dirty = false;
-      gridDirty = false;
-      gridSource = 'auto';
-      confirmClose = false;
-      confirmRerun = false;
-      statusMsg = "";
-      colorCache.clear();
-      step = "calibrate";
-    };
-    image.onerror = () => fail(t("import.openImageFailed"), "warn");
-    image.src = url;
+    if (result.seq !== loadSeq) return;
+    img = result.image;
+    imgUrl = result.url;
+    grid = autoDetectGrid(result.image, rows);
+    templatesReady = true;
+    recs = new Array(50).fill(null);
+    edited = emptyCells();
+    busy = false;
+    progress = { done: 0, total: 0 };
+    dirty = false;
+    gridDirty = false;
+    gridSource = 'auto';
+    confirmClose = false;
+    confirmRerun = false;
+    statusMsg = "";
+    preview.clear();
+    step = "calibrate";
   }
 
   function onPaste(e: ClipboardEvent) {
@@ -269,7 +244,7 @@
     busy = true;
     progress = { done: 0, total: size };
     statusMsg = "";
-    colorCache.clear();
+    preview.clear();
     try {
       await ensureRecognizerLoaded();
       templatesReady = true;
@@ -308,21 +283,8 @@
     }
   }
 
-  function colorCheckFor(idx: number, bee: string): ColorCheck | null {
-    if (!img || !grid || !templatesReady) return null;
-    const key = `${idx}|${bee}`;
-    if (colorCache.has(key)) return colorCache.get(key) ?? null;
-    const { x, y } = cellCenter(idx, rows, grid);
-    const result = colorCheckForBee(img, x, y, grid.ch, bee);
-    colorCache.set(key, result);
-    return result;
-  }
-
-  function cropPreviewFor(idx: number): string | null {
-    if (!img || !grid) return null;
-    const { x, y } = cellCenter(idx, rows, grid);
-    return cropPreviewDataUrl(img, x, y, grid.ch);
-  }
+  const colorCheckFor = (idx: number, bee: string) => preview.colorCheckFor(idx, bee);
+  const cropPreviewFor = (idx: number) => preview.cropPreviewFor(idx);
 
   function finishClose() {
     resetState();
@@ -347,7 +309,7 @@
       confirmRerun = true;
       return;
     }
-    colorCache.clear();
+    preview.clear();
     dirty = false;
     step = "calibrate";
   }
@@ -432,7 +394,7 @@
         onDiscardClose={finishClose}
         onDiscardRerun={() => {
           confirmRerun = false;
-          colorCache.clear();
+          preview.clear();
           dirty = false;
           step = "calibrate";
         }}
