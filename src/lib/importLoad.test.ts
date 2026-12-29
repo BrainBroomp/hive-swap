@@ -52,7 +52,7 @@ function harness(): Harness {
     createObjectURL: () => 'blob:new',
     makeImage: () => image,
     ensureTemplates: () => ensureTemplates(),
-    prepare: (img) => img as unknown as ImageSource,
+    prepare: (img) => img,
     messages: MESSAGES,
   };
   return {
