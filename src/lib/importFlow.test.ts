@@ -11,6 +11,7 @@ import {
   isEditableTarget,
   PendingObjectUrls,
   progressPercent,
+  trapFocus,
   validateImportFile,
 } from './importFlow';
 
@@ -115,6 +116,35 @@ describe('progress, grid delta and focus trap', () => {
     } as unknown as ParentNode;
     expect(focusableIn(root, null)).toEqual([first, input]);
     expect(focusableIn(root, hidden)).toEqual([first, hidden, input]);
+  });
+
+  test('trapFocus wraps Tab and Shift+Tab at the edges', () => {
+    const first = { offsetParent: {}, focus: () => {} } as unknown as HTMLElement;
+    const last = { offsetParent: {}, focus: () => {} } as unknown as HTMLElement;
+    let firstFocused = 0;
+    let lastFocused = 0;
+    first.focus = () => firstFocused++;
+    last.focus = () => lastFocused++;
+    const root = {
+      querySelectorAll: () => [first, last],
+      contains: (el: Element | null) => el === first || el === last,
+    } as unknown as HTMLElement;
+    const outside = {} as Element;
+
+    const key = (shiftKey: boolean) =>
+      ({ key: 'Tab', shiftKey, preventDefault: () => {} }) as unknown as KeyboardEvent;
+
+    trapFocus({ key: 'Enter', shiftKey: false } as unknown as KeyboardEvent, root, last);
+    trapFocus(key(false), root, last);
+    expect(firstFocused).toBe(1);
+    trapFocus(key(true), root, first);
+    expect(lastFocused).toBe(1);
+    trapFocus(key(false), root, outside);
+    expect(firstFocused).toBe(2);
+    trapFocus(key(true), root, outside);
+    expect(lastFocused).toBe(2);
+    trapFocus(key(false), root, first);
+    expect(firstFocused).toBe(2);
   });
 });
 

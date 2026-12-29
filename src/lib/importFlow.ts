@@ -102,6 +102,22 @@ export function focusableIn(root: ParentNode, active: Element | null): HTMLEleme
   ].filter((el) => el.offsetParent !== null || el === active);
 }
 
+/** Wrap Tab / Shift+Tab inside the modal shell (focus trap). */
+export function trapFocus(e: KeyboardEvent, root: HTMLElement, active: Element | null): void {
+  if (e.key !== "Tab") return;
+  const items = focusableIn(root, active);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && (active === first || !root.contains(active))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && (active === last || !root.contains(active))) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 /** FIFO-bounded cache (color checks are capped to keep memory bounded). */
 export class BoundedCache<K, V> {
   private readonly map = new Map<K, V>();

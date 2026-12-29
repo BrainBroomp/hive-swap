@@ -9,6 +9,7 @@
     sourceSize,
     summarizeRecognition,
   } from "../lib/recognize";
+  import { executeRecognitionRun } from "../lib/importRecognition";
   import type {
     CellRecognition,
     GridParams,
@@ -16,12 +17,10 @@
   } from "../lib/recognize";
   import { formatCount, i18n, t } from "../lib/i18n.svelte";
   import {
-    clipboardImageFile,
-    focusableIn,
     importCapsForPointer,
-    isEditableTarget,
     PendingObjectUrls,
     progressPercent,
+    trapFocus,
     type ImportStep,
   } from "../lib/importFlow";
   import { decodeImportImage } from "../lib/importLoad";
@@ -32,6 +31,7 @@
   import ImportModalConfirm from "./ImportModalConfirm.svelte";
   import ImportModalHeader from "./ImportModalHeader.svelte";
   import ImportModalProgress from "./ImportModalProgress.svelte";
+  import ImportModalWindowEvents from "./ImportModalWindowEvents.svelte";
   import ImportReview from "./ImportReview.svelte";
   import ImportUploadStep from "./ImportUploadStep.svelte";
 
@@ -58,8 +58,6 @@
     onToast,
   }: Props = $props();
 
-  type Step = ImportStep;
-
   // Coarse pointers get a tighter input cap; every device downscales to a
   // bounded working source before the RGBA snapshot (QR-14 / 24 F2).
   const coarsePointer =
@@ -75,7 +73,7 @@
       ? document.activeElement
       : null;
 
-  let step = $state<Step>("upload");
+  let step = $state<ImportStep>("upload");
   let img = $state.raw<ImageSource | null>(null);
   let imgUrl = $state<string | null>(null);
   let grid = $state<GridParams | null>(null);
@@ -114,31 +112,31 @@
     else pushToast(msg, kind === "ok" ? "info" : kind);
   }
 
-  function revokeUrl() {
-    pendingUrls.clear();
+  function resetLoadedFields() {
+    recs = new Array(50).fill(null);
+    edited = emptyCells();
+    busy = false;
+    progress = { done: 0, total: 0 };
+    dirty = false;
+    gridDirty = false;
+    gridSource = 'auto';
+    confirmClose = false;
+    confirmRerun = false;
+    statusMsg = "";
+    preview.clear();
   }
 
   function resetState() {
-    revokeUrl();
+    pendingUrls.clear();
     loadSeq++;
     step = "upload";
     img = null;
     imgUrl = null;
     grid = null;
-    recs = new Array(50).fill(null);
-    edited = emptyCells();
-    busy = false;
     activeAbort?.abort();
     activeAbort = null;
-    progress = { done: 0, total: 0 };
-    dirty = false;
-    gridDirty = false;
-    gridSource = 'auto';
     templatesReady = false;
-    confirmClose = false;
-    confirmRerun = false;
-    statusMsg = "";
-    preview.clear();
+    resetLoadedFields();
   }
 
   // Object URLs are released on replace, on error, on close and on unmount.
@@ -147,7 +145,7 @@
       resetState();
       return;
     }
-    return () => revokeUrl();
+    return () => pendingUrls.clear();
   });
 
   $effect(() => {
@@ -196,40 +194,8 @@
     imgUrl = result.url;
     grid = autoDetectGrid(result.image, rows);
     templatesReady = true;
-    recs = new Array(50).fill(null);
-    edited = emptyCells();
-    busy = false;
-    progress = { done: 0, total: 0 };
-    dirty = false;
-    gridDirty = false;
-    gridSource = 'auto';
-    confirmClose = false;
-    confirmRerun = false;
-    statusMsg = "";
-    preview.clear();
+    resetLoadedFields();
     step = "calibrate";
-  }
-
-  function onPaste(e: ClipboardEvent) {
-    if (!open || busy || (step !== "upload" && step !== "calibrate")) return;
-    if (isEditableTarget(e.target)) return;
-    const f = clipboardImageFile(e.clipboardData?.items ?? null);
-    if (f) {
-      e.preventDefault();
-      loadFile(f);
-    }
-  }
-
-  function onWindowDragOver(e: DragEvent) {
-    if (!open) return;
-    // Prevent the browser from navigating to a file dropped outside the zone.
-    e.preventDefault();
-  }
-
-  function onWindowDrop(e: DragEvent) {
-    if (!open) return;
-    // The upload drop zone handles its own drop; elsewhere just swallow it.
-    e.preventDefault();
   }
 
   function cancelRecognition() {
@@ -245,46 +211,36 @@
     progress = { done: 0, total: size };
     statusMsg = "";
     preview.clear();
-    try {
-      await ensureRecognizerLoaded();
-      templatesReady = true;
-      if (seq !== loadSeq || !img || !grid) return;
-      const outcome = await recognizeGrid(
-        img,
-        grid,
-        size,
-        (done, total) => {
-          if (seq === loadSeq) {
-            progress = { done, total };
-          }
-        },
-        { signal: controller.signal },
-      );
-      if (seq !== loadSeq) return;
-      recs = outcome.recs;
-      edited = outcome.edited;
+    const result = await executeRecognitionRun({
+      img,
+      grid,
+      size,
+      signal: controller.signal,
+      isCurrent: () => seq === loadSeq,
+      onTemplatesReady: () => (templatesReady = true),
+      onProgress: (done, total) => (progress = { done, total }),
+      ensureLoaded: ensureRecognizerLoaded,
+      recognize: recognizeGrid,
+    });
+    if (result.ok) {
+      recs = result.outcome.recs;
+      edited = result.outcome.edited;
       dirty = false;
       confirmClose = false;
       confirmRerun = false;
-      const s = summarizeRecognition(outcome.recs, outcome.edited, size);
+      const s = summarizeRecognition(result.outcome.recs, result.outcome.edited, size);
       statusMsg = t("importModal.recognitionSummary", { ok: formatCount(i18n.lang, s.ok), check: formatCount(i18n.lang, s.check), none: formatCount(i18n.lang, s.none), empty: formatCount(i18n.lang, s.empty) });
       notify(statusMsg, "ok");
       step = "review";
-    } catch (err) {
-      if (seq !== loadSeq) return;
-      if (controller.signal.aborted) return;
-      console.error(err);
+    } else if (result.reason === "error") {
+      console.error(result.err);
       notify(t("import.recognitionFailed"), "warn");
-    } finally {
-      if (seq === loadSeq) {
-        busy = false;
-        activeAbort = null;
-      }
+    }
+    if (seq === loadSeq) {
+      busy = false;
+      activeAbort = null;
     }
   }
-
-  const colorCheckFor = (idx: number, bee: string) => preview.colorCheckFor(idx, bee);
-  const cropPreviewFor = (idx: number) => preview.cropPreviewFor(idx);
 
   function finishClose() {
     resetState();
@@ -314,46 +270,31 @@
     step = "calibrate";
   }
 
-  function onWindowKeyDown(e: KeyboardEvent) {
-    if (!open || e.key !== "Escape") return;
+  function onEscape() {
     if (confirmClose || confirmRerun) {
-      e.preventDefault();
       confirmClose = false;
       confirmRerun = false;
       return;
     }
     if (busy) {
-      e.preventDefault();
       cancelRecognition();
       return;
     }
-    e.preventDefault();
     requestClose();
   }
 
   function onShellKeyDown(e: KeyboardEvent) {
-    if (e.key !== "Tab" || !shellEl) return;
-    const items = focusableIn(shellEl, document.activeElement);
-    if (!items.length) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || !shellEl.contains(active))) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && (active === last || !shellEl.contains(active))) {
-      e.preventDefault();
-      first.focus();
-    }
+    if (!shellEl) return;
+    trapFocus(e, shellEl, document.activeElement);
   }
-
 </script>
 
-<svelte:window
-  onkeydown={onWindowKeyDown}
-  onpaste={onPaste}
-  ondragover={onWindowDragOver}
-  ondrop={onWindowDrop}
+<ImportModalWindowEvents
+  {open}
+  {busy}
+  {step}
+  onFile={loadFile}
+  onEscape={onEscape}
 />
 
 {#if open}
@@ -446,8 +387,8 @@
             }}
             onClose={requestClose}
             onRerun={requestRerun}
-            {colorCheckFor}
-            {cropPreviewFor}
+            colorCheckFor={(idx, bee) => preview.colorCheckFor(idx, bee)}
+            cropPreviewFor={(idx) => preview.cropPreviewFor(idx)}
             onDirtyChange={(v) => (dirty = v)}
           />
         {/if}
