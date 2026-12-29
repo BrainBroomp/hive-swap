@@ -115,7 +115,7 @@ describe('recognizeCore fixtures', () => {
       }
     }
     const img: RgbaImage = { width: W, height: H, data };
-    const ch = 256 / 0.72; // srcSize = 256, step = 8 exactly
+    const ch = 256 / 0.60; // V4 large-cell crop: srcSize = 256, step = 8 exactly
     const out = samplePatch(img, 128, 128, ch, 0, 0);
     // Output pixel (16,16) covers source [128,136) x [128,136]: block base 40
     // plus 15 grid-line pixels (8 + 8 - 1 overlap) raised to 255.
@@ -150,7 +150,7 @@ describe('recognizeCore fixtures', () => {
       }
     }
     const img: RgbaImage = { width: S, height: S, data };
-    const ch = S / 0.72; // srcSize = 160, step = 5
+    const ch = S / 0.60; // V4 large-cell crop: srcSize = 160, step = 5
     const ideal = downscaleRgba(img, 32, 32).data;
     const tpls = buildTemplatesFromPatches([
       { bee: 'Basic', src: 9001, rgba: new Uint8ClampedArray(ideal) },
@@ -160,8 +160,9 @@ describe('recognizeCore fixtures', () => {
     ]);
     const tpl = tpls[0];
     // Zero-shift full-score formula (W_RGB/W_EDGE/W_COLOR + colour similarity).
+    // V4 masks the upper-left digit ROI for ch>=50, matching recognizePatchCore.
     const scoreOf = (rgba: Uint8ClampedArray): number => {
-      const d = descriptorFromRgba(rgba);
+      const d = descriptorFromRgba(rgba, true);
       let rgb = 0, edge = 0;
       for (let i = 0; i < d.rgb.length; i++) rgb += d.rgb[i] * tpl.rgb[i];
       for (let i = 0; i < d.edge.length; i++) edge += d.edge[i] * tpl.edge[i];
@@ -179,7 +180,7 @@ describe('recognizeCore fixtures', () => {
     // Legacy point-bilinear sampler (2x2 taps) for the same cell.
     const oldBilinear = (im: RgbaImage, cx: number, cy: number, c: number, fx: number, fy: number): Uint8ClampedArray => {
       const out = new Uint8ClampedArray(32 * 32 * 4);
-      const srcSize = 0.72 * c;
+      const srcSize = 0.60 * c; // same V4 large-cell crop as samplePatch
       const x0 = cx + fx * c - srcSize / 2;
       const y0 = cy + fy * c - srcSize / 2;
       const step = srcSize / 32;
@@ -942,7 +943,9 @@ describe('hive-wide EM gating and pruned-score floor', () => {
   });
 
   test('EM-changed winners are capped at check (no EM-only ok promotions)', () => {
-    const ch = 64;
+    // V4's 0.60*ch crop at ch>=80 makes the ambiguous Hasty/Vector composite a
+    // patch 'none', which hive-wide EM promotes to Vector at 'check' only.
+    const ch = 80;
     const rows = 5;
     const size = rows * 5;
     const { img, grid } = hiveImage(rows, ch);
@@ -960,7 +963,7 @@ describe('hive-wide EM gating and pruned-score floor', () => {
     pastePatch(img, rare.rgba, x, y, ch);
     pastePatch(img, dominant.rgba, x, y, ch, [12, 32]);
     const patchAmbiguous = recognizePatchCore(img, x, y, ch, templates);
-    expect(patchAmbiguous.status).toBe('check');
+    expect(patchAmbiguous.status).not.toBe('ok');
     const recs = recognizeCellsCore(img, grid, size, templates);
     expect(recs[idx].bee).not.toBe(patchAmbiguous.bee);
     expect(recs[idx].status).not.toBe('ok');
@@ -1154,9 +1157,11 @@ describe('F02 hive-wide containment (QR-01 / QR-03)', () => {
       }
       return { img, grid };
     };
-    // Honey top + Riley bottom at alpha 0.5 produces masked flips with
-    // post-blend margin 0.0013 on the old unconditional acceptance path.
-    const weak = build(honey, riley, 20, 0.5);
+    // V4's extended digit masking (ch=64) turns Honey top + Riley bottom into
+    // decisive flips, while Vector top + Riley bottom at alpha 0.5 produces 5
+    // low-margin masked rescoring flips (verified with MASKED_FLIP_MARGIN=0)
+    // that the 0.010 gate rejects.
+    const weak = build(vector, riley, 20, 0.5);
     const weakTrace: import('./recognizeCore').CellStageTrace[] = [];
     recognizeCellsCore(weak.img, weak.grid, size, templates, weakTrace);
     // Old unconditional acceptance flipped 5 cells here with a post-blend
@@ -1344,7 +1349,7 @@ describe('F06 descriptor construction (QR-10 / R7 / R9)', () => {
     expect(Array.from(masked.rgb)).not.toEqual(Array.from(plain.rgb));
   });
 
-  test('per-size adaptation tightens the sampled crop only for small cells', () => {
+  test('per-size adaptation tightens the sampled crop for small and large cells', () => {
     const W = 200;
     const H = 200;
     const data = new Uint8ClampedArray(W * H * 4);
@@ -1364,9 +1369,67 @@ describe('F06 descriptor construction (QR-10 / R7 / R9)', () => {
     // (weight 0.106) and x=91 (0) -> ~27. The former 0.72*30 crop centres at
     // 90.3875 -> ~156.
     expect(small[(16 * 32 + 2) * 4]).toBeLessThan(50);
-    // Large cells keep the 0.72*ch crop: 0.72*64/2 = 23.04 -> x=2 at 79.84 < 90 -> 255.
-    const large = samplePatch(img, 100, 100, 64, 0, 0);
-    expect(large[(16 * 32 + 2) * 4]).toBe(255);
+    // Mid cells keep the 0.72*ch crop: 0.72*64/2 = 23.04 -> x=2 at 79.84 < 90 -> 255.
+    const mid = samplePatch(img, 100, 100, 64, 0, 0);
+    expect(mid[(16 * 32 + 2) * 4]).toBe(255);
+  });
+
+  test('V4 crop factors pin 0.68 (ch<=40), 0.72 (40<ch<80) and 0.60 (ch>=80)', () => {
+    const W = 200, H = 200;
+    const data = new Uint8ClampedArray(W * H * 4);
+    // Horizontal ramp: output red channel encodes the sampled source x.
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const o = (y * W + x) * 4;
+        data[o] = x; data[o + 1] = 128; data[o + 2] = 64; data[o + 3] = 255;
+      }
+    }
+    const img: RgbaImage = { width: W, height: H, data };
+    // x0 = 100 - factor*ch/2; first output pixel's source x reveals the factor.
+    expect(samplePatch(img, 100, 100, 30, 0, 0)[0]).toBe(90);  // 0.68*30/2 = 10.2
+    expect(samplePatch(img, 100, 100, 64, 0, 0)[0]).toBe(77);  // 0.72*64/2 = 23.04
+    expect(samplePatch(img, 100, 100, 100, 0, 0)[0]).toBe(70); // 0.60*100/2 = 30
+    expect(samplePatch(img, 100, 100, 120, 0, 0)[0]).toBe(64); // 0.60*120/2 = 36
+  });
+
+  test('V4 digit ROI masking extends to large cells (50<=ch<=1000)', () => {
+    const W = 200, H = 200;
+    const make = (ch: number, stroke: boolean): RgbaImage => {
+      const data = new Uint8ClampedArray(W * H * 4);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const o = (y * W + x) * 4;
+          data[o] = 180; data[o + 1] = 200; data[o + 2] = 160; data[o + 3] = 255;
+        }
+      }
+      if (stroke) {
+        const srcSize = (ch <= 40 ? 0.68 : ch >= 80 ? 0.60 : 0.72) * ch;
+        const x0 = 100 - srcSize / 2, y0 = 100 - srcSize / 2, step = srcSize / 32;
+        for (let py = 2; py < 9; py++) {
+          for (let px = 2; px < 10; px++) {
+            const digit = px === 3 || px === 7 || (py === 4 && px >= 3 && px <= 7);
+            const tx = Math.floor(x0 + (px + 0.5) * step);
+            const ty = Math.floor(y0 + (py + 0.5) * step);
+            const o = (ty * W + tx) * 4;
+            data[o] = digit ? 250 : 20;
+            data[o + 1] = digit ? 250 : 20;
+            data[o + 2] = digit ? 245 : 20;
+          }
+        }
+      }
+      return { width: W, height: H, data };
+    };
+    // Below the mask band (ch=30) upper-left digit strokes perturb the score.
+    const smallClean = recognizePatchCore(make(30, false), 100, 100, 30, templates);
+    const smallStroke = recognizePatchCore(make(30, true), 100, 100, 30, templates);
+    expect(smallStroke.top[0].score).not.toBeCloseTo(smallClean.top[0].score, 3);
+    // At ch=55, 64, 100 and 120 the ROI is neutralized: identical top-1 score.
+    for (const ch of [55, 64, 100, 120]) {
+      const clean = recognizePatchCore(make(ch, false), 100, 100, ch, templates);
+      const stroke = recognizePatchCore(make(ch, true), 100, 100, ch, templates);
+      expect(stroke.top[0].score).toBe(clean.top[0].score);
+      expect(stroke.top[0].bee).toBe(clean.top[0].bee);
+    }
   });
 });
 

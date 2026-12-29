@@ -180,13 +180,12 @@ function normalizeHist(hist: Float32Array, offset: number, len: number): void {
 /** Upper-left level-digit ROI in 32x32 patch coordinates (QR-10 / R7). */
 const DIGIT_ROI_X = 14;
 const DIGIT_ROI_Y = 12;
-/** Cell-height band where level digits dominate the 0.72*ch crop (QR-10 / R9a).
- *  LOO/B proxies use clean 32px crops (ch=32/0.72) and large synthetic cells
- *  (ch>=64) have enough resolution that masking them loses 2 LOO patches and
- *  perturbs calibrated synthetic-hive tests; small cells (ch<=40) use the
- *  tighter crop instead. */
+/** Cell-height band where level digits dominate the sampled crop (QR-10 / R9a,
+ *  P1 V4): masking applies from ch=50 up to ch=1000 (all large real cells),
+ *  while LOO/B proxies use clean 32px crops (ch=32/0.72) below the band and
+ *  small cells (ch<=40) use the tighter 0.68*ch crop instead. */
 const DIGIT_MASK_MIN_CH = 50;
-const DIGIT_MASK_MAX_CH = 60;
+const DIGIT_MASK_MAX_CH = 1000;
 
 /**
  * Builds RGB / edge / colour descriptors from a 32x32 RGBA patch.
@@ -366,10 +365,10 @@ export function samplePatch(
   fy: number,
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(NPIX * 4);
-  // Per-size adaptation (QR-10 / R9a): small cells (ch <= 40) sample a tighter
-  // 0.68*ch crop so the level digits and gold bevel occupy less of the 32x32
-  // descriptor; measured +2 on the 313-label corpus with no per-image regression.
-  const srcSize = (ch <= 40 ? 0.68 : 0.72) * ch;
+  // Per-size adaptation (QR-10 / R9a, P1 V4): small cells (ch <= 40) sample a
+  // tighter 0.68*ch crop and large cells (ch >= 80) sample 0.60*ch so level
+  // digits and gold bevel occupy less of the 32x32 descriptor.
+  const srcSize = (ch <= 40 ? 0.68 : ch >= 80 ? 0.60 : 0.72) * ch;
   const x0 = cx + fx * ch - srcSize / 2;
   const y0 = cy + fy * ch - srcSize / 2;
   const step = srcSize / N;
