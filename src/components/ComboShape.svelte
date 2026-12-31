@@ -19,7 +19,11 @@
   const uid = $props.id();
 
   // Geometry constants are shared by every instance; doubled row coordinate
-  // matches combos.ts W(col1, row1).
+  // matches combos.ts W(col1, row1). W grows toward the top of the hive
+  // (combos.ts row1 is 1-based from the bottom), while SVG y grows downward,
+  // so the icon y is the negated doubled coordinate. Negating W also keeps the
+  // half-cell stagger: 1-based even columns have W+1 and thus sit H/2 higher
+  // than odd columns at the same row, matching hive.ts cellCenter().
   const H = 44;
   const Wd = H * 1.442;
   const dx = 0.75 * Wd;
@@ -123,7 +127,7 @@
   const points = $derived(
     combo.slots.map((slot) => ({
       x: (slot.col - 1) * dx,
-      y: W(slot.col, slot.row) * (H / 2),
+      y: -W(slot.col, slot.row) * (H / 2),
       slot,
       bg: beeGradient(slot.bee),
     })),
