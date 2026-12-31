@@ -10,7 +10,8 @@ Attribution / provenance
   from 2026 Hive View screenshots; 22 unquarantined crops kept verbatim and
   first in output, 2 beequip-occluded crops quarantined — see QUARANTINE)
   plus 6 LOIO-validated 32x32 crops harvested from labeled cells of the
-  corpus screenshots (see HARVEST and src/data/templates.NOTICE.txt).
+  corpus screenshots (see HARVEST) and 4 V4 digit-stripped real crops from
+  user-mapped perfect shots (see HARVEST_V4 and src/data/templates.NOTICE.txt).
 * Bee metadata (id, rarity, colour class): src/data/bees.ts (BSS Tools,
   December 2026 Hive Combos update).
 * No new assets are downloaded. Background colours are measured directly from
@@ -31,8 +32,8 @@ Method
    measured cluster RGB background (cluster means EXCLUDE quarantined crops)
    at that calibrated geometry, encode as a 32x32 PNG.
 4. Keep the 34 existing synth-slot entries verbatim (frozen validated
-   baseline) and apply the 6 LOIO-validated HARVEST real crops 1:1 to their
-   same bee slots (bundle-neutral: 56 entries, 32x32 each).
+   baseline) and apply the 6 LOIO-validated HARVEST plus 4 V4 HARVEST_V4
+   real crops 1:1 to their same bee slots (bundle-neutral: 56 entries, 32x32 each).
 5. Quality gate: report synthesis-vs-real alignment NCC, self-matching and
    the closest distinct-bee pairs by edge-NCC.
 
@@ -167,6 +168,26 @@ HARVEST: dict[str, dict] = {
     },
 }
 assert len(HARVEST) == 6
+
+HARVEST_V4: dict[str, dict] = {
+    "Buoyant": {
+        "image": "19-perfect-A-light.jpg", "idx": 0, "gifted": False,
+        "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAGJUlEQVR42pWWT48cVxXFz7nvvqqu7p4Zj8d2EsPCcmQUIghRhKIsEHsWiC/CB4DvwIYFX4JvwBaxQoRIITEOItjEduI/87e7p7vq1bv3shgnyKYnEndRVdKpd37vHt3SK/7ql79fm5UIF8yS7jBlSbwoAF/fLx4BIBJeKgIBIAKFAUltTb0PC1kRtjPsqlfvGRtlwBjeQMRDE78xiIgL74ggScrLAEQQCBIirMIzDk9jfZSqE3v9uVb3QXwQgaRUfV1rzkkoDBAkQAoCIAggAPKl/ZMkIgJAiqDw4ebsUVMPSdHJoqtqCUQoADAiPIlDYBfWFBCUiyBeXMD/iehFeooY4av1Mma7oASaTVK93u5d/+bl/N91QgrIgL/ix1cAL4m5ph/feBMXvVYAUMglC0QQL3r/lvpWHgDoupatQqM5pSSg+P/n+Crgw8WzrcI85f08uTnfD7WOGb2xa87ps1o0qGChDwyTRhKl1rnLdsBiul3ova7q8vhsc6Ob3pjuzTX5UJsmWZKo7u4iaSYyhlgAqptaLwFMfKvQ1lg3PJPaL46HcXxzel0h2XnWIEgNTg25RnKDhDU8sX47YHe9HaDmZAywyO3ZsCk7cLK34avNuh+LI95o5vt5Oi1QCAP1knHQ7wxpq7DTzqk4q+uBBKJIHG+WR+eroxj6FEjSD+W5nX7vyutzJJjTLwG8M9nbKnhiVV6bdBitein9+v7y+HCCiNS34cqx1tVgB+Ny1u6qxx6a7YBeLokIIgYF2klnqXm2WQ8wUzVnIZwxCto2925juDgav2RMC227Ep6CGhzcVdTGEWQQFWRQAS+DIZhZ4WphZpds1MatgkGccIp6pvtO2+0MttwU1yZXTAzTFa7kfKVpvdQC9rhkTOWyBuiWpKbIFaWUtp20kDYISIzWBa94vqnzDuJj9TaP2P6Fa62XhMcU4XAbA1lT1NWtBvvFnpdzd28lHUy7aXIr61G59oq4BDDGZnsHUAQDnoOjjdUrNXXd9M6oHiCpoLi7m6scr1d93R41/7T4Td+Xxw+e/PWPH3/0h6e78fbNGz9UvQLJEHGJDs166M9rscTU5NvNVXe38BCEiCU5HDcnw6bA581kPzUTqjoCdnGWKgSTud95+/re/N3F4788vnvYD6e72HMihBQW4qyUU4kiEu5lcTzRRlVHjyFsTHFiw5AF2oxmHPs9yXOnRgTgiHS0fGi2vH3ntf2DWd/Lwwdntpl2+SCICAfCxPvwdU5Dq5tG+pyPxA4xHsEWjGPFpslDk4uqgXUYw2pbahMMc3Okvd2m6cb3P3gHLZdnce9vz/rFdDK5anBnOBxhWZKZOWlmm0b7zCFLTclUjRKSEBJUoDETici1NiqOqBQdVvXwyXExS6apUWfv2tdUEkRREmQSKYJJ0i7kdKhfdAiIQSnwgDrhCWAEjRNvmmrn5/3xDEkJT1nfuD17691bzWynjuPho698eahltOVaQCMRKJUiTJJy6toecuUDR3Nx6AbNqQQISGCESarmR14/Qxnc+grRn/z8+3d+dItJ16erf3786Xj0ZNofxurzyqCEA2tDUhagptnaJor3IlLAgwHWKhSEgERSGTJW6L/ojz9c4jDKqUjWn/7sfWg+PV7d//TBw3v3o1/Nm3aenIwkQUQBQpEjxgi3BkZLKeAOHyMBloXhIMiKjJr96W73bD9t0FdR18f3zk9OFv/67PO///mT4dF6v+3aDLImRmIkuKYYEhokG8W8S2YkEkMjQjSzxFgBCqOLmI+H7fDvq93pFO4uItTf/fq3fSktMcuTa203lxAOoH39IxdNhhMJDHgRI86BGaPTADzDzQDNUG6m5cl0eXfHnuy3NRd3VU/Ut/azuYabl6rWCyAEiAhALhAQIsGE64kupvawiFZeM7ZVSAgZGos8fjldf3LNH+y3J114AKpeBekX740TeAM0QKtoc0gCCE1QYUqijAjJjJzMxSb1FBECgOYyKBaT+ny++cdr40fflbvX28MdnquHqoKSsmtHkIGoHnS0MGoamzQiBFCSEWNDEBKBGftJPD4oT8/Hgy/TDxZys8H69bh3HQ+ncq7SAwUAU8NQqJbY/AeB4McJNTGwKQAAAABJRU5ErkJggg==",
+    },
+    "Vicious": {
+        "image": "20-perfect-B-red.jpg", "idx": 14, "gifted": False,
+        "data": "data:image/png;base64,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",
+    },
+    "Stubborn": {
+        "image": "20-perfect-B-red.jpg", "idx": 17, "gifted": False,
+        "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAE2ElEQVR42q1WW2tdVRCembX2zulJz0mht/QCzUOiom0fiiK29dIH82RRRBBffFD8Bf0L9QI+CPVF+iCib0WIeEHEJrRQvEKb1gpBU6LpsTSJTdKTnnP2XpdvfNjJ6amcNAl0WA9r75n9fTOz18wavnR53DlHK6JKqlDVGKIqoApoq9HK83xubi7P81u3btXr9TzPRQRoqYqqIZU7jWiZDU+Uyn9Wqw3OloaPVg4f7OGhhx4JISyjrzAoERMpEQAlEhImjjESUZIk3nkojDEqyqQMJaIYredgBEzwoVlBaXDn7McfPW5KPeUYYgwRsVgAoKreBwAKRQQpee+hCDEEH0RERKAIAQiAglVVESlTZWXDKWJE3gh5a95u27rNWktEzExETFxEY62t9lWr1WqSJD746ubqli1bbGqtWOLCjkVESYVFRIwxxYeI0VNL+XZvMp6E3/nGjZvUXTRJkjRNmRnQNE1LpZSIVZWIlp0h7bDnrigMoLuCWVVVtYgMADMX+44TsaxVVRHpjqOKVSLgDpS7iER3adoEK6puKN67rgprk/bee0ekIkaEmQ1tRO6Xos5UFFkiYmNkQwQW6B6aMXcJ8tyNjo5duHBheHj42LFnN0RAzoeuSzvk6tWJpw4/s2fvwHPHnp+amgohhBBijLoOsfPz812Jd+7Y3t7fnJmZnZ0FMDk5OT09PTAwsFpiu6Rofn5hTYJ6ve6dExEAMzMznYdnbYKFhfk1jZrNpvPeGAPVUqlUnPoYY7t670fAvPapKPUkiRUiJdZKpaKqMcbVKuv/BAMD+9Y0OnjwwODg4MTERF9fX6VSEZEQwjoJ2PnYVZHYu98750dHx0ZGRo4cOfLKKy+Xy+X7t4d7CELAmnUAFN2CAW1jrpdgtR7yoMQ+cESoqhKTKisI8sAjYAKxgoQoWm7J+ktm3QyBKIKJOCf9W6av/xOhIUKJdH0SY2w3IgDFY8dfFWLHrKw3Q/jUXL58pb+/f2hokJbnlWVZzb+igJeWlq5du1av16vVKjOLdGbCMC8JLUQaieY07d6994033/IhZrkLEW2/VnPfOddsNk+cODE0NHTo0KHz58+HEO6xR4Y4nfuTTb/Po2wBql2vvX3y3XJ5U5qmRiTLMu99cWO2h4ziimZmYllcXDx79lzjTlZv5KPnvj/69JOAETbgTDRlakb9DHw64ZpGWGG6PH7lyvhvYsQaK0accwCoGL6YiEhEFBpjFCOI0SZJ8J6ZI4zPrcIKEUkUSoivR/+Vi1+YnlnVxIjYvXt2gTiEYK1tTxJFTjvHiOKSEZFSyRbva7Vali1MT041bue9FQ8pG1XPo7AfpuaGUk5skJf44sVLSWKzLOvt7bXWxhjboMujGDNWRESsTXp60mazderUqW++PlMu73jnvfePHx8WyZTGAn+g+ClhInICu1TbTh5aDIAecAgOzqv3WFnqgwYH5+ELlYvOBe/gf/jlx8f2P9Hf//DxF1+f/OtGwMUsvJC5TS6kIZYQeHG68uWpVFSbxBlxxpwJByFiVaaVpUoKIWLSQkUKEQjpgf2PvvbqS3t2b729UJu7+UegMdJfUzFM0AA0dn975s5CDQx8Agob6QRGSUlBRM3Wwuzsv9ZI/66tZD8X+tmyiR6C0qXvNo+fb6Z05z+QptQwaNvuXgAAAABJRU5ErkJggg==",
+    },
+    "Demon": {
+        "image": "19-perfect-A-light.jpg", "idx": 38, "gifted": True,
+        "data": "data:image/png;base64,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",
+    },
+}
+assert len(HARVEST_V4) == 4
 
 
 # --------------------------------------------------------------------- helpers
@@ -512,7 +533,7 @@ def main() -> None:
         print(f"    {bee}: bees.ts={col} face={cls} {fmt_rgb(mean)}")
 
     # 4. Keep the 34 synth-slot entries verbatim (frozen, LOIO-validated
-    #    baseline) and apply the 6 harvested real crops 1:1 to their slots.
+    #    baseline) and apply the 6 F03 + 4 V4 harvested real crops 1:1 to their slots.
     synth: list[dict] = [dict(t) for t in raw[len(real):]]
     assert len(synth) == 34 and all(t["src"] >= SYNTH_SRC_BASE for t in synth)
     assert {t["bee"] for t in synth} == set(bees) - set(clean_by_bee)
@@ -522,7 +543,13 @@ def main() -> None:
         if h is not None:
             t["data"] = h["data"]
             harvested += 1
-    assert harvested == len(HARVEST)
+    v4_harvested = 0
+    for t in synth:
+        h = HARVEST_V4.get(t["bee"])
+        if h is not None:
+            t["data"] = h["data"]
+            v4_harvested += 1
+    assert harvested == len(HARVEST) and v4_harvested == len(HARVEST_V4)
     out = real + synth
     assert len(out) == 56
     assert {t["bee"] for t in out} == set(bees), "46/46 bee coverage"
@@ -661,6 +688,30 @@ License basis: these crops are derived from user screenshots of the game
 (Bee Swarm Simulator); game art (c) Onett Studio / Roblox. No new assets were
 downloaded. Crops are stored as lossless 32x32 RGB PNG data URIs; template
 count (56) and dimensions (32x32) are unchanged (bundle-neutral).
+
+V4 LARGE-CELL HARVEST (user-verified perfect shots A/B, corpus+cross-shot validated)
+----------------------------------------------------------------------------------
+4 additional synth-only bee slots were replaced 1:1 with digit-stripped real
+32x32 crops from the user-mapped perfect shots (dev/corpus/19-perfect-A-light.jpg
+and 20-perfect-B-red.jpg; 50/50 user-verified species/gifted labels in
+dev/perfect50/). Crops use the exact V4 samplePatch geometry for large cells
+(0.60*ch; A grid cx=80 cy=92 cw=94.867 ch=89.189, B grid cx=190 cy=200 cw=125
+ch=110), with the upper/lower edge digit bands painted from adjacent clean
+columns before PNG encoding. Tight 0.60*ch crops exclude the gold gifted ring
+(measured box RGB non-gold), so a gifted source cell yields a clean standard
+template; gifted status remains the dedicated ring classifier's responsibility.
+Face-occluding beequip cells (A14/A15/A21/A30/A43, B28) are excluded.
+Selection was by held-out corpus top1 gain (585 labeled cells across 18 other
+screenshots) plus cross-shot A/B checks, not in-sample A/B alone:
+  corpus 152 -> 162/585 (+10), 59-subset 34/59 (=), okPrec 57/93 -> 55/85,
+  LOO 20/22 (=), B 8/12 (=), real-shot 35/39 (=), A-auto 16 -> 23/50 (+7),
+  B-manual 30/50 (=), templates.json gzip 92,376 -> 92,538 B (cap 95,000 B).
+
+  bee        source image                     idx  gifted  corpus delta
+  Buoyant    19-perfect-A-light.jpg             0  no      +3
+  Vicious    20-perfect-B-red.jpg              14  no      +4
+  Stubborn   20-perfect-B-red.jpg              17  no      +3
+  Demon      19-perfect-A-light.jpg            38  yes     +1 (net +10, 12 gains / 3 losses)
 
 SOURCES / ATTRIBUTION
 ---------------------

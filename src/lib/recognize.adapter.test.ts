@@ -87,7 +87,9 @@ function shotPixels(): Uint8ClampedArray {
       }
       // Paste a template patch into the inner 0.72ch box so recognition
       // produces confident bee recs (not just none/empty).
-      const patch = templatePixels(templatesJson[(row * 5 + col) % templatesJson.length]!.data);
+      // Stable synthetic seed: decouple the fixture from template data URIs so
+      // harvesting real templates cannot perturb grid-detection test pins.
+      const patch = templatePixels(String((row * 5 + col) % templatesJson.length));
       const half = 0.36 * ch;
       for (let py = -half; py < half; py++) {
         for (let px = -half; px < half; px++) {

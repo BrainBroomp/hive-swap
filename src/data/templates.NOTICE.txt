@@ -96,6 +96,30 @@ License basis: these crops are derived from user screenshots of the game
 downloaded. Crops are stored as lossless 32x32 RGB PNG data URIs; template
 count (56) and dimensions (32x32) are unchanged (bundle-neutral).
 
+V4 LARGE-CELL HARVEST (user-verified perfect shots A/B, corpus+cross-shot validated)
+----------------------------------------------------------------------------------
+4 additional synth-only bee slots were replaced 1:1 with digit-stripped real
+32x32 crops from the user-mapped perfect shots (dev/corpus/19-perfect-A-light.jpg
+and 20-perfect-B-red.jpg; 50/50 user-verified species/gifted labels in
+dev/perfect50/). Crops use the exact V4 samplePatch geometry for large cells
+(0.60*ch; A grid cx=80 cy=92 cw=94.867 ch=89.189, B grid cx=190 cy=200 cw=125
+ch=110), with the upper/lower edge digit bands painted from adjacent clean
+columns before PNG encoding. Tight 0.60*ch crops exclude the gold gifted ring
+(measured box RGB non-gold), so a gifted source cell yields a clean standard
+template; gifted status remains the dedicated ring classifier's responsibility.
+Face-occluding beequip cells (A14/A15/A21/A30/A43, B28) are excluded.
+Selection was by held-out corpus top1 gain (585 labeled cells across 18 other
+screenshots) plus cross-shot A/B checks, not in-sample A/B alone:
+  corpus 152 -> 162/585 (+10), 59-subset 34/59 (=), okPrec 57/93 -> 55/85,
+  LOO 20/22 (=), B 8/12 (=), real-shot 35/39 (=), A-auto 16 -> 23/50 (+7),
+  B-manual 30/50 (=), templates.json gzip 92,376 -> 92,538 B (cap 95,000 B).
+
+  bee        source image                     idx  gifted  corpus delta
+  Buoyant    19-perfect-A-light.jpg             0  no      +3
+  Vicious    20-perfect-B-red.jpg              14  no      +4
+  Stubborn   20-perfect-B-red.jpg              17  no      +3
+  Demon      19-perfect-A-light.jpg            38  yes     +1 (net +10, 12 gains / 3 losses)
+
 SOURCES / ATTRIBUTION
 ---------------------
 - Face silhouettes: src/assets/bees/faces-<Bee>.webp, transparent 64x64
@@ -186,18 +210,18 @@ Synthesis-vs-real alignment edge-NCC (same geometry, real bees' measured box
 colour): all 14 mean 0.391, median 0.379;
 retained 12 mean 0.454, median 0.449.
 Mean edge-NCC of the 28 synthesized templates vs their 2 nearest other bees:
-0.376.
+0.364.
 Top 10 closest distinct bee pairs by edge-NCC (confusion risk):
-  Riley        <-> Demon        0.577
-  Rascal       <-> Buoyant      0.536
+  Bubble       <-> Buoyant      0.530
   Honey        <-> Tabby        0.492
   Honey        <-> Photon       0.466
   Diamond      <-> Gummy        0.458
-  Demon        <-> Fuzzy        0.450
   Baby         <-> Shy          0.441
   Bubble       <-> Riley        0.440
   Brave        <-> Bear         0.435
   Brave        <-> Rage         0.433
+  Riley        <-> Buoyant      0.428
+  Bucko        <-> Bear         0.416
 
 Self-match sanity: PASS (46/46).
 
